@@ -1,5 +1,172 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## November 27 - Phone-led Video release ready, not yet published
+
+Approved bounded camera behavior is implemented and qualified.21actual React/
+Chromium integration groups, full camera upload UI/recording-profile suites, strict
+moving-frame helper tests and native detached-playback check pass. Independent
+Zeno engineering and Jony source/targeted visual reviews found no remaining blocker.
+Final production build exits0; saved log and result are in ignored camera-upload/
+phone-led-build.log and phone-led-build-result.json. Reviewed source hashes are
+unchanged. No physical iPhone success claim; orientation/stop-retain/playback test
+remains open. Source and existing MD records are saved in the local release commit.
+Publication and GitHub/Vercel/live-client verification remain the next step.
+
+
+## November 27 - Phone-led Video qualified; final build confirmation pending
+
+All21actual React/Chromium readiness groups pass. Coverage includes observed9:16/
+16:9, independent sensor/frame data, exact-ratio negatives, fresh advancement via
+rVFC and playback-quality/time fallback, frozen preview rejection, rotate/resume,
+async Record cancellation on mode/close/account changes, photo choices preserved,
+and polling-only/frame-event stop with exact original-byte retention and no automatic
+restart. Full upload UI and recording-profile/actual-handler suites pass.
+
+Strict video helper suite passes moving-frame, rounding, stale/abort/end/decode,
+private playback/expected orientation and URL cleanup cases. Native Chromium149
+also verified a detached muted recorded WebM180x320 with13rVFCcallbacks; no Safari
+claim follows. Independent Zeno source review and Jony source/visual review found
+no remaining blocker, conditional on final build and physical gates.
+
+Six actual-component fixture screenshots cover stop reason plus Finishing/Saving
+at320,390/150%,844horizontal/150%. Readability/no shutter overlap/reachability pass.
+These fixtures use simulated camera delivery and are not iPhone/media-content proof.
+
+Original build output session expired while its generated artifacts were present;
+Main is confirming the final build with durable log/exit JSON in ignored
+.billing-audits/camera-upload/phone-led-build{.log,-result.json}. Do not infer success
+from generated artifacts alone. Reviewed source hashes remain CameraSheet13bff042
+and cameraOrientation5bfcfa22. Source frozen; publication remains pending.
+
+Shawn emphasized live-client safety and urgency. Preserve the bounded approved
+camera behavior; defer layout/preview-crop rebuild and unrelated work. Physical
+phone framing/stop-retain/playback acceptance is still open. No guarantee is made
+that browser qualification proves the actual iPhone issue resolved.
+
+
+## November 27 - Phone-led Video and stop/retain behavior approved
+
+Shawn approves the team's proposed behavior, with physical verification still
+required. Video no longer offers a manual Portrait/Landscape output picker. It
+observes delivered, settled, advancing camera frames and accepts measured9:16 or
+16:9 (one-pixel rounding allowance); screen/device rotation is a recheck trigger,
+never evidence by itself. Photo Frame controls and source-quality capture remain.
+
+Main implements CameraSheet integration; independent helper agent owns new strict
+video observer/playback checks in cameraOrientation and helper tests. A separate
+agent owns actual React/browser and handler regressions. Zeno independently reviews
+async start, scope, geometry stop and cleanup; Jony independently reviews UI scope.
+No camera layout rebuild, media transformation, queue/storage schema or codec change.
+
+Record taps request a fresh moving-frame check and snapshot framing. A measured
+geometry change while recording stops via existing finalize/retain path, no automatic
+restart and no promise the interrupted clip stayed uniform. Cause feedback is
+separate from actual local/cloud save state; per-clip review cause is session-local,
+not a new durable storage field. Unknown-MIME originals remain retained too.
+Post-finalization checks restore readiness even when no further resize event fires.
+
+Foreground return, media resize and rotation invalidate/recheck readiness. Pending
+start cancellation guards close/mode/scope/hidden-page races. The passive Video
+header shows measured ratio/orientation only. Idle turn-phone promise was withheld
+pending physical evidence; no extra toast/banner/card. Existing status slot reports
+preparation and exceptions. Camera mockup/preview-crop rebuild remains separate.
+
+Application qualification/reviews/build are in progress; nothing new is published.
+Physical iPhone entry/turn/orientation-lock/resume, stop/retention and original-file
+playback are still required, and PWA background recording/upload is not promised.
+
+
+## November 27 - Visible phone-led Video proposal, awaiting approval
+
+Actual independent Jony-role review recommends familiar phone-led Video, removing
+the misleading manual Video Portrait/Landscape picker after verification. Photo
+Frame controls and saved output remain unchanged. Stage functional qualification
+before the separate bounded-preview/dock and photo-source-crop alignment rebuild.
+
+Independent engineering review recommends observing delivered frames on rotation,
+media resize and foreground return, requiring settled advancing frames and truthful
+9:16/16:9 status. Device/viewport rotation alone cannot authorize recording. Show
+only measured ratios; preserve mismatch handling and original playback acceptance.
+Physical phone/iOS orientation lock can differ from delivered camera orientation.
+
+Product wording lock orientation needs qualification: snapshot verified framing
+at recording start; physical browser-camera orientation cannot simply be promised
+locked. Proposed mid-record change response is automatic stop/retain (no auto
+restart), without claiming the retained clip remained uniform. Jony cross-review
+explicitly accepts stop-and-retain and withdraws lock-orientation wording. Use
+Recording stopped because the video frame changed; confirm saving separately
+from actual save state, never imply saved or lost prematurely. This is NEW behavior awaiting Shawn approval, not covered
+by the prior normalized-request release. No app edits made.
+
+
+## November 27 - Landscape selection clarification
+
+Shawn answers Landscape I used settings. This confirms selecting the existing
+Landscape control; it does not explicitly establish whether physical phone
+rotation also occurred. Do not infer more than his statement or blame phone use.
+Current manual Video selection records a desired shape but does not transform
+camera pixels. With unchanged delivered portrait frames, choosing Landscape can
+therefore block recording. This is an interaction-contract problem requiring
+product decision, not another assumed camera-size error.
+
+Jony/engineering recommendations requested on phone-led video orientation versus
+true fixed-frame output. No automatic orientation, control removal, crop/transform,
+preview/layout rebuild or new capture policy is implemented/authorized yet.
+
+
+## November 27 - Four camera screenshots clarify preview complaint
+
+Shawn supplies9A3D0E86 screenshots: Photo with9:16format, Video Portrait live preview,
+review labelled1photo/Uploadingphoto, and active Video recording00:06. Third image
+is not saved-video playback. All are upright; no Landscape-selected failure or
+physical-turn sequence is shown. Outstanding physical-turn question remains open.
+
+Source confirms preview video occupies the full fixed viewport with Photo cover
+and Video contain; controls overlay it. Photo crop guide is also sized from full
+viewport, while saved-photo crop is calculated from native frame dimensions. This
+warrants preview/capture geometry qualification; differing-time screenshots alone
+do not prove a saved-video ratio failure. Newest Audio Pro video already decoded
+1080x1920; do not add cropping/transcoding based on these screenshots alone.
+
+Independent Jony/engineering reviews completed: recommend qualifying a bounded
+preview with controls separate; for Photo use one native-source crop rectangle
+for preview and capture, preserving source-resolution output. Video retains its
+separate full-frame mapping. This is a proposal, not implementation approval.
+No app edits or layout rebuild authorized; existing bounded-preview/control-dock mockup remains a
+proposal. Need preview bounds and saved output truth, plus separate landscape
+physical evidence, before broadening behavior.
+
+
+## November 27 - Portrait records, reported ratio/landscape problems remain
+
+Shawn reports after010354a: Portrait video works but appears not9:16; Landscape
+video does not work. Do not mark overall camera acceptance passed. Asked whether
+shape issue is live preview, saved Photos video or both, and whether Landscape
+attempt included physically turning the phone; answers pending.
+
+Source confirms aspect verifier only tests tall(<.98) versus wide(>1.02), not
+9/16 or16/9. This is a real validation/contract gap, but does not prove a particular
+saved file has the wrong ratio. Manual output selection does not rotate pixels;
+there is no explicit physical rotation/resume lifecycle handler in CameraSheet.
+
+Read-only actual test-media investigation, using confirmed Audio Pro company
+8cb7db59-95f3-4541-9610-ce58e2d9bfbd, slug audiopro (NOT Hiram626dc220): newest
+clips03af433a-c73a-4068-a9ed-0e3359b0410d at06:04:11UTC and
+e5ff9484-9ce2-4c6e-8aef-a1450ff87a18 at06:03:35UTC onNov28 are encoded1920x1080
+with-90degree rotation metadata, consistent with1080x1920display. First-frame
+FFmpeg null-output decode of newest confirms1080x1920. No images/content viewed
+or saved; only dimensions/rotation metadata inspected. OlderNov23clip8043c344 has
+4032x3024withrotation, consistent with3:4portrait instead. No claim newest video's
+content is visually upright beyond Shawn's report, or that his preview is correct.
+Sanitized metadata is ignored .billing-audits/camera-upload/audiopro-video-metadata.json;
+no original media persisted locally, no live writes/deletions/settings changes.
+
+Existing DB connection FOUND CO was used read-only to confirm Audio Pro identity.
+Jony/engineering reviews requested on the new result; no new app edits, crop/
+transcoding, guard removal or orientation/fallback policy authorized. Saved file,
+preview and physical orientation must be distinguished before another correction.
+
+
 ## November 27, 2026 - Normalized video framing request released
 
 Shawn approves Push. App010354a8a1e48ffd9ec91aa8f60c1de0804c3ce2 is live.

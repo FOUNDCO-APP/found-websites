@@ -76,6 +76,20 @@ window.fixtureSceneReady=(async()=>{
  }
 })();
 Object.defineProperty(HTMLMediaElement.prototype,'srcObject',{set(){window.fixtureSceneReady.then(()=>{this.dataset.fixtureStream='true';this.poster=window.fixtureScene.toDataURL();Object.defineProperty(this,'readyState',{value:2,configurable:true});Object.defineProperty(this,'videoWidth',{value:window.fixtureFrames.width,configurable:true});Object.defineProperty(this,'videoHeight',{value:window.fixtureFrames.height,configurable:true});this.dispatchEvent(new Event('loadedmetadata'))})}});
+// Frame progress is driven by a clock, never fabricated by reading a getter.
+window.advanceFrames=true;window.fixtureHidden=false;
+Object.defineProperty(document,'visibilityState',{get:()=>window.fixtureHidden?'hidden':'visible',configurable:true});
+Object.defineProperty(document,'hidden',{get:()=>window.fixtureHidden,configurable:true});
+window.fixtureOrientation=new EventTarget();window.fixtureOrientation.type='portrait-primary';window.fixtureOrientation.angle=0;
+Object.defineProperty(screen,'orientation',{value:window.fixtureOrientation,configurable:true});
+window.turnPhone=landscape=>{window.physicalPortrait=!landscape;window.fixtureOrientation.type=landscape?'landscape-primary':'portrait-primary';window.fixtureOrientation.angle=landscape?90:0;window.fixtureOrientation.dispatchEvent(new Event('change'));window.dispatchEvent(new Event('orientationchange'))};
+window.setHidden=hidden=>{window.fixtureHidden=hidden;document.dispatchEvent(new Event('visibilitychange'))};
+const nativeRVFC=HTMLVideoElement.prototype.requestVideoFrameCallback,nativeCancelRVFC=HTMLVideoElement.prototype.cancelVideoFrameCallback,nativeQuality=HTMLVideoElement.prototype.getVideoPlaybackQuality;
+let frameCallbackId=0;const frameCallbacks=new Map();
+HTMLVideoElement.prototype.requestVideoFrameCallback=function(callback){if(!this.dataset.fixtureStream)return nativeRVFC.call(this,callback);const id=++frameCallbackId;frameCallbacks.set(id,{video:this,callback});return id};
+HTMLVideoElement.prototype.cancelVideoFrameCallback=function(id){if(this.dataset.fixtureStream)frameCallbacks.delete(id);else nativeCancelRVFC.call(this,id)};
+HTMLVideoElement.prototype.getVideoPlaybackQuality=function(){return this.dataset.fixtureStream?{totalVideoFrames:this.fixtureFrames||0,droppedVideoFrames:0,corruptedVideoFrames:0,creationTime:performance.now()}:nativeQuality.call(this)};
+setInterval(()=>{if(!window.advanceFrames||window.fixtureHidden)return;for(const video of document.querySelectorAll('video[data-fixture-stream]')){video.fixtureFrames=(video.fixtureFrames||0)+1;video.fixtureTime=(video.fixtureTime||0)+.04;Object.defineProperty(video,'currentTime',{value:video.fixtureTime,configurable:true});for(const [id,item] of [...frameCallbacks])if(item.video===video){frameCallbacks.delete(id);item.callback(performance.now(),{mediaTime:video.fixtureTime,presentedFrames:video.fixtureFrames,width:video.videoWidth,height:video.videoHeight,expectedDisplayTime:performance.now(),presentationTime:performance.now(),processingDuration:0})}}},40);
 const canvasContext=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(...args){const ctx=canvasContext.apply(this,args);const draw=ctx.drawImage.bind(ctx);ctx.drawImage=(image,...values)=>draw(image instanceof HTMLVideoElement?window.fixtureScene:image,...values);return ctx};
 
 // Valid encoded fixture bytes keep ordinary recording tests distinct from the
@@ -193,22 +207,18 @@ try{
  // CSS transforms animate, so inspect the target style rather than an intermediate matrix.
  assert.equal(await livePreview.evaluate(el=>el.style.transform),'')
  assert.equal(await livePreview.evaluate(el=>getComputedStyle(el.nextElementSibling).display),'none')
- assert.equal(await format().getAttribute('aria-label'),'Format, Portrait')
- assert.equal(await page.evaluate(()=>window.profileConstraints.some(c=>c.width?.ideal===1920&&c.height?.ideal===1080&&c.aspectRatio?.ideal===16/9&&c.frameRate?.ideal===30)),true,'Normalized video request must not promise portrait output')
- await page.evaluate(()=>{window.deliverFrame({width:1920,height:1080},{width:1080,height:1920,frameRate:30})})
- await page.getByRole('button',{name:'Format, Portrait unavailable',exact:true}).waitFor()
- assert.equal(await page.getByRole('button',{name:'Record video',exact:true}).isDisabled(),true,'Wide delivered frames must not be labelled or recorded as portrait')
- await page.evaluate(()=>{window.deliverFrame({width:1080,height:1920},{width:1920,height:1080,frameRate:30})})
+ assert.equal(await page.getByRole('button',{name:/^Format/}).count(),0,'Video framing status is read-only')
+ assert.equal(await page.evaluate(()=>window.profileConstraints.some(c=>c.width?.ideal===1920&&c.height?.ideal===1080&&c.aspectRatio?.ideal===16/9&&c.frameRate?.ideal===30)),true,'Normalized request is independent of output orientation')
+ await page.evaluate(()=>window.deliverFrame({width:1080,height:1440},{width:1080,height:1920,frameRate:30}))
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Record video"]').disabled)
+ await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,900)))
+ assert.equal(await page.getByRole('button',{name:'Record video',exact:true}).isDisabled(),true,'Advancing 3:4 frames are not 9:16')
+ await page.evaluate(()=>window.deliverFrame({width:1080,height:1920},{width:1920,height:1080,frameRate:30}))
  await page.waitForFunction(()=>!document.querySelector('[aria-label="Record video"]').disabled)
- assert.equal(await format().getAttribute('aria-label'),'Format, Portrait')
  await page.getByRole('button',{name:'2x',exact:true}).click()
  await page.waitForFunction(()=>!document.querySelector('[aria-label="Record video"]').disabled)
- assert.equal(await format().getAttribute('aria-label'),'Format, Portrait','Video zoom must restart settled orientation verification')
- await format().click()
- assert.equal(await formatPanel().getByRole('group',{name:'Aspect ratio'}).count(),0)
- assert.equal(await formatPanel().getByRole('group',{name:'Orientation'}).count(),1)
- await formatPanel().getByRole('button',{name:'Landscape',exact:true}).click()
- await page.evaluate(()=>{window.physicalPortrait=false;window.deliverFrame({width:1920,height:1080})})
+ assert.equal(await page.getByRole('button',{name:/^Format/}).count(),0)
+ await page.evaluate(()=>{window.turnPhone(true);window.deliverFrame({width:1920,height:1080})})
  await page.waitForFunction(()=>!document.querySelector('[aria-label="Record video"]').disabled)
  for(const [width,height,enlarged] of [[320,568,false],[390,844,false],[844,390,false],[390,844,true],[844,390,true]]){
   await page.setViewportSize({width,height})
@@ -223,7 +233,7 @@ try{
  await format().click()
  assert.equal(await formatPanel().getByRole('button',{name:'1:1',exact:true}).getAttribute('aria-pressed'),'true')
  await page.getByRole('button',{name:'Done',exact:true}).click()
- console.log('PASS video contain/no CSS zoom/no still crop frame, orientation-only Format and restored stored photo ratio')
+ console.log('PASS phone-led video contain/no CSS zoom/no still crop, read-only shape, strict ratio and restored stored photo ratio')
  // Desktop Chromium reports zero safe-area insets. Substitute representative
  // landscape values in rendered CSS only; application source stays unchanged.
  await fresh()
@@ -425,6 +435,7 @@ try{
  await page.getByRole('button',{name:'Camera',exact:true}).click()
 
  await page.getByRole('button',{name:'Record video',exact:true}).click()
+ await page.getByRole('button',{name:'Stop recording',exact:true}).waitFor()
  assert.equal(await page.evaluate(()=>window.recorders.length),2)
  // Legacy mixed counts stay independent and compact.
  await page.evaluate(()=>{window.uploadFixtureStatus.start(3);window.uploadFixtureStatus.complete(false,'raw detail');window.uploadFixtureStatus.complete(true)})

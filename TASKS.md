@@ -1,5 +1,20 @@
 # Found Task Board
 
+- [x] Shawn approves phone-led Video/measured status and stop-retain on delivered
+  frame change, without automatic recording restart.
+- [x] Finish21moving-frame/async start/lifecycle/stop-retain browser groups, existing
+  upload/profile suites, strict helper tests and independent source/visual reviews.
+- [x] Final frozen build exits0 with saved log/exit record; local release prepared.
+- [ ] Publish only the approved repair; verify GitHub Actions, exact-SHA Vercel READY
+  and read-only live dashboard/auth/four-client checks.
+- [ ] Physical iPhone qualification: both shapes, rotation lock/foreground return,
+  automatic stop with retained clip and full original playback.
+
+- [ ] Latest field result: Portrait records; reported non9:16/landscape failure.
+  Actual newest clip decodes1080x1920; clarify preview vs saved file and physical
+  rotation before implementation. Tall/wide-only verifier gap and absent explicit
+  rotation lifecycle require team scope review. No new app changes authorized.
+
 - [x] Review physical463FFFD3 mismatch; Shawn approves bounded primary-orientation
   profile correction. Preserve guard/originals; no silent fallback policy.
 - [x] Complete12independent-delivery browser groups, full camera upload UI/profile

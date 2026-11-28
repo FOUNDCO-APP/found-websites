@@ -226,14 +226,17 @@ function extractFunction(name) {
   assert.equal(found.length, 1, `one actual ${name}`)
   return found[0]
 }
+const frameModule = { exports: {} }
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/cameraOrientation.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:frameModule,exports:frameModule.exports,setTimeout,clearTimeout,performance})
 function recordingHarness({ mime = 'video/webm', retentionThrows = false, startThrows = false } = {}) {
   const retained = [], notices = []
   const playbackChecks = [], captureRows = []
   let previewChecks = 0
   let running = false, timer = false, settingsReads = 0
-  const liveTrack = { getSettings() {
-    settingsReads++
-    assert.equal(mr.state, 'inactive', 'measurement precedes recorder start')
+  let deliveredFrames=0, advancing=true, checkingFrame=false
+  const preview=new EventTarget();Object.assign(preview,{readyState:2,videoWidth:1080,videoHeight:1920,currentTime:0,getVideoPlaybackQuality:()=>({totalVideoFrames:deliveredFrames})})
+  const liveTrack = { readyState:'live', getSettings() {
+    if(!checkingFrame){settingsReads++;assert.equal(mr.state,'inactive','measurement precedes recorder start')}
     return { width: 1080, height: 1920, frameRate: 30, deviceId: 'PRIVATE' }
   } }
   const mr = { mimeType: mime, videoBitsPerSecond: 5000000, audioBitsPerSecond: 128000, state: 'inactive',
@@ -244,9 +247,10 @@ function recordingHarness({ mime = 'video/webm', retentionThrows = false, startT
     Blob, crypto: { randomUUID: () => 'fixture-uuid' },
     profileAvailable: { current: true }, encoding: { current: 0 }, mounted: { current: true },
     requestedMode: { current: null }, setEncodingBusy() {}, setPendingMode() {},
-    portrait: true, orientationRef: { current: { status: 'verified', requested: 'portrait' } },
-    videoRef: { current: { readyState: 2, videoWidth: 1080, videoHeight: 1920 } },
-    checkPreviewOrientation() { previewChecks++ },
+    portrait:true, modeRef:{current:'video'}, recordingRequest:{current:0}, startingVideo:{current:false}, recordingFrame:{current:null}, interruptedRecording:{current:false},
+    setStarting(){},setFrameChangeNotice(){},document:{visibilityState:'visible'},
+    orientationRef:{current:null},videoRef:{current:preview},
+    async checkPreviewOrientation(){previewChecks++;checkingFrame=true;const timer=setInterval(()=>{if(advancing){deliveredFrames++;preview.currentTime+=.04}},20);try{const result=await frameModule.exports.verifyVideoFrame(preview,liveTrack,{timeoutMs:150,minWaitMs:25,settleMs:25,isCurrent:()=>scope.mounted.current});scope.orientationRef.current=result;return result}finally{checkingFrame=false;clearInterval(timer)}},
     streamRef: { current: { getVideoTracks: () => [liveTrack] } }, recorderRef: { current: null },
     chunksRef: { current: [] }, timerRef: { current: null }, recordingDetails: { current: null },
     createProfiledRecorder: () => mr, recordingMime, recordingMeasurement,
@@ -255,7 +259,7 @@ function recordingHarness({ mime = 'video/webm', retentionThrows = false, startT
       const id = `capture-${retained.length}`
       retained.push({ blob, fileName }); captureRows.push({ id }); return id
     },
-    verifyRecordedOrientation(blob, portrait, options) {
+    verifyRecordedVideoFrame(blob, portrait, options) {
       assert.ok(retained.some(c => c.blob.size === blob.size && c.blob.type === blob.type), 'retain original before asynchronous decoder')
       return new Promise(resolve => playbackChecks.push({ blob, portrait, options, resolve }))
     },
@@ -265,10 +269,10 @@ function recordingHarness({ mime = 'video/webm', retentionThrows = false, startT
     setInterval() { timer = true; return 1 }, clearInterval() { timer = false },
   }
   vm.createContext(scope)
-  vm.runInContext(ts.transpileModule(['startRecording', 'stopRecording', 'uploadVideo', 'beginEncoding', 'finishEncoding'].map(extractFunction).join('\n'), {
+  vm.runInContext(ts.transpileModule(['cameraPageVisible', 'startRecording', 'stopRecording', 'uploadVideo', 'beginEncoding', 'finishEncoding'].map(extractFunction).join('\n'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText, scope)
-  return { scope, mr, retained, notices, playbackChecks, captureRows, previewChecks: () => previewChecks, start: () => scope.startRecording(), stop: () => scope.stopRecording(),
+  return { scope, mr, retained, notices, playbackChecks, captureRows, freeze(){advancing=false}, previewChecks: () => previewChecks, start: () => scope.startRecording(), stop: () => scope.stopRecording(),
     snapshot: () => ({ running, timer, settingsReads }),
     chunk: (value, type = mime) => mr.ondataavailable({ data: new Blob([value], { type }) }),
     finalize() { mr.state = 'inactive'; mr.onstop() },
@@ -276,13 +280,13 @@ function recordingHarness({ mime = 'video/webm', retentionThrows = false, startT
 }
 for (const mime of ['video/webm;codecs=vp8,opus', 'video/mp4', '']) {
   const h = recordingHarness({ mime })
-  h.start()
+  await h.start()
   assert.equal(h.snapshot().settingsReads, 1)
   assert.equal(h.scope.recordingDetails.current.track.height, 1920)
   h.chunk('first-')
   h.stop()
   assert.equal(h.scope.encoding.current, 1)
-  h.start()
+  await h.start()
   h.chunk('final') // final dataavailable arrives after stop(), before onstop.
   h.finalize()
   assert.equal(h.retained.length, 1)
@@ -299,60 +303,76 @@ for (const mime of ['video/webm;codecs=vp8,opus', 'video/mp4', '']) {
   else assert.deepEqual(h.notices, [])
   assert.equal(h.playbackChecks.length, mime ? 1 : 0)
   if (mime) {
-    assert.equal(h.playbackChecks[0].portrait, true)
+    assert.equal(h.playbackChecks[0].portrait, 'portrait')
     h.playbackChecks[0].resolve({ status: 'mismatch' })
     await Promise.resolve()
     assert.equal(h.captureRows[0].playbackOrientation, 'mismatch')
     assert.equal(await h.retained[0].blob.text(), 'first-final', 'decoder mismatch preserves original')
   }
-  h.start()
+  await h.start()
   h.chunk('second')
   h.stop()
   h.finalize()
   assert.equal(await h.retained[1].blob.text(), 'second', 'new recording does not inherit old chunks')
 }
 const spontaneous = recordingHarness()
-spontaneous.start(); spontaneous.chunk('recovered'); spontaneous.finalize()
+await spontaneous.start(); spontaneous.chunk('recovered'); spontaneous.finalize()
 assert.deepEqual(spontaneous.snapshot(), { running: false, timer: false, settingsReads: 1 })
 assert.equal(spontaneous.scope.encoding.current, 0)
 assert.equal(spontaneous.retained.length, 1)
 const emptyRecording = recordingHarness()
-emptyRecording.start(); emptyRecording.stop(); emptyRecording.finalize()
+await emptyRecording.start(); emptyRecording.stop(); emptyRecording.finalize()
 assert.equal(emptyRecording.retained.length, 0)
 assert.equal(emptyRecording.scope.encoding.current, 0)
 assert.ok(emptyRecording.notices.length)
 for (const mime of ['video/webm', '']) {
   const failedRetention = recordingHarness({ mime, retentionThrows: true })
-  failedRetention.start(); failedRetention.chunk('preserve'); failedRetention.stop()
+  await failedRetention.start(); failedRetention.chunk('preserve'); failedRetention.stop()
   assert.throws(() => failedRetention.finalize(), /retention failed/)
   assert.equal(failedRetention.scope.encoding.current, 0, 'finally releases encoding even if retention throws')
   assert.equal(failedRetention.snapshot().timer, false)
 }
+for(const mime of ['', 'video/webm']){
+ const h=recordingHarness({mime});await h.start();h.scope.interruptedRecording.current=true;h.chunk('interrupted original');h.stop();h.finalize()
+ assert.equal(h.captureRows[0].frameChanged,true,'Geometry-stop cause is retained for known and unknown MIME')
+ assert.equal(await h.retained[0].blob.text(),'interrupted original')
+}
 const failedStart = recordingHarness({ startThrows: true })
-failedStart.start()
+await failedStart.start()
 assert.equal(failedStart.scope.recorderRef.current, null)
 assert.equal(failedStart.scope.encoding.current, 0)
 assert.equal(failedStart.snapshot().timer, false)
 assert.ok(failedStart.notices.length)
-for (const invalid of ['unverified', 'wrong-request', 'landscape-frame', 'not-ready']) {
-  const h = recordingHarness()
-  if (invalid === 'unverified') h.scope.orientationRef.current = null
-  if (invalid === 'wrong-request') h.scope.orientationRef.current.requested = 'landscape'
-  if (invalid === 'landscape-frame') { h.scope.videoRef.current.videoWidth = 1920; h.scope.videoRef.current.videoHeight = 1080 }
-  if (invalid === 'not-ready') h.scope.videoRef.current.readyState = 1
-  h.start()
-  assert.equal(h.mr.state, 'inactive', `start blocked: ${invalid}`)
-  assert.equal(h.previewChecks(), 1)
+for (const invalid of ['frozen','wrong-mode','nonwide-frame','not-ready']) {
+ const h=recordingHarness()
+ if(invalid==='frozen')h.freeze()
+ if(invalid==='wrong-mode')h.scope.modeRef.current='photo'
+ if(invalid==='nonwide-frame'){h.scope.videoRef.current.videoWidth=1080;h.scope.videoRef.current.videoHeight=1440}
+ if(invalid==='not-ready')h.scope.videoRef.current.readyState=1
+ await h.start();assert.equal(h.mr.state,'inactive','start blocked: '+invalid);assert.equal(h.previewChecks(),1)
 }
+for(const lifecycle of ['close','replace','mode','hidden','cancel']){
+ const h=recordingHarness();const pending=h.start()
+ if(lifecycle==='close')h.scope.mounted.current=false
+ if(lifecycle==='replace')h.scope.streamRef.current={getVideoTracks:()=>[]}
+ if(lifecycle==='mode')h.scope.modeRef.current='photo'
+ if(lifecycle==='hidden')h.scope.document.visibilityState='hidden'
+ if(lifecycle==='cancel')h.scope.recordingRequest.current++
+ await pending;assert.equal(h.mr.state,'inactive','fresh verification cannot start after '+lifecycle);assert.equal(h.retained.length,0)
+}
+const landscapeRecording=recordingHarness();landscapeRecording.scope.videoRef.current.videoWidth=1920;landscapeRecording.scope.videoRef.current.videoHeight=1080
+await landscapeRecording.start();assert.equal(landscapeRecording.mr.state,'recording');landscapeRecording.chunk('landscape original');landscapeRecording.stop();landscapeRecording.finalize()
+assert.equal(landscapeRecording.playbackChecks[0].portrait,'landscape');assert.equal(await landscapeRecording.retained[0].blob.text(),'landscape original')
+console.log('PASS actual async start: fresh advancing strict frames, phone-led landscape, late close/scope/mode/visibility/request cancellation')
 const closingPlayback = recordingHarness()
-closingPlayback.start(); closingPlayback.chunk('original'); closingPlayback.stop(); closingPlayback.finalize()
+await closingPlayback.start(); closingPlayback.chunk('original'); closingPlayback.stop(); closingPlayback.finalize()
 closingPlayback.scope.mounted.current = false
 assert.equal(closingPlayback.playbackChecks[0].options.isCurrent(), false)
 closingPlayback.playbackChecks[0].resolve({ status: 'mismatch' })
 await Promise.resolve()
 assert.equal(closingPlayback.captureRows[0].playbackOrientation, undefined, 'decoder completion after close cannot update UI')
 const chunkMimeFallback = recordingHarness({ mime: '' })
-chunkMimeFallback.start(); chunkMimeFallback.chunk('mp4 bytes', 'video/mp4'); chunkMimeFallback.stop(); chunkMimeFallback.finalize()
+await chunkMimeFallback.start(); chunkMimeFallback.chunk('mp4 bytes', 'video/mp4'); chunkMimeFallback.stop(); chunkMimeFallback.finalize()
 assert.equal(chunkMimeFallback.retained[0].fileName, 'video-fixture-uuid.mp4')
 assert.equal(chunkMimeFallback.retained[0].blob.type, 'video/mp4', 'emitted MIME overrides missing recorder MIME')
 console.log('PASS camera recording profile: capabilities, aspect, recorder fallback, actual MIME, sanitized measurement, serialized mode/close races')
@@ -488,6 +508,7 @@ function controlHarness() {
   const scope = { AbortController,
     videoRef: { current: { videoWidth: 1080, videoHeight: 1920, readyState: 2 } },
     streamRef: { current: { getVideoTracks: () => [currentTrack] } },
+    modeRef:{current:'video'},recordingRequest:{current:0},startingVideo:{current:false},setStarting(){},document:{visibilityState:'visible'},
     profileAvailable: { current: true }, orientationGeneration: { current: 0 },
     orientationAbort: { current: null }, orientationRef: { current: null },
     mounted: { current: true }, encoding: { current: 0 }, hwZoomRef: { current: false },
@@ -500,8 +521,8 @@ function controlHarness() {
     profileBusy: false, recording: false, mode: 'video', portrait: true, zoom: 1, torchOk: true, torchOn: false,
     setProfileBusy(value) { scope.profileBusy = value }, setZoom(value) { scope.zoom = value },
     setTorchOn(value) { scope.torchOn = value }, setOrientation(value) { scope.observed = value },
-    setMode(value) { scope.mode = value },
-    verifyCameraOrientation(video, track, portrait, options) {
+    setMode(value) { scope.mode = value;scope.modeRef.current=value },
+    verifyVideoFrame(video, track, options) {
       assert.equal(video, scope.videoRef.current); assert.equal(track, currentTrack)
       return new Promise(resolve => checks.push({ resolve, options }))
     },
@@ -511,7 +532,7 @@ function controlHarness() {
     } },
   }
   vm.createContext(scope)
-  vm.runInContext(ts.transpileModule(['checkPreviewOrientation', 'applyZoom', 'toggleTorch', 'changeMode', 'applyMode', 'beginEncoding', 'finishEncoding'].map(extractFunction).join('\n'), {
+  vm.runInContext(ts.transpileModule(['cameraPageVisible', 'checkPreviewOrientation', 'applyZoom', 'toggleTorch', 'changeMode', 'applyMode', 'beginEncoding', 'finishEncoding'].map(extractFunction).join('\n'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText, scope)
   return { scope, checks, currentTrack, finishConstraint: (status = 'applied', current = true) => finishConstraint({ status, isCurrent: () => current }) }

@@ -1,3 +1,13 @@
+## November 27 - Phone-led Video prepared (not published)
+
+- Replace the misleading Video orientation picker with measured exact-ratio status;
+  preserve Photo Frame controls. Require fresh, settled moving frames to record.
+- Observe delivery on rotation/resize/resume. Stop and retain on mid-recording
+  geometry changes, with truthful save state and no automatic recording restart.
+-21actual browser groups, full upload UI/profile suites and strict helper checks
+  pass. Source and targeted visual reviews pass; final frozen build exits0 with saved log/status.
+  Actual iPhone shape, interruption retention and playback acceptance remain open.
+
 ## November 27, 2026 - Normalized video framing request released
 
 Shawn approves Push. App010354a8a1e48ffd9ec91aa8f60c1de0804c3ce2 is live.

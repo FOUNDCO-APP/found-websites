@@ -1,3 +1,18 @@
+## November 27 - Phone-led Video and interrupted recording (Approved)
+
+Shawn approves replacing manual Video orientation selection with measured frame
+status. Portrait/Landscape/9:16/16:9 follows delivered moving frames, not a UI toggle
+or screen angle. Require settled exact-aspect frames with documented one-pixel
+rounding; invalidate/recheck on rotation, media resize and foreground return.
+Record starts only after a fresh check from an explicit tap. No automatic restart.
+
+Snapshot framing at start. If delivered dimensions change during recording, stop
+and retain using the existing finalization path; do not promise uniform framing in
+that interrupted clip. Explain cause separately from verified save/upload state.
+Keep Photo Frame choices, source quality, queue and original bytes unchanged. Do
+not claim browser camera orientation can be locked. No crop/transcode or layout
+rebuild is part of this repair. Physical iPhone acceptance remains mandatory.
+
 ## November 27 - Primary-orientation video request correction (Approved)
 
 After physical Video selected / Portrait unavailable failure, Shawn approves the
