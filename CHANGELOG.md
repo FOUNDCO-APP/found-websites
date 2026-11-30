@@ -1,3 +1,11 @@
+## November 30 — Actual capture passes; full-display UI proposal
+
+- Shawn confirms live Photo and Video work in both poses and save faster; UI rejected.
+- Requests full screen real estate and only usable zooms, hiding unsupported0.5.
+- Independent design/product/engineering discussion: floating chrome/full display,
+  truthful saved-frame geometry; composition proposal under review. Existing MDs
+  updated; no new app edits/deployment/customer or provider writes.
+
 ## November 30 — Restored camera and bottom controls released
 
 - Shawn cannot view screenshots but explicitly approves publishing996fd0b.

@@ -1,5 +1,18 @@
 # Found Task Board
 
+## November 30 — Capture field pass; immersive UI proposal
+
+- [x] Shawn confirms live996fd0b Photo/Video portrait+landscape capture and faster
+  saves. Those specific phone checks pass; UI remains rejected.
+- [x] Independent design/product/engineering review of full-display/floating chrome
+  and hiding unavailable zoom choices; findings visible in chat.
+- [x] Product cross-review accepts full-display whole-frame fit and withdraws
+  full-cover/boundary proposal; tradeoffs visible.
+- [ ] Shawn approves bounded UI scope before app changes; preserve working capture.
+- [ ] Implement/test approved visual scope, including usable zoom membership,
+  busy/recording stability, safe areas and preview-to-saved framing; no release yet.
+- [ ] Separate full playback/zoom/flip and repeated recovery phone acceptance.
+
 ## November 30 — Publication authorized, acceptance still open
 
 - [x] Shawn cannot view screenshots but explicitly approves push;996fd0b published

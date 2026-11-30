@@ -1,5 +1,18 @@
 # BRIEF.md - Found Co. / found-websites
 
+## November 30 — iPhone capture passes; full-display UI revision requested
+
+Shawn confirms live996fd0b Photo and Video work in portrait and landscape and save
+faster. This closes those specific field checks, not every recovery/zoom scenario.
+He rejects the current UI and requests maximum display use plus only usable zooms:
+hide unavailable0.5 and other unsupported magnifications instead of disabling them.
+Independent design/product/engineering reviews recommend full-display viewfinder
+with floating controls, removing reserved opaque header/dock space. Preserve the
+working capture/saving path and truthful saved-frame geometry. Separate product
+cross-review accepts full-display whole-frame fit and withdraws full-cover/boundary
+proposal. Visible reconciled UI scope awaits Shawn's implementation approval.
+No new application change or publication for this request yet. See current handoff.
+
 ## November 30 — Restored camera and bottom controls live; phone acceptance open
 
 Shawn cannot view the draft images but explicitly says to push. This authorizes

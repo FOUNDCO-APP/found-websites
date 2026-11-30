@@ -1,5 +1,44 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## November 30 — User confirms actual capture; requests immersive UI
+
+Shawn's live996fd0b field result: portrait and horizontal PHOTO work; portrait and
+horizontal VIDEO work; saved faster. Record these as user-observed passes. Full
+original playback, every zoom/flip/recovery case and all devices are not established
+by that statement. The previous Video-readiness regression no longer reproduces
+in the flows he tested. Current UI remains rejected, not accepted.
+
+Latest direction supersedes prior draft requirement to keep unavailable zooms
+visible: remove unusable0.5 and show only magnifications the current camera/mode
+can use. Busy/recording must disable the established visible row, not change its
+membership. Photo>=1 can use existing digital crop; Video magnification and0.5 need
+verified hardware support. No new lens inference or recording behavior proposed.
+
+Actual independent Arendt/Jony design, Pascal/Steve product and Mill engineering
+reviews ran read-only. Source confirms opaque bottom/header rows shrink preview.
+Design: full-display preview behind small floating top/bottom controls, subtle
+contrast backgrounds/gradient, no reserved opaque panel. Hide unsupported zooms.
+Tradeoff: small interface elements overlay parts of the image instead of shrinking it.
+
+Engineering: preserve complete Photo capture rectangle/Video source, fitting into
+the WHOLE display, not a reduced header/dock area. At390x844 a9:16source fits390x693;
+full-cover would hide~18percent of source width while Video still saves it. Do not
+silently crop/stretch/transcode. Product initially suggested fullbleed with capture
+boundary; main requests cross-review of whole-frame fit/full-display alternative.
+Jony and engineering recommendations were visible in chat. Await reconciled
+product recommendation and Shawn approval before application changes/publication.
+
+Cross-review completed: Pascal explicitly accepts Jony/engineering full-display
+whole-frame fit with floating controls and withdraws fullbleed/boundary proposal.
+Small aspect-ratio margins and control overlays are the stated tradeoff. This
+reconciled scope was made visible in chat; Shawn's implementation approval remains
+pending. No new app source change or production action performed.
+
+No source edits, provider changes or live customer writes for this new request.
+Existing camera/capture, compression, zoom handlers, original bytes, private media,
+Gallery publishing and recovery remain protected. All changes this turn are
+existing MD field-result/proposal records; no new status document.
+
 ## November 30 — Explicitly approved restored-camera release verified
 
 Shawn says i cant see it but lets push. Publish approval supersedes earlier
