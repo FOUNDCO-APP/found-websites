@@ -1,5 +1,21 @@
 # BRIEF.md - Found Co. / found-websites
 
+## November 29 - Approved camera reconciliation prepared locally; NO PUSH
+
+Shawn approves reconciling both fixes, protecting clients and testing before review;
+explicitly forbids push until review. Local merge preserves both histories:
+84d41b8 via091b698 and remote9ee7248. CameraSheet/helpers retain the measured-frame
+contract; live dashboard manifest any is preserved. Modern/legacy/viewport rotation
+coverage is integrated as recheck-only behavior, not screen-selected output.
+Slow/irregular delivery concern did not reproduce: existing helper remains unchanged;
+new regressions preserve frozen-frame rejection. No crop/codec/queue/layout change.
+Browser readiness/upload UI, helper/profile, persistence,84recovery groups, TUS and
+native Chromium recording/decode and15media-integrity browser groups pass.
+Independent final engineering/source and six-fixture design reviews pass. Frozen
+production build exits0 (TypeScript and89pages); reviewed source hashes unchanged.
+Local merge is saved for Shawn review. Physical iPhone acceptance remains open. No push,
+deployment or live customer writes; production remains9ee7248. See current handoff.
+
 ## November 29 - Live camera verified; reconciliation proposal awaits Shawn
 
 Fetched main read-only:9ee7248 is actual production, Vercel deployment

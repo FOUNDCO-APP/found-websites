@@ -1,5 +1,64 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## November 29 - Approved local camera reconciliation; review before push
+
+Shawn: Approved. Follow team directions, test everything/protect live clients,
+update existing MDs, do not push until review. This authorizes local preparation
+and reconciliation only. No production publication or physical success implied.
+
+Saved existing findings as091b698, then merged origin/main9ee7248 locally with
+--no-commit/--no-ff, preserving both histories. Resolved camera/helper/test policy
+around84d41b8 measured moving exact9:16/16:9 frames, fresh explicit Record checks,
+lifecycle cancellation and geometry-change stop/finalize/retain; Photo unchanged.
+Remote dashboard manifest any retained exactly, not a new global rotation policy.
+Remote screen/legacy/viewport scenarios now qualify recheck-only behavior, including
+rapid turns, frozen rejection and screen/delivered-frame disagreement.
+
+Popper independently qualified the100ms concern: original helper passes real
+scheduled200/300ms and irregular synthetic frame delivery via rVFC/quality/time.
+Concern not reproduced; NO helper timing change. Removing freshness enforcement
+in an in-memory negative control fails frozen regression. New tests preserved.
+Do not describe this as a reproduced iPhone fault or silently relax safeguards.
+
+Actual main qualification: full React/Chromium readiness and uploadUI suites exit0;
+strict helper/profile suites pass; actual recording/decoding with Chromium fake
+devices passes (1920x1080 original, final readable frame, restored still profile).
+Camera persistence tests pass MP4/WebM/photo/annotation original-byte, filename
+and persisted/fresh-read checks plus old-source negatives. A stale persistence
+fixture lacked new UI/encoding dependencies; added test-context stubs only, no
+app change. TUS real local HTTP tests pass;84upload-recovery groups with ephemeral
+PostgreSQL pass. Initial recovery run hit sandbox child-process restriction at
+historical Git negative; rerun with permission passed, not an app failure.
+All service/network boundaries in tests are synthetic/local; no customer uploads.
+
+Pinned Playwright1.60.0 installed ONLY in ignored audit tooling; existing Chromium
+1228 executable used. Root package/lock/dependencies unchanged. Fresh six actual-
+component screenshots inspected independently by Arendt:320/390enlarged/844landscape
+enlarged, each Finishing/Saving, pass readability/reachability/no shutter overlap.
+Black-preview fixtures establish layout only, not physical framing/upright content.
+Independent Mill final integration/helper/test rereview found no concrete source
+blocker, conditional on build exit0; no independent test rerun claimed. Additional
+15media-integrity real-browser groups pass genuine JPEG/video checksum/decode/reload,
+legacy coexistence/leases, corrupt payload preservation and interrupted conversion.
+Frozen production build exits0: compilation86s, TypeScript81s,89pages generated;
+durable result is completed/exitCode0. Reviewed working-file hashes unchanged:
+CameraSheet95d51534661bdaf3, cameraOrientation5bfcfa22cfd60e86,
+manifestffefb8a8e71c6e5b. Git app content remains as specified above; line endings
+explain CameraSheet working-file hash differing from its earlier qualification.
+Build uses durable ignored
+camera-upload/reconciled-build.log and reconciled-build-result.json. No build-pass
+claim until recorded exit. CameraSheet Git content unchanged from84d41b8, helper
+unchanged; working-file line-ending hashes may differ after checkout resolution.
+
+All local qualification gates above pass. Save local merge/existing MDs and STOP
+for Shawn review; no need for another production build after docs-only closeout.
+Production remains9ee7248. No push/deploy/customer message/billing/provider change.
+Physical gate after separately approved deployment: Photo to Video, both starting
+orientations, orientation lock/foreground return, mid-clip geometry stop with retained
+original, full playback and reopen/upload recovery. Barrio Builders is guinea pig;
+Audio Pro may supply additional user tests. Dashboard-wide landscape usability is
+still separate; no broad layout redesign, crop/transcode or native capability claim.
+
 ## November 29 - Actual live verification and visible reconciliation reviews
 
 Shawn requests team reconciliation without client regressions. git fetch origin

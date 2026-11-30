@@ -1,3 +1,13 @@
+## November 29 - Camera reconciliation scope (Approved; local only)
+
+After visible independent design/engineering findings, Shawn approves reconciling
+around measured-frame Video/stop-retain, preserving Photo and live dashboard
+manifest any. Screen/legacy/viewport events trigger verification, not output claims.
+No layout rebuild, crop/transcode, codec/queue change or silent rotation rollback.
+Retain both histories and test integrated source; existing MD process only. Shawn
+explicitly requires review before any push. Physical iPhone and dashboard landscape
+acceptance remain separate; source/browser qualification is not store readiness.
+
 ## November 27 - Phone-led Video and interrupted recording (Approved)
 
 Shawn approves replacing manual Video orientation selection with measured frame

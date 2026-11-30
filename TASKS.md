@@ -1,5 +1,22 @@
 # Found Task Board
 
+## November 29 - Approved reconciliation: local only, review before push
+
+- [x] Shawn approves bounded reconciliation and explicitly withholds push.
+- [x] Reconcile both histories locally, preserve measured-frame camera/Photo,
+  originals/recovery and live manifest any; add browser API regression coverage.
+- [x] Slow/irregular delivery concern not reproduced; helper unchanged and added
+  bounded moving/frozen regressions pass, negative control detects loosened guard.
+- [x] Full readiness/uploadUI browsers, helper/profile, persistence, TUS,
+ 84upload-recovery groups and native Chromium record/decode pass.
+- [x] Independent design visually accepts all six stop/Finishing/Saving fixtures.
+- [x] Final independent engineering rereview and15media-integrity browser groups.
+- [x] Final frozen production build exits0, TypeScript/all89pages; source unchanged.
+- [x] Save completed local merge with existing MDs.
+- [ ] Shawn reviews BEFORE any push; no publication approval given.
+- [ ] Physical iPhone acceptance after separately approved release; dashboard
+  landscape qualification remains open. Production remains9ee7248.
+
 ## November 29 - Team camera reconciliation proposal
 
 - [x] Fetch current main; confirm exact production9ee7248 READY, CI46125247197

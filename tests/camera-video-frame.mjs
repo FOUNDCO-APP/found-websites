@@ -89,6 +89,47 @@ await advance(150); assert.equal((await defaultWait).reason, 'frozen', 'default 
 const brieflyMoving = new Video()
 schedule(() => { brieflyMoving.moving = false }, 120)
 assert.equal((await run(brieflyMoving)).reason, 'frozen', 'early advancement cannot authorize later frozen preview')
+// Independent delivery timestamps expose slow/irregular movement without a
+// continuously advancing synthetic clock masking gaps in actual delivery.
+class ScheduledVideo extends Video {
+  constructor(deliveries, channel) {
+    super()
+    const start = now
+    const deliveredCount = () => deliveries.filter(at => at <= now - start).length
+    Object.defineProperty(this, 'currentTime', { get: () => deliveredCount() / 30 })
+    if (channel !== 'rvfc') this.requestVideoFrameCallback = undefined
+    if (channel === 'quality') this.getVideoPlaybackQuality = () => ({ totalVideoFrames: deliveredCount() })
+    this.nextDelivery = () => deliveries.find(at => at > now - start)
+    this.elapsed = () => now - start
+  }
+  requestVideoFrameCallback(fn) {
+    const next = this.nextDelivery()
+    const id = schedule(() => {
+      this.callbacks.delete(id)
+      fn(now, { mediaTime: this.currentTime })
+    }, next === undefined ? 10000 : next - this.elapsed())
+    this.callbacks.add(id)
+    return id
+  }
+}
+for (const channel of ['rvfc', 'quality', 'time']) {
+  for (const deliveries of [[200, 400, 600], [300, 600], [40, 180, 370, 690]]) {
+    const video = new ScheduledVideo(deliveries, channel)
+    const result = await run(video)
+    assert.equal(result.status, 'verified', `${channel}: slow/irregular fresh delivery qualifies within the original deadline`)
+    assert.equal(video.callbacks.size, 0)
+  }
+  for (const deliveries of [[], [40, 80], [40, 180, 320]]) {
+    const video = new ScheduledVideo(deliveries, channel)
+    let finished = false
+    const pending = verifyVideoFrame(video, track(), opts).then(result => { finished = true; return result })
+    await advance(799)
+    assert.equal(finished, false, `${channel}: frozen observation retains its bounded recovery opportunity`)
+    await advance(1)
+    assert.equal((await pending).reason, 'frozen', `${channel}: stale early movement cannot authorize recording`)
+    assert.equal(video.callbacks.size, 0)
+  }
+}
 const empty = new Video(); empty.readyState = 0
 assert.equal((await run(empty)).reason, 'no-frames')
 const rotating = new Video()
@@ -143,4 +184,5 @@ assert.equal(created, before)
 assert.equal(tasks.size, 0)
 console.log('PASS strict video frames: both exact aspects, one-pixel boundaries, independent sensor/frame dimensions, 3:4/4:3/square negatives')
 console.log('PASS fresh advancement: rVFC, quality/time fallback, frozen/early-freeze/no-frame, rotation settling, abort/stale/ended/error cleanup')
+console.log('PASS slow/irregular delivery: rVFC, quality/time fallback qualify 200/300ms cadence and irregular gaps; absent/stopped progression remains frozen at deadline')
 console.log('PASS recorded frame: expected snapshot orientation, strict aspect mismatch, play rejection/hang deadline, abort/stale, decoder/URL cleanup and original retention')

@@ -72,7 +72,7 @@ Object.defineProperty(document,'visibilityState',{get:()=>window.fixtureHidden?'
 Object.defineProperty(document,'hidden',{get:()=>window.fixtureHidden,configurable:true});
 window.fixtureOrientation=new EventTarget();window.fixtureOrientation.type='portrait-primary';window.fixtureOrientation.angle=0;
 Object.defineProperty(screen,'orientation',{value:window.fixtureOrientation,configurable:true});
-window.turnPhone=landscape=>{window.physicalPortrait=!landscape;window.fixtureOrientation.type=landscape?'landscape-primary':'portrait-primary';window.fixtureOrientation.angle=landscape?90:0;window.fixtureOrientation.dispatchEvent(new Event('change'));window.dispatchEvent(new Event('orientationchange'))};
+window.turnPhone=landscape=>{window.physicalPortrait=!landscape;window.fixtureOrientation.type=landscape?'landscape-primary':'portrait-primary';window.fixtureOrientation.angle=landscape?90:0;if(window.orientationApi==='legacy'){window.orientation=landscape?90:0;window.dispatchEvent(new Event('orientationchange'))}else if(window.orientationApi==='viewport'){window.dispatchEvent(new Event('resize'))}else{window.fixtureOrientation.dispatchEvent(new Event('change'));window.dispatchEvent(new Event('orientationchange'))}};
 window.setHidden=hidden=>{window.fixtureHidden=hidden;document.dispatchEvent(new Event('visibilitychange'))};
 const nativeRVFC=HTMLVideoElement.prototype.requestVideoFrameCallback,nativeCancelRVFC=HTMLVideoElement.prototype.cancelVideoFrameCallback,nativeQuality=HTMLVideoElement.prototype.getVideoPlaybackQuality;
 let frameCallbackId=0;const frameCallbacks=new Map();
@@ -104,7 +104,7 @@ const deadline=setTimeout(()=>{console.error('FAIL camera readiness deadline');p
 const mode=name=>page.getByRole('button',{name,exact:true})
 const selected=async name=>assert.equal(await mode(name).getAttribute('aria-pressed'),'true',`${name} must be selected`)
 const ready=async name=>{await page.getByRole('button',{name,exact:true}).waitFor();await page.waitForFunction(label=>!document.querySelector('button[aria-label="'+label+'"]').disabled,name)}
-const fresh=async()=>{await context?.close();context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});page=await context.newPage();page.setDefaultTimeout(12000);page.on('pageerror',error=>errors.push(error.message));await page.goto('http://127.0.0.1:'+server.address().port);await ready('Take photo');await page.waitForFunction(()=>window.queueStatus.queueReady)}
+const fresh=async(api='screen')=>{await context?.close();context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});page=await context.newPage();page.setDefaultTimeout(12000);page.on('pageerror',error=>errors.push(error.message));await page.goto('http://127.0.0.1:'+server.address().port);await ready('Take photo');await page.waitForFunction(()=>window.queueStatus.queueReady);await page.evaluate(api=>{window.orientationApi=api;if(api!=='screen')Object.defineProperty(screen,'orientation',{value:undefined,configurable:true});if(api==='legacy')Object.defineProperty(window,'orientation',{value:0,writable:true,configurable:true})},api)}
 const beginStill=async()=>{await page.evaluate(()=>window.delayEncoder=true);await page.getByRole('button',{name:'Take photo',exact:true}).click();assert.equal(await page.evaluate(()=>window.encodes.length),1)}
 const finishStill=()=>page.evaluate(()=>window.encodes.shift()())
 const waitLabel=async()=>{await page.getByRole('status').filter({hasText:/prepar|finish|saving|switch|wait/i}).first().waitFor()}
@@ -181,6 +181,21 @@ try {
  assert.equal(await page.getByRole('button',{name:/^Format/}).count(),0)
  await page.getByRole('status',{name:'Video framing',exact:true}).filter({hasText:'16:9 · Landscape'}).waitFor()
  console.log('PASS phone-led landscape entry despite portrait sensor settings')
+ // Preserve remote coverage of browser APIs, without letting those APIs dictate
+ // delivered video geometry. This also covers missing Screen Orientation on iOS.
+ for(const api of ['screen','legacy','viewport']){
+  await fresh(api);await page.evaluate(()=>window.deliverFrame({width:1920,height:1080}));await mode('video').click();await ready('Record video')
+  await page.getByRole('status',{name:'Video framing',exact:true}).filter({hasText:'16:9 · Landscape'}).waitFor()
+  await page.evaluate(()=>{window.advanceFrames=false;window.turnPhone(true);window.turnPhone(false);window.turnPhone(true)})
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Record video"]').disabled)
+  await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,650)))
+  assert.equal(await page.getByRole('button',{name:'Record video',exact:true}).isDisabled(),true,api+' rotation cannot certify frozen frames')
+  await page.evaluate(()=>{window.deliverFrame({width:1080,height:1920});window.advanceFrames=true});await ready('Record video')
+  await page.getByRole('status',{name:'Video framing',exact:true}).filter({hasText:'9:16 · Portrait'}).waitFor()
+  assert.equal(await page.getByRole('button',{name:/^Format/}).count(),0)
+ }
+ console.log('PASS screen/legacy/viewport rotation rechecks only; rapid turns, frozen rejection and screen/frame disagreement')
+ await fresh();await mode('video').click();await ready('Record video')
  await page.evaluate(()=>{window.advanceFrames=false;window.turnPhone(false);window.deliverFrame({width:1080,height:1920})})
  await page.waitForFunction(()=>document.querySelector('[aria-label="Record video"]').disabled)
  await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,700)))

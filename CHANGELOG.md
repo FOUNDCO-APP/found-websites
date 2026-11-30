@@ -1,3 +1,16 @@
+## November 29, 2026 - Approved local camera reconciliation in qualification
+
+- Shawn approves local reconciliation/testing; no push until review. Both histories
+  preserved in pending merge; measured-frame camera retained, live manifest any kept.
+- Integrated screen/legacy/viewport recheck cases and slow/irregular frame tests.
+  Helper timing concern not reproduced; no production helper-policy change.
+- Readiness/uploadUI/helper/profile/persistence/TUS/84recovery/native Chromium
+  checks pass; stale persistence fixture updated. Six design fixtures accepted.
+- Final engineering rereview passes;15media-integrity browser groups pass. Frozen
+  production build exits0 with TypeScript/all89pages and unchanged source hashes.
+- Saved local merge and existing MDs for Shawn review; no publication. Physical
+  iPhone acceptance remains open; live production stays9ee7248.
+
 ## November 29, 2026 - Live camera identity and independent team reconciliation
 
 - Fetched main; direct Vercel confirms production9ee7248 READY/exactSHA and aliases.
