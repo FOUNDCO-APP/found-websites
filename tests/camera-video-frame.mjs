@@ -2,23 +2,27 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import ts from 'typescript'
+import { execFileSync } from 'node:child_process'
 
-// Deterministic clock and browser boundaries; actual exported helper code.
+// Actual restored helper; deterministic browser boundaries, no device or network.
+const sourcePath = 'src/lib/cameraOrientation.ts'
+const originalSource = fs.readFileSync(sourcePath, 'utf8')
 let now = 0, nextId = 0, privateVideo, created = 0, revoked = 0
 const tasks = new Map()
 const schedule = (fn, delay) => { const id = ++nextId; tasks.set(id, { at: now + delay, fn }); return id }
 const cancel = id => tasks.delete(id)
-const module = { exports: {} }
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/cameraOrientation.ts', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText, { module, exports: module.exports, performance: { now: () => now },
-  setTimeout: schedule, clearTimeout: cancel, AbortController,
-  document: { createElement: () => privateVideo },
-  URL: { createObjectURL() { created++; return 'blob:fixture' }, revokeObjectURL() { revoked++ } },
-})
-const { verifyVideoFrame, verifyRecordedVideoFrame, verifyCameraOrientation, verifyRecordedOrientation } = module.exports
-assert.equal(typeof verifyCameraOrientation, 'function')
-assert.equal(typeof verifyRecordedOrientation, 'function')
+function load(source) {
+  const module = { exports: {} }
+  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+  } }).outputText, { module, exports: module.exports, performance: { now: () => now },
+    setTimeout: schedule, clearTimeout: cancel, AbortController,
+    document: { createElement: () => privateVideo },
+    URL: { createObjectURL() { created++; return 'blob:fixture' }, revokeObjectURL() { revoked++ } },
+  })
+  return module.exports
+}
+const { verifyCameraOrientation, verifyRecordedOrientation } = load(originalSource)
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve() }
 async function advance(ms) {
   const end = now + ms
@@ -31,158 +35,128 @@ async function advance(ms) {
 }
 class Video extends EventTarget {
   videoWidth = 1080; videoHeight = 1920; readyState = 2; error = null
-  moving = true; mediaTime = 0; callbacks = new Set(); removed = false; paused = false
-  get currentTime() { return this.moving ? now / 1000 : this.mediaTime }
+  currentTime = 0; callbacks = new Set(); callbackRequests = 0; removed = false; paused = false; playCalls = 0
+  constructor(channel = 'silent') { super(); this.channel = channel }
   requestVideoFrameCallback(fn) {
-    const id = schedule(() => { this.callbacks.delete(id); if (this.moving) this.mediaTime += .033; fn(now, { mediaTime: this.mediaTime }) }, 33)
+    this.callbackRequests++
+    const id = schedule(() => {
+      this.callbacks.delete(id)
+      if (this.channel === 'constant') fn(now, { mediaTime: 0 })
+    }, 33)
     this.callbacks.add(id); return id
   }
   cancelVideoFrameCallback(id) { this.callbacks.delete(id); cancel(id) }
   load() {}
-  play() { return Promise.resolve() }
+  play() { this.playCalls++; return Promise.reject(Error('play deliberately rejected')) }
   pause() { this.paused = true }
   removeAttribute() {}
   remove() { this.removed = true }
 }
 const track = () => ({ readyState: 'live', getSettings: () => ({ width: 1920, height: 1080, deviceId: 'PRIVATE' }) })
 const opts = { timeoutMs: 800, minWaitMs: 500, settleMs: 250 }
-async function run(video, t = track(), options = opts) {
-  const p = verifyVideoFrame(video, t, options); await advance(850); return p
+async function run(video, portrait = true, t = track(), options = opts) {
+  const pending = verifyCameraOrientation(video, t, portrait, options)
+  await advance(850); return pending
 }
-for (const [width, height, status, orientation, ratio] of [
-  [1080,1920,'verified','portrait','9:16'], [1920,1080,'verified','landscape','16:9'],
-  [1081,1920,'verified','portrait','9:16'], [1082,1920,'mismatch','portrait',null],
-  [1920,1081,'verified','landscape','16:9'], [1920,1082,'mismatch','landscape',null],
-  [3024,4032,'mismatch','portrait',null], [4032,3024,'mismatch','landscape',null],
-  [1000,1000,'mismatch',null,null], [1,1,'mismatch',null,null],
-]) {
-  const video = new Video(); video.videoWidth = width; video.videoHeight = height
-  const result = await run(video)
-  assert.equal(result.status, status); assert.equal(result.orientation, orientation); assert.equal(result.ratio, ratio)
-  assert.equal(result.uprightContentVerified, false)
-  assert.ok(!JSON.stringify(result).includes('PRIVATE'))
-  assert.equal(video.callbacks.size, 0)
-}
-for (const fallback of ['time', 'quality']) {
-  const video = new Video(); video.requestVideoFrameCallback = undefined
-  if (fallback === 'quality') video.getVideoPlaybackQuality = () => ({ totalVideoFrames: Math.floor(now / 33) })
-  assert.equal((await run(video)).status, 'verified')
-  video.moving = false
-  if (fallback === 'quality') video.getVideoPlaybackQuality = () => ({ totalVideoFrames: 5 })
-  assert.equal((await run(video)).reason, 'frozen')
-}
-const frozen = new Video(); frozen.moving = false
-assert.equal((await run(frozen)).reason, 'frozen')
-const previouslyVerified = new Video()
-assert.equal((await run(previouslyVerified)).status, 'verified')
-previouslyVerified.moving = false
-assert.equal((await run(previouslyVerified)).reason, 'frozen', 'a new explicit-start check cannot reuse prior advancement')
-assert.equal((await run(new Video(), track(), { ...opts, isCurrent() { throw Error('unsupported') } })).reason, 'unsupported')
-const settingsUnavailable = track(); settingsUnavailable.getSettings = () => { throw Error('unavailable settings') }
-const withoutSettings = await run(new Video(), settingsUnavailable)
-assert.equal(withoutSettings.status, 'verified'); assert.equal(withoutSettings.track, null)
-const defaultVideo = new Video(); defaultVideo.moving = false
-let defaultFinished = false
-const defaultWait = verifyVideoFrame(defaultVideo, track()).then(result => { defaultFinished = true; return result })
-await advance(2400); assert.equal(defaultFinished, false)
-await advance(150); assert.equal((await defaultWait).reason, 'frozen', 'default wait is bounded at 2500ms')
-const brieflyMoving = new Video()
-schedule(() => { brieflyMoving.moving = false }, 120)
-assert.equal((await run(brieflyMoving)).reason, 'frozen', 'early advancement cannot authorize later frozen preview')
-// Independent delivery timestamps expose slow/irregular movement without a
-// continuously advancing synthetic clock masking gaps in actual delivery.
-class ScheduledVideo extends Video {
-  constructor(deliveries, channel) {
-    super()
-    const start = now
-    const deliveredCount = () => deliveries.filter(at => at <= now - start).length
-    Object.defineProperty(this, 'currentTime', { get: () => deliveredCount() / 30 })
-    if (channel !== 'rvfc') this.requestVideoFrameCallback = undefined
-    if (channel === 'quality') this.getVideoPlaybackQuality = () => ({ totalVideoFrames: deliveredCount() })
-    this.nextDelivery = () => deliveries.find(at => at > now - start)
-    this.elapsed = () => now - start
-  }
-  requestVideoFrameCallback(fn) {
-    const next = this.nextDelivery()
-    const id = schedule(() => {
-      this.callbacks.delete(id)
-      fn(now, { mediaTime: this.currentTime })
-    }, next === undefined ? 10000 : next - this.elapsed())
-    this.callbacks.add(id)
-    return id
+for (const channel of ['silent', 'constant', 'absent']) {
+  for (const [width, height, portrait, status] of [
+    [1080,1920,true,'verified'], [1920,1080,false,'verified'],
+    [1080,1440,true,'verified'], [1440,1080,false,'verified'],
+    [1920,1080,true,'mismatch'], [1080,1920,false,'mismatch'],
+    [1000,1000,true,'mismatch'], [1000,1000,false,'mismatch'],
+  ]) {
+    const video = new Video(channel); video.videoWidth = width; video.videoHeight = height
+    if (channel === 'absent') video.requestVideoFrameCallback = undefined
+    const result = await run(video, portrait)
+    assert.equal(result.status, status)
+    assert.equal(result.requested, portrait ? 'portrait' : 'landscape')
+    assert.equal(result.uprightContentVerified, false)
+    assert.equal(video.callbackRequests, 0, 'Restored dimensions observer must not depend on rVFC')
+    assert.ok(!JSON.stringify(result).includes('PRIVATE'))
   }
 }
-for (const channel of ['rvfc', 'quality', 'time']) {
-  for (const deliveries of [[200, 400, 600], [300, 600], [40, 180, 370, 690]]) {
-    const video = new ScheduledVideo(deliveries, channel)
-    const result = await run(video)
-    assert.equal(result.status, 'verified', `${channel}: slow/irregular fresh delivery qualifies within the original deadline`)
-    assert.equal(video.callbacks.size, 0)
-  }
-  for (const deliveries of [[], [40, 80], [40, 180, 320]]) {
-    const video = new ScheduledVideo(deliveries, channel)
-    let finished = false
-    const pending = verifyVideoFrame(video, track(), opts).then(result => { finished = true; return result })
-    await advance(799)
-    assert.equal(finished, false, `${channel}: frozen observation retains its bounded recovery opportunity`)
-    await advance(1)
-    assert.equal((await pending).reason, 'frozen', `${channel}: stale early movement cannot authorize recording`)
-    assert.equal(video.callbacks.size, 0)
-  }
-}
-const empty = new Video(); empty.readyState = 0
-assert.equal((await run(empty)).reason, 'no-frames')
-const rotating = new Video()
-schedule(() => { rotating.videoWidth = 1920; rotating.videoHeight = 1080 }, 450)
-const rotatingPromise = verifyVideoFrame(rotating, track(), opts)
-await advance(550)
-let settled = false; rotatingPromise.then(() => { settled = true }); await flush()
-assert.equal(settled, false, 'dimension change restarts settling and advancement')
-await advance(300)
-assert.equal((await rotatingPromise).orientation, 'landscape')
-for (const lifecycle of ['abort', 'stale', 'ended', 'error']) {
+// Acceptance of static dimensions is prior compatibility behavior, NOT evidence
+// of moving frames, upright content, exact 9:16, or physical Safari correctness.
+for (const scenario of ['no-frames', 'zero-width', 'ended', 'abort', 'pre-abort', 'stale', 'throws', 'error', 'settings-reject', 'changing']) {
   const video = new Video(), t = track(), controller = new AbortController()
   let active = true
-  const p = verifyVideoFrame(video, t, { ...opts, signal: controller.signal, isCurrent: () => active })
+  if (scenario === 'no-frames') video.readyState = 0
+  if (scenario === 'zero-width') video.videoWidth = 0
+  if (scenario === 'pre-abort') controller.abort()
+  if (scenario === 'settings-reject') t.getSettings = () => { throw Error('settings unavailable') }
+  const pending = verifyCameraOrientation(video, t, true, { ...opts, signal: controller.signal,
+    isCurrent: () => { if (scenario === 'throws') throw Error('unsupported'); return active },
+  })
+  if (scenario === 'changing') for (const at of [100, 300, 500, 700]) schedule(() => { video.videoHeight++ }, at)
   schedule(() => {
-    if (lifecycle === 'abort') controller.abort()
-    if (lifecycle === 'stale') active = false
-    if (lifecycle === 'ended') t.readyState = 'ended'
-    if (lifecycle === 'error') video.dispatchEvent(new Event('error'))
+    if (scenario === 'ended') t.readyState = 'ended'
+    if (scenario === 'abort') controller.abort()
+    if (scenario === 'stale') active = false
+    if (scenario === 'error') video.dispatchEvent(new Event('error'))
   }, 100)
   await advance(850)
-  assert.equal((await p).reason, { abort:'cancelled', stale:'stale', ended:'ended', error:'decode-error' }[lifecycle])
-  assert.equal(video.callbacks.size, 0)
+  const result = await pending
+  assert.equal(result.reason, { 'no-frames':'timeout', 'zero-width':'timeout', ended:'ended', abort:'cancelled', 'pre-abort':'cancelled', stale:'stale', throws:'unsupported', error:'decode-error', 'settings-reject':'aspect-match', changing:'timeout' }[scenario])
+  if (scenario === 'settings-reject') assert.equal(result.track, null)
+  assert.equal(tasks.size, 0)
 }
-const original = new Blob(['original bytes'], { type: 'video/mp4' })
-for (const scenario of ['match', 'opposite', 'wrong-ratio', 'frozen', 'play-reject', 'play-hang', 'abort', 'decode-error', 'stale']) {
+const delayed = new Video()
+schedule(() => { delayed.videoWidth = 1920; delayed.videoHeight = 1080 }, 450)
+const delayedPending = verifyCameraOrientation(delayed, track(), false, opts)
+let finished = false; delayedPending.then(() => { finished = true })
+await advance(550); assert.equal(finished, false, 'Late geometry restarts settling')
+await advance(300); assert.equal((await delayedPending).status, 'verified')
+const missing = new Video(); missing.readyState = 0
+let defaultFinished = false
+const defaultPending = verifyCameraOrientation(missing, track(), true).then(result => { defaultFinished = true; return result })
+await advance(2400); assert.equal(defaultFinished, false)
+await advance(100); assert.equal((await defaultPending).reason, 'timeout')
+
+const original = new Blob([Uint8Array.from([0, 255, 23, 42, 128, 1])], { type: 'video/mp4' })
+const retainedBytes = new Uint8Array(await original.arrayBuffer())
+for (const scenario of ['match', 'opposite', 'no-frames', 'abort', 'stale', 'error', 'load-reject']) {
   privateVideo = new Video()
   if (scenario === 'opposite') { privateVideo.videoWidth = 1920; privateVideo.videoHeight = 1080 }
-  if (scenario === 'wrong-ratio') { privateVideo.videoWidth = 3024; privateVideo.videoHeight = 4032 }
-  if (scenario === 'frozen' || scenario === 'play-hang') privateVideo.moving = false
-  if (scenario === 'play-reject') privateVideo.play = () => Promise.reject(Error('blocked'))
-  if (scenario === 'play-hang') privateVideo.play = () => new Promise(() => {})
-  const controller = new AbortController()
-  let active = true
-  const p = verifyRecordedVideoFrame(original, 'portrait', { ...opts, signal: controller.signal, isCurrent: () => active })
-  if (scenario === 'abort') schedule(() => controller.abort(), 100)
-  if (scenario === 'stale') schedule(() => { active = false }, 100)
-  if (scenario === 'decode-error') schedule(() => privateVideo.dispatchEvent(new Event('error')), 100)
+  if (scenario === 'no-frames') privateVideo.readyState = 0
+  if (scenario === 'load-reject') privateVideo.load = () => { throw Error('load failed') }
+  const controller = new AbortController(); let active = true
+  const pending = verifyRecordedOrientation(original, true, { ...opts, signal: controller.signal, isCurrent: () => active })
+  schedule(() => {
+    if (scenario === 'abort') controller.abort()
+    if (scenario === 'stale') active = false
+    if (scenario === 'error') privateVideo.dispatchEvent(new Event('error'))
+  }, 100)
   await advance(850)
-  const result = await p
-  assert.equal(result.reason, { match:'aspect-match', opposite:'orientation-mismatch', 'wrong-ratio':'aspect-mismatch', frozen:'frozen', 'play-reject':'decode-error', 'play-hang':'frozen', abort:'cancelled', 'decode-error':'decode-error', stale:'stale' }[scenario])
-  assert.equal(result.status, scenario === 'match' ? 'verified' : ['opposite','wrong-ratio'].includes(scenario) ? 'mismatch' : 'unavailable')
-  assert.equal(privateVideo.removed, true); assert.equal(privateVideo.paused, true)
-  assert.equal(privateVideo.callbacks.size, 0); assert.equal(created, revoked)
-  assert.equal(await original.text(), 'original bytes')
+  assert.equal((await pending).reason, { match:'aspect-match', opposite:'aspect-mismatch', 'no-frames':'timeout', abort:'cancelled', stale:'stale', error:'decode-error', 'load-reject':'decode-error' }[scenario])
+  assert.equal(privateVideo.playCalls, 0, 'Restored metadata observer never calls play, including a rejecting play implementation')
+  assert.equal(privateVideo.paused, true)
+  if (scenario !== 'load-reject') assert.equal(privateVideo.removed, true)
+  assert.equal(created, revoked)
+  assert.deepEqual(new Uint8Array(await original.arrayBuffer()), retainedBytes, 'Diagnostics preserve caller-retained original bytes')
 }
-const before = created
-assert.equal((await verifyRecordedVideoFrame(original, 'portrait', { isCurrent: () => false })).reason, 'stale')
-const aborted = new AbortController(); aborted.abort()
-assert.equal((await verifyRecordedVideoFrame(original, 'portrait', { signal: aborted.signal })).reason, 'cancelled')
+const before = created, aborted = new AbortController(); aborted.abort()
+assert.equal((await verifyRecordedOrientation(original, true, { signal: aborted.signal })).reason, 'cancelled')
+assert.equal((await verifyRecordedOrientation(original, true, { isCurrent: () => false })).reason, 'stale')
 assert.equal(created, before)
+
+// Execute the actual historical strict implementation; do not approximate it by
+// replacing a predicate. git show is read-only and source stays only in memory.
+const historical = execFileSync('git', ['show', '032c77f:src/lib/cameraOrientation.ts'], { encoding: 'utf8' })
+const strict = load(historical)
+assert.equal(typeof strict.verifyVideoFrame, 'function')
+for (const channel of ['silent', 'constant']) {
+  const video = new Video(channel)
+  const pending = strict.verifyVideoFrame(video, track(), opts)
+  await advance(850)
+  const result = await pending
+  assert.equal(result.status, 'unavailable')
+  assert.equal(result.reason, 'frozen', 'Historical strict source rejects the same valid-dimension static-timeline compatibility fixture')
+  assert.ok(video.callbackRequests > 0)
+  assert.equal(video.callbacks.size, 0)
+}
 assert.equal(tasks.size, 0)
-console.log('PASS strict video frames: both exact aspects, one-pixel boundaries, independent sensor/frame dimensions, 3:4/4:3/square negatives')
-console.log('PASS fresh advancement: rVFC, quality/time fallback, frozen/early-freeze/no-frame, rotation settling, abort/stale/ended/error cleanup')
-console.log('PASS slow/irregular delivery: rVFC, quality/time fallback qualify 200/300ms cadence and irregular gaps; absent/stopped progression remains frozen at deadline')
-console.log('PASS recorded frame: expected snapshot orientation, strict aspect mismatch, play rejection/hang deadline, abort/stale, decoder/URL cleanup and original retention')
+assert.equal(fs.readFileSync(sourcePath, 'utf8'), originalSource, 'Helper source unchanged during tests')
+console.log('PASS restored observer: silent/constant/absent rVFC, both orientations, prior 3:4 acceptance and square/opposite rejection; no moving/upright safety claim')
+console.log('PASS bounded lifecycle: missing/invalid dimensions, settle reset, ended, abort/stale/error/unsupported, settings rejection and default deadline')
+console.log('PASS playback diagnostics: no play dependency, load rejection, timeout/lifecycle, URL cleanup and caller-retained original bytes')
+console.log('PASS historical 032c77f strict-source negative: silent and constant timeline both frozen; current helper source unchanged')

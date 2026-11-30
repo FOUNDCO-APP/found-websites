@@ -1,3 +1,19 @@
+## November 30 — Restored camera and bottom-layout preparation
+
+Shawn approves local restoration of prior working capture and a familiar camera
+draft, explicitly rejecting the landscape rail. Requested order in both poses:
+0.5/1×/2/4/8 above central shutter, thumbnail left, flip right, Photo/Video below.
+No invented modes or lens capability. Requested positions remain visible but
+unsupported zoom is disabled; Photo digital reach costs detail. Retain original
+files/queue/compression and explicit Gallery publishing. Keep whole Video frame
+and match displayed Photo crop to saved pixels. Header may use measured unused
+letterboxing only without covering composition. Keep geometry stable on Record.
+
+Independent design and separate product reviewers recommend the revised concrete
+draft after initial HOLD; engineering requires verified zoom state/reset and torch
+reconciliation. Final visual approval belongs to Shawn. This records preparation
+scope, NOT final layout/release approval. **Do not push until Shawn reviews it.**
+
 ## November 29 - Camera reconciliation scope (Approved; local only)
 
 After visible independent design/engineering findings, Shawn approves reconciling

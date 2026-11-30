@@ -1,5 +1,132 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## November 30 — Restored camera / all-bottom draft, awaiting Shawn review
+
+**Authorization:** Shawn approved local restoration, simple familiar layout, tests
+and existing MD updates; **do not push until review**. He subsequently rejected
+the landscape side rail and specified zoom above central shutter, thumbnail left,
+flip right and Photo/Video below. He explicitly requires Jony, separate Steve
+product review, and his own approval. No push, deployment or customer writes here.
+
+**Local source:** restore `9ee7248` CameraSheet/helper and matching readiness/profile/
+UI test basis first. Baseline readiness suite passed. Keep original observer's
+dimension/orientation contract, not strict callback freshness/exact-aspect gating
+or new geometry-stop policy from `032c77f`. Historical strict-source negative
+demonstrates silent/constant callback incompatibility, not Shawn's actual cause.
+The user confirmed the PRIOR LIVE version worked; he has NOT tested this local
+restore or new layout on his phone. Do not promote that distinction to acceptance.
+
+**Presentation:** real bounded preview maps existing `getCrop` source coordinates
+to screen pixels; no canvas/source-quality change. Whole Video frame fits. Bottom
+zoom / shutter / modes in both poses, no rail. Header can move to measured unused
+landscape letterboxing only if controls fit without intersecting composition;
+otherwise keeps its own row. Zoom row stays reserved/disabled during recording,
+so preview does not jump. Unsupported zoom is dimmed. Private Favorites/explicit
+Gallery publishing remain unchanged; photos are not written to personal camera roll.
+
+**Zoom scope requested by Shawn:** positions 0.5,1×,2,4,8. New pure cameraZoom helper
+validates advertised range/step and actual settings readback; no inferred lens or
+ultrawide claim. Photo can use the existing source crop at >=1; 0.5 never uses a
+digital zoom-out. Video has no digital fallback and disables unsupported values.
+Digital high zoom reduces retained detail. Known preset, verified baseline and
+uncertain/nonpreset hardware states are distinct; no false selected level or
+compounded software crop. After uncertainty, digital fallback requires verified
+1× reset. Torch cannot resend stale zoom and reconciles readback without erasing
+an unchanged digital Photo crop. No camera enumeration or new stream selection.
+
+**Actual independent work/review:** Arendt implemented presentation after visible
+Jony-role recommendation; Popper wrote pure zoom/helper compatibility tests. Mill
+independently found two zoom blockers (clamped/missing state; torch stale request),
+now corrected with actual-handler tests. Carson independently reviewed design;
+Pascal is the separate Steve product-role reviewer. Their first HOLD/reservations
+were visible. Revised seven images get design GO for local qualification and
+independent product recommendation for Shawn review, NOT Shawn/release approval.
+Mill final source GO is conditional on frozen browser/build success. No real Apple
+people participated; do not invent unanimity or collapse separate reviewers.
+
+**Frozen qualification:** readiness and complete upload UI browsers pass restored
+capture plus actual IndexedDB recovery. Photo displayed source rectangle matches
+actual capture drawImage arguments across shapes/poses/software zoom. Compatibility,
+profile/actual handlers, persistence and zoom helpers pass; actual React clamped/
+missing-readback/profile-transition/reset cases pass. Final full frozen UI rerun
+passes, including state/error/recovery fixtures. Adaptive header settles within
+one pixel across eight animation frames at600×340 and1024×600 plus normal/enlarged
+review sizes. Idle and recording retain identical composition geometry. Mill
+final engineering GO build condition is satisfied: frozen production build exits0,
+compilation118s, TypeScript98s, all89pages generated. Source hashes unchanged from
+freeze: CameraSheet431cbba848079967, restored helpera6b56ab6ca33387f,
+zoom helpera20e1c83fa02bc92; manifestffefb8a8 unchanged. No physical Safari proof.
+An old fixture's static portrait poster under Landscape was misleading; replaced
+with source-aspect-matched synthetic posters. Earlier rail screenshots are rejected.
+
+**Review artifacts:** ignored `.billing-audits/camera-upload/iphone-draft-*.png`:
+portrait-photo, landscape-photo, portrait-video, landscape-video,
+landscape-recording, landscape-large, portrait-video-unavailable. These use a
+synthetic room, not a real camera or client media. Main's repeated idle/recording
+frame bounds match within one pixel. Revised landscape is about388×218 in844×390,
+versus296×166 earlier; compactness remains the honest bottom-controls tradeoff.
+Additional landscape-compact and landscape-wide stability fixtures also pass.
+Build output/exit is ignored camera-upload/iphone-camera-build{.log,-result.json}.
+
+**Saved local draft:** all stated qualification gates pass; source and existing
+MDs are saved together in a local commit. Actual GitHub main was read-only checked
+at closeout:ae2254bee56c8385befa28b8bdb11d6b6477eda3, still prior release docs;
+no external update was missed and nothing was pushed/deployed this turn.
+
+**Next:** show Shawn corrected portrait/landscape images for approval. No push until explicit
+approval. Physical iPhone capture/both poses/zoom/framing/full playback/reopen and
+upload recovery remain required. Compression benchmark remains separate; defaults
+and existing originals are unchanged. No fresh live-site checks claimed this turn.
+
+## November 30 - Actual iPhone regression after032c77f; urgent team audit
+
+Shawn reports prior9ee7248 worked for photos/videos in both vertical/horizontal
+orientations. After current update Video reports Video frame isn't ready / Try
+restarting the camera before capture; Restart camera repeats failure. Physical
+acceptance is FAILED, superseding earlier pending-test wording. Browser/build/
+HTTP success did not qualify actual iPhone behavior. No actual Safari root cause
+established yet. No new rollback/application/publication approval received.
+
+Shawn requires reliable photo/video/private business media, automatic safe storage/
+upload, excellent composition/controls and measured compression preserving detail.
+Do not mix compression tuning into recording incident: source diff shows profile,
+JPEG quality, codecs and queue/upload unchanged9ee7248->032c77f; changes are camera
+integration and new strict frame observer. Current policy JPEG.92, ideal1080p30,
+requested5Mbps video/128kbps audio; browser output can differ. No best-codec claim.
+
+Actual independent roles re-engaged: Mill engineering readiness regression audit;
+Arendt Jony/Steve-lens design; Popper media-quality/acceptance-test review. Design
+findings visible: full-viewport preview sits under right-hand landscape dock of
+at least274px/34%. Recommend bounded preview beside opaque controls landscape,
+above controls portrait, matching saved Photo crop and whole Video frame. Tradeoff
+is smaller but unobstructed preview. Product recommendation restore user-confirmed
+previous capture first, then separate layout work. No app/mockup edits performed.
+
+Potential observer compatibility failure being investigated, not asserted phone
+cause: when rVFC exists, helper ignores quality/currentTime progress and requires
+advancing callback mediaTime; actual camera delivery can differ from synthetic
+fixtures. Browser callback scheduling is best effort, not a guaranteed clock:
+https://github.com/WICG/video-rvfc/blob/gh-pages/explainer.md . Main-thread scheduling
+or a listed WebKit issue does not prove Shawn's particular cause. Preserve frozen/
+scope/original guards; don't simply remove them to make Record appear enabled.
+
+Final actual audit recommendations: Mill reproduced synthetic present-but-silent
+rVFC and constant-mediaTime rVFC rejecting advancing quality signals while prior
+observer accepts; strict-ratio and restart-starvation cases also reproduced.
+Specific phone trigger remains unconfirmed. Recommend bounded local exact9ee7248
+CameraSheet/helper/corresponding-test restore, preserving manifest any and all
+queue/upload/profile/codecs/customer data/current docs/history. Show qualification
+and affected-phone test before any further push. Recommendation visible in chat;
+Shawn approval pending, no app restore performed.
+
+Popper media review: readiness fixture retained64x32canvasWebM independent of mock
+camera geometry; proves handler/queue bytes, not iPhone capture quality/readiness.
+JPEG.92 is encoder parameter, not92percent retained quality. Record bitrate/settings
+are browser reports, not measured throughput. Future real-device detail/motion/
+lowlight benchmark must compare decoded output and sizes while hashing originals.
+No compression change recommended for current readiness failure. All three actual
+reviewers reported no tracked edits or production actions during this audit.
+
 ## November 30 - Approved camera reconciliation released and verified
 
 Shawn explicitly says push. Clean reviewed032c77f6f57eee0f3b44ca321681a84da44ac0ee

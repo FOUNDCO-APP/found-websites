@@ -49,10 +49,15 @@ const inlineHost = bundle(path.join(root, 'src/components/dashboard/UploadStatus
 const script = `const process={env:{NODE_ENV:"production"}};const modules={${modules.join(',')}},cache={};function load(id){if(cache[id])return cache[id].exports;const module=cache[id]={exports:{}};const [fn,deps]=modules[id];fn(name=>load(deps[name]),module,module.exports);return module.exports;}const R=load(${react}),e=R.createElement;window.sessions=[];window.uploaded=[];window.contextCalls=[];window.fixtureScope={accountId:'account-a',companyId:'company-a'};window.fixtureOnline=true;Object.defineProperty(navigator,'onLine',{get:()=>window.fixtureOnline});window.fixtureClosed=0;window.permission=new URLSearchParams(location.search).has('denied')?'denied':'granted';window.mediaError=new URLSearchParams(location.search).has('device')?'NotFoundError':null;window.recorders=[];
 Object.defineProperty(navigator,'permissions',{value:{query:async()=>({state:window.permission})}});
 // Delivered settings, preview and physical pose are independent fixture inputs.
-window.profileConstraints=[];window.fixtureSettings={width:1920,height:1080,frameRate:30};window.fixtureFrames={width:1080,height:1920};window.physicalPortrait=true;
-window.syncFixtureDimensions=()=>document.querySelectorAll('video[data-fixture-stream]').forEach(v=>{for(const key of ['width','height'])Object.defineProperty(v,key==='width'?'videoWidth':'videoHeight',{value:window.fixtureFrames[key],configurable:true});v.dispatchEvent(new Event('resize'))});
+window.profileConstraints=[];window.fixtureSettings={width:1920,height:1080,frameRate:30};window.fixtureFrames={width:1080,height:1920};window.physicalPortrait=true;window.actualZoom=new URLSearchParams(location.search).has('nozoom')?undefined:1;window.fixtureZoomCapabilities=new URLSearchParams(location.search).has('nozoom')?undefined:{min:.5,max:new URLSearchParams(location.search).has('limitedzoom')?2:8,step:.5};
+Object.defineProperty(screen.orientation,'type',{get:()=>window.physicalPortrait?'portrait-primary':'landscape-primary'});
+window.turnFixturePhone=portrait=>{window.physicalPortrait=portrait;screen.orientation.dispatchEvent(new Event('change'))};
+window.fixturePoster=()=>{const c=document.createElement('canvas');c.width=480;c.height=Math.round(480*window.fixtureFrames.height/window.fixtureFrames.width);const s=window.fixtureScene,scale=Math.max(c.width/s.width,c.height/s.height);c.getContext('2d').drawImage(s,(c.width-s.width*scale)/2,(c.height-s.height*scale)/2,s.width*scale,s.height*scale);return c.toDataURL()};
+window.syncFixtureDimensions=()=>document.querySelectorAll('video[data-fixture-stream]').forEach(v=>{for(const key of ['width','height'])Object.defineProperty(v,key==='width'?'videoWidth':'videoHeight',{value:window.fixtureFrames[key],configurable:true});v.poster=window.fixturePoster();v.dispatchEvent(new Event('resize'))});
 window.deliverFrame=(frame,settings)=>{window.fixtureFrames={...frame};if(settings)window.fixtureSettings={...settings};window.syncFixtureDimensions()};
-const track={readyState:'live',stop(){},getCapabilities(){return {}},getSettings(){return {...window.fixtureSettings}},async applyConstraints(value){window.profileConstraints.push(value);
+const track={readyState:'live',stop(){},getCapabilities(){return {zoom:window.fixtureZoomCapabilities}},getSettings(){return {...window.fixtureSettings,zoom:window.hideZoomReadback?undefined:window.actualZoom}},async applyConstraints(value){window.profileConstraints.push(value);
+ if(window.rejectZoom&&value.advanced?.some(item=>item.zoom))throw new DOMException('Synthetic zoom unsupported','OverconstrainedError');
+ if(!window.ignoreZoom)for(const item of value.advanced||[])if(item.zoom)window.actualZoom=window.clampZoom&&item.zoom===2?1.5:item.zoom;
  // Explicit synthetic iOS preset trap: swapped ideals select a wide crop.
  // Otherwise dimensions come only from the controlled physical/frame inputs.
  if(value.width?.ideal===1080&&value.height?.ideal===1920)window.deliverFrame({width:1920,height:1080});
@@ -75,22 +80,8 @@ window.fixtureSceneReady=(async()=>{
    for(let i=0;i<20000;i++){scene.fillStyle=i%2?'#ffffff0b':'#0000000b';scene.fillRect((i*137)%720,(i*277)%960,2,2)}
  }
 })();
-Object.defineProperty(HTMLMediaElement.prototype,'srcObject',{set(){window.fixtureSceneReady.then(()=>{this.dataset.fixtureStream='true';this.poster=window.fixtureScene.toDataURL();Object.defineProperty(this,'readyState',{value:2,configurable:true});Object.defineProperty(this,'videoWidth',{value:window.fixtureFrames.width,configurable:true});Object.defineProperty(this,'videoHeight',{value:window.fixtureFrames.height,configurable:true});this.dispatchEvent(new Event('loadedmetadata'))})}});
-// Frame progress is driven by a clock, never fabricated by reading a getter.
-window.advanceFrames=true;window.fixtureHidden=false;
-Object.defineProperty(document,'visibilityState',{get:()=>window.fixtureHidden?'hidden':'visible',configurable:true});
-Object.defineProperty(document,'hidden',{get:()=>window.fixtureHidden,configurable:true});
-window.fixtureOrientation=new EventTarget();window.fixtureOrientation.type='portrait-primary';window.fixtureOrientation.angle=0;
-Object.defineProperty(screen,'orientation',{value:window.fixtureOrientation,configurable:true});
-window.turnPhone=landscape=>{window.physicalPortrait=!landscape;window.fixtureOrientation.type=landscape?'landscape-primary':'portrait-primary';window.fixtureOrientation.angle=landscape?90:0;window.fixtureOrientation.dispatchEvent(new Event('change'));window.dispatchEvent(new Event('orientationchange'))};
-window.setHidden=hidden=>{window.fixtureHidden=hidden;document.dispatchEvent(new Event('visibilitychange'))};
-const nativeRVFC=HTMLVideoElement.prototype.requestVideoFrameCallback,nativeCancelRVFC=HTMLVideoElement.prototype.cancelVideoFrameCallback,nativeQuality=HTMLVideoElement.prototype.getVideoPlaybackQuality;
-let frameCallbackId=0;const frameCallbacks=new Map();
-HTMLVideoElement.prototype.requestVideoFrameCallback=function(callback){if(!this.dataset.fixtureStream)return nativeRVFC.call(this,callback);const id=++frameCallbackId;frameCallbacks.set(id,{video:this,callback});return id};
-HTMLVideoElement.prototype.cancelVideoFrameCallback=function(id){if(this.dataset.fixtureStream)frameCallbacks.delete(id);else nativeCancelRVFC.call(this,id)};
-HTMLVideoElement.prototype.getVideoPlaybackQuality=function(){return this.dataset.fixtureStream?{totalVideoFrames:this.fixtureFrames||0,droppedVideoFrames:0,corruptedVideoFrames:0,creationTime:performance.now()}:nativeQuality.call(this)};
-setInterval(()=>{if(!window.advanceFrames||window.fixtureHidden)return;for(const video of document.querySelectorAll('video[data-fixture-stream]')){video.fixtureFrames=(video.fixtureFrames||0)+1;video.fixtureTime=(video.fixtureTime||0)+.04;Object.defineProperty(video,'currentTime',{value:video.fixtureTime,configurable:true});for(const [id,item] of [...frameCallbacks])if(item.video===video){frameCallbacks.delete(id);item.callback(performance.now(),{mediaTime:video.fixtureTime,presentedFrames:video.fixtureFrames,width:video.videoWidth,height:video.videoHeight,expectedDisplayTime:performance.now(),presentationTime:performance.now(),processingDuration:0})}}},40);
-const canvasContext=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(...args){const ctx=canvasContext.apply(this,args);const draw=ctx.drawImage.bind(ctx);ctx.drawImage=(image,...values)=>draw(image instanceof HTMLVideoElement?window.fixtureScene:image,...values);return ctx};
+Object.defineProperty(HTMLMediaElement.prototype,'srcObject',{set(){window.fixtureSceneReady.then(()=>{this.dataset.fixtureStream='true';this.poster=window.fixturePoster();Object.defineProperty(this,'readyState',{value:2,configurable:true});Object.defineProperty(this,'videoWidth',{value:window.fixtureFrames.width,configurable:true});Object.defineProperty(this,'videoHeight',{value:window.fixtureFrames.height,configurable:true});this.dispatchEvent(new Event('loadedmetadata'))})}});
+const canvasContext=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(...args){const ctx=canvasContext.apply(this,args);const draw=ctx.drawImage.bind(ctx);ctx.drawImage=(image,...values)=>{if(image instanceof HTMLVideoElement)window.lastPhotoDraw=values;return draw(image instanceof HTMLVideoElement?window.fixtureScene:image,...values)};return ctx};
 
 // Valid encoded fixture bytes keep ordinary recording tests distinct from the
 // dedicated unreadable-media tests. No device permission or network is needed.
@@ -120,18 +111,41 @@ const fresh=async(query='')=>{await context.close();context=await browser.newCon
 const finish=async(index=0)=>{await page.waitForFunction(i=>typeof window.sessions[i]?.resolve==='function',index);return page.evaluate(i=>window.sessions[i].resolve({id:'photo-'+i,url:'test',storage_path:'test',for_website:false,for_social:false,in_gallery:false,website_section:null,album_id:'job-a',created_at:'test'}),index)}
 
 const bounds=async(locator)=>assert.equal(await locator.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=-0.5&&r.right<=innerWidth+0.5&&r.top>=0&&r.bottom<=innerHeight}),true)
+const previewGeometry=async()=>{
+ const result=await page.evaluate(()=>{
+  const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}}
+  const stage=document.querySelector('.camera-preview'),frame=document.querySelector('.camera-preview-frame'),dock=document.querySelector('.camera-dock'),top=document.querySelector('.camera-topbar')
+  if(!stage||!frame)return {missing:true}
+  const p=box(stage),f=box(frame),d=box(dock),t=box(top)
+  const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5
+  const headerControls=[...top.children].filter(el=>getComputedStyle(el).opacity!=='0').map(box)
+  return {missing:false,stage:p,frame:f,overlapsDock:overlap(p,d)||overlap(f,d),overlapsTop:headerControls.some(control=>overlap(f,control)),opaque:getComputedStyle(dock).backgroundColor,inside:f.left>=p.left-.5&&f.right<=p.right+.5&&f.top>=p.top-.5&&f.bottom<=p.bottom+.5,overflow:document.querySelector('.found-camera').scrollWidth>innerWidth+1}
+ })
+ assert.equal(result.missing,false,'Preview needs its own bounded composition area')
+ assert.ok(result.frame.width>0&&result.frame.height>0,'Composition must remain visible')
+ assert.equal(result.overlapsDock,false,'Controls must never cover composition')
+ assert.equal(result.overlapsTop,false,'Header must not cover composition')
+ assert.equal(result.inside,true,'Composition must fit within its reserved area')
+ assert.equal(result.overflow,false,'Camera must not overflow horizontally')
+ assert.ok(!['transparent','rgba(0, 0, 0, 0)'].includes(result.opaque),'Control surface must be opaque')
+ return result
+}
 const noGlobal=async()=>assert.equal(await page.getByRole('complementary',{name:'Upload status'}).count(),0)
 const shots=async(name,review=false)=>{
  for(const [width,height,enlarged] of [[390,844,false],[320,568,false],[844,390,false],[390,844,true],[844,390,true]]){
   await page.setViewportSize({width,height})
   await page.evaluate(enlarged=>document.documentElement.style.fontSize=enlarged?'24px':'16px',enlarged)
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
   const surface=page.locator(review?'.camera-review':'.camera-dock')
   const undersized=await surface.locator('button').evaluateAll(buttons=>buttons.filter(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.height>0&&(r.width<43.5||r.height<43.5)}).map(b=>b.getAttribute('aria-label')||b.textContent))
   assert.deepEqual(undersized,[])
   if(!review){
-   const relation=await page.locator('[data-camera-status-slot]').evaluate(el=>{const r=el.getBoundingClientRect(),shutter=el.nextElementSibling.getBoundingClientRect();return getComputedStyle(el).position!=='absolute'&&r.height>=44&&r.bottom<=shutter.top&&Math.abs((r.left+r.right)/2-(shutter.left+shutter.right)/2)<1})
+   await previewGeometry()
+   const relation=await page.locator('[data-camera-status-slot]').evaluate(el=>{const r=el.getBoundingClientRect(),shutter=el.nextElementSibling.getBoundingClientRect();return getComputedStyle(el).position!=='absolute'&&(!el.children.length||r.height>20)&&(!el.querySelector('button')||r.height>=44)&&r.bottom<=shutter.top&&Math.abs((r.left+r.right)/2-(shutter.left+shutter.right)/2)<1})
    assert.equal(relation,true)
    await bounds(page.getByRole('button',{name:/^(Take photo|Record video|Stop recording)$/}))
+   const order=await page.locator('.camera-dock').evaluate(dock=>{const zoom=dock.querySelector('.camera-zoom-row').getBoundingClientRect(),shutter=dock.querySelector('.camera-shutter-row').getBoundingClientRect(),mode=dock.querySelector('.camera-mode-row').getBoundingClientRect(),preview=document.querySelector('.camera-preview').getBoundingClientRect(),d=dock.getBoundingClientRect();return zoom.bottom<=shutter.top+.5&&shutter.bottom<=mode.top+.5&&preview.bottom<=d.top+.5})
+   assert.equal(order,true,'Both orientations require zoom / shutter / modes below the preview, with no side rail')
   }
   if(review){
    await bounds(page.locator('[data-camera-review-status]'))
@@ -150,6 +164,58 @@ const setOnline=async(value)=>page.evaluate(value=>{window.fixtureOnline=value;d
 const persisted=()=>page.evaluate(()=>new Promise((resolve,reject)=>{const request=indexedDB.open('found-device-captures-v1');request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,tx=db.transaction(['captures','runtime'],'readonly'),legacy=tx.objectStore('captures').getAll(),runtime=tx.objectStore('runtime').getAll();tx.oncomplete=()=>{const rows=new Map(legacy.result.map(row=>[row.id,{id:row.id,localSaved:row.localSaved,bytes:row.blob.size}]));for(const row of runtime.result)if(String(row.key).startsWith('found:media:v1:metadata:')&&row.active)rows.set(row.id,{id:row.id,localSaved:row.localSaved,bytes:row.byteLength});resolve([...rows.values()]);db.close()}}}))
 const unloadBlocked=()=>page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});dispatchEvent(e);return e.defaultPrevented})
 try{
+ if(process.env.FOUND_CAMERA_REVIEW_ONLY==='1'){
+  const reviewBounds={}
+  for(const [name,width,height,mode,recording,enlarged] of [
+   ['portrait-photo',390,844,'photo',false,false],['landscape-photo',844,390,'photo',false,false],
+   ['portrait-video',390,844,'video',false,false],['landscape-video',844,390,'video',false,false],
+   ['landscape-recording',844,390,'video',true,false],['landscape-large',844,390,'video',false,true],
+   ['portrait-video-unavailable',390,844,'video',false,false],
+   ['landscape-compact',600,340,'video',false,false],['landscape-wide',1024,600,'video',false,true],
+  ]){
+   await fresh(name.includes('unavailable')?'?nozoom=1':'');await page.setViewportSize({width,height});await page.evaluate(enlarged=>document.documentElement.style.fontSize=enlarged?'24px':'16px',enlarged)
+   const wide=width>height
+   await page.evaluate(wide=>{window.turnFixturePhone(!wide);window.deliverFrame(wide?{width:1920,height:1080}:{width:1080,height:1920})},wide)
+   if(mode==='video')await page.getByRole('button',{name:'video',exact:true}).click()
+   else if(wide){await page.getByRole('button',{name:/^Format,/}).click();await page.getByRole('dialog',{name:'Camera format'}).getByRole('button',{name:'Landscape',exact:true}).click()}
+   await page.waitForFunction(mode=>!document.querySelector('[aria-label="'+(mode==='video'?'Record video':'Take photo')+'"]').disabled,mode)
+   if(recording){await page.getByRole('button',{name:'Record video',exact:true}).click();await page.getByRole('button',{name:'Stop recording',exact:true}).waitFor()}
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+   const geometry=await previewGeometry();reviewBounds[name]=geometry.frame
+   await page.evaluate(()=>new Promise(resolve=>{let count=0;const next=()=>++count===8?resolve():requestAnimationFrame(next);requestAnimationFrame(next)}))
+   const stable=await previewGeometry()
+   for(const key of ['width','height','left','top'])assert.ok(Math.abs(stable.frame[key]-geometry.frame[key])<1,'Adaptive header must settle without layout oscillation '+name+'/'+key)
+   if(recording)for(const key of ['width','height','left','top'])assert.ok(Math.abs(geometry.frame[key]-reviewBounds['landscape-video'][key])<1,'Recording must not change the visible source composition '+key)
+   await page.screenshot({path:path.join(screenshotDir,'iphone-draft-'+name+'.png')})
+  }
+  console.log('PASS concrete bottom-control review drafts: native-aspect portrait/landscape Photo/Video, recording and enlarged text; simulated media only')
+ }else if(process.env.FOUND_CAMERA_ZOOM_ONLY==='1'){
+  const readyPhoto=()=>page.waitForFunction(()=>!document.querySelector('[aria-label="Take photo"]').disabled)
+  const selectedZoom=()=>page.locator('.camera-zoom-row [aria-pressed="true"]').count()
+  await fresh('?limitedzoom=1');await page.evaluate(()=>window.clampZoom=true)
+  await page.getByRole('button',{name:'2x',exact:true}).click();await readyPhoto()
+  assert.equal(await selectedZoom(),0,'Clamped 1.5x must not highlight 1x or requested 2x')
+  await page.getByRole('button',{name:'video',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('[aria-label="Record video"]').disabled)
+  assert.equal(await selectedZoom(),0,'Nonpreset hardware survives profile completion without false 1x')
+  await page.getByRole('button',{name:'photo',exact:true}).click();await readyPhoto()
+  await page.getByRole('button',{name:'4x',exact:true}).click();await readyPhoto()
+  assert.equal(await page.getByRole('button',{name:'4x',exact:true}).getAttribute('aria-pressed'),'true')
+  assert.equal(await page.evaluate(()=>window.actualZoom),1,'Digital fallback resets actual hardware baseline first')
+  await fresh('?limitedzoom=1');await page.getByRole('button',{name:'2x',exact:true}).click();await readyPhoto()
+  await page.evaluate(()=>window.hideZoomReadback=true)
+  await page.getByRole('button',{name:'video',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('[aria-label="Record video"]').disabled)
+  assert.equal(await selectedZoom(),0,'Missing readback after hardware use stays unselected')
+  await page.getByRole('button',{name:'photo',exact:true}).click();await readyPhoto()
+  await page.getByRole('button',{name:'8x',exact:true}).click();await readyPhoto()
+  assert.equal(await selectedZoom(),0,'Unconfirmed reset cannot enable a compounded digital crop')
+  await fresh('?nozoom=1');assert.equal(await page.getByRole('button',{name:'0.5x',exact:true}).isDisabled(),true)
+  assert.equal(await page.getByRole('button',{name:'8x',exact:true}).isEnabled(),true)
+  await page.getByRole('button',{name:'video',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('[aria-label="Record video"]').disabled)
+  for(const label of ['0.5x','2x','4x','8x'])assert.equal(await page.getByRole('button',{name:label,exact:true}).isDisabled(),true)
+  assert.equal(await page.getByRole('button',{name:'1x',exact:true}).getAttribute('aria-pressed'),'true')
+  assert.deepEqual(errors,[])
+  console.log('PASS actual React zoom states: clamped/missing readback, profile transition, verified reset, withheld digital compounding and unsupported Video/0.5')
+ }else{
  // Format is optional; preserve defaults and keep dismissal/focus predictable.
  await fresh()
  const format=()=>page.getByRole('button',{name:/^Format,/})
@@ -203,37 +269,70 @@ try{
  assert.equal(await page.evaluate(()=>window.profileConstraints.some(value=>value.advanced?.some(item=>item.zoom===2))),true)
  await page.getByRole('button',{name:'video',exact:true}).click()
  await page.waitForFunction(()=>!document.querySelector('[aria-label="Record video"]').disabled)
- assert.equal(await livePreview.evaluate(el=>getComputedStyle(el).objectFit),'contain')
+ await previewGeometry()
+ assert.equal(await livePreview.evaluate(el=>{const v=el.getBoundingClientRect(),f=el.parentElement.getBoundingClientRect();return Math.abs(v.width-f.width)<.5&&Math.abs(v.height-f.height)<.5&&Math.abs(v.left-f.left)<.5&&Math.abs(v.top-f.top)<.5}),true,'Video preview must show the whole delivered frame without crop')
  // CSS transforms animate, so inspect the target style rather than an intermediate matrix.
  assert.equal(await livePreview.evaluate(el=>el.style.transform),'')
- assert.equal(await livePreview.evaluate(el=>getComputedStyle(el.nextElementSibling).display),'none')
- assert.equal(await page.getByRole('button',{name:/^Format/}).count(),0,'Video framing status is read-only')
- assert.equal(await page.evaluate(()=>window.profileConstraints.some(c=>c.width?.ideal===1920&&c.height?.ideal===1080&&c.aspectRatio?.ideal===16/9&&c.frameRate?.ideal===30)),true,'Normalized request is independent of output orientation')
- await page.evaluate(()=>window.deliverFrame({width:1080,height:1440},{width:1080,height:1920,frameRate:30}))
- await page.waitForFunction(()=>document.querySelector('[aria-label="Record video"]').disabled)
- await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,900)))
- assert.equal(await page.getByRole('button',{name:'Record video',exact:true}).isDisabled(),true,'Advancing 3:4 frames are not 9:16')
- await page.evaluate(()=>window.deliverFrame({width:1080,height:1920},{width:1920,height:1080,frameRate:30}))
+ assert.equal(await page.locator('.camera-crop-guide').evaluate(el=>getComputedStyle(el).display),'none')
+ await page.getByText('Portrait',{exact:true}).waitFor()
+ assert.equal(await page.evaluate(()=>window.profileConstraints.some(c=>c.width?.ideal===1920&&c.height?.ideal===1080&&c.aspectRatio?.ideal===16/9&&c.frameRate?.ideal===30)),true,'Normalized video request must not promise portrait output')
+ await page.evaluate(()=>{window.deliverFrame({width:1920,height:1080},{width:1080,height:1920,frameRate:30})})
+ await page.getByText('Portrait unavailable',{exact:true}).waitFor()
+ assert.equal(await page.getByRole('button',{name:'Record video',exact:true}).isDisabled(),true,'Wide delivered frames must not be labelled or recorded as portrait')
+ await page.evaluate(()=>{window.deliverFrame({width:1080,height:1920},{width:1920,height:1080,frameRate:30})})
  await page.waitForFunction(()=>!document.querySelector('[aria-label="Record video"]').disabled)
+ await page.getByText('Portrait',{exact:true}).waitFor()
  await page.getByRole('button',{name:'2x',exact:true}).click()
  await page.waitForFunction(()=>!document.querySelector('[aria-label="Record video"]').disabled)
- assert.equal(await page.getByRole('button',{name:/^Format/}).count(),0)
- await page.evaluate(()=>{window.turnPhone(true);window.deliverFrame({width:1920,height:1080})})
+ await page.getByText('Portrait',{exact:true}).waitFor()
+ assert.equal(await format().count(),0,'Video follows phone orientation without a Format control')
+ const profilesBeforeRotation = await page.evaluate(()=>window.profileConstraints.length)
+ await page.evaluate(()=>{window.turnFixturePhone(false);window.deliverFrame({width:1920,height:1080})})
  await page.waitForFunction(()=>!document.querySelector('[aria-label="Record video"]').disabled)
+ await page.getByText('Landscape',{exact:true}).waitFor()
+ assert.equal(await page.evaluate(()=>window.profileConstraints.length),profilesBeforeRotation,'Changing pose preserves the configured camera profile')
  for(const [width,height,enlarged] of [[320,568,false],[390,844,false],[844,390,false],[390,844,true],[844,390,true]]){
   await page.setViewportSize({width,height})
   await page.evaluate(enlarged=>document.documentElement.style.fontSize=enlarged?'24px':'16px',enlarged)
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+  await previewGeometry()
   await page.screenshot({path:path.join(screenshotDir,'video-actual-preview-'+width+(enlarged?'-large':'')+'.png')})
  }
  await page.getByRole('button',{name:'photo',exact:true}).click()
  await page.waitForFunction(()=>!document.querySelector('[aria-label="Take photo"]').disabled)
  assert.equal(await format().getAttribute('aria-label'),'Format, 1:1')
- assert.equal(await livePreview.evaluate(el=>getComputedStyle(el).objectFit),'cover')
- assert.equal(await livePreview.evaluate(el=>getComputedStyle(el.nextElementSibling).display),'flex')
+ await previewGeometry()
+ assert.equal(await page.locator('.camera-crop-guide').evaluate(el=>getComputedStyle(el).display),'flex')
  await format().click()
  assert.equal(await formatPanel().getByRole('button',{name:'1:1',exact:true}).getAttribute('aria-pressed'),'true')
- await page.getByRole('button',{name:'Done',exact:true}).click()
- console.log('PASS phone-led video contain/no CSS zoom/no still crop, read-only shape, strict ratio and restored stored photo ratio')
+ await formatPanel().getByRole('button',{name:'16:9',exact:true}).click()
+ assert.equal(await format().getAttribute('aria-label'),'Format, 16:9 · Portrait','Video rotation preserves the photo orientation preference')
+ console.log('PASS video contain/no CSS zoom/no still crop frame, automatic video orientation and restored stored photo ratio')
+ // Compare the visible source rectangle with the real capture canvas arguments,
+ // independently of the presentation's implementation or requested constraints.
+ await fresh()
+ for(const [shape,pose,zoomValue,viewport] of [
+  ['16:9','Portrait',1,[390,844]],['4:3','Landscape',4,[844,390]],['1:1',null,8,[320,568]],
+ ]){
+  await page.setViewportSize({width:viewport[0],height:viewport[1]})
+  await format().click();await formatPanel().getByRole('button',{name:shape,exact:true}).click()
+  if(pose){await format().click();await formatPanel().getByRole('button',{name:pose,exact:true}).click()}
+  await page.evaluate(value=>window.rejectZoom=value,zoomValue>1)
+  await page.getByRole('button',{name:zoomValue+'x',exact:true}).click()
+  await page.waitForFunction(()=>!document.querySelector('[aria-label="Take photo"]').disabled)
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+  await previewGeometry()
+  const displayed=await page.locator('.camera-preview-frame').evaluate(frame=>{
+   const video=frame.querySelector('video'),f=frame.getBoundingClientRect(),v=video.getBoundingClientRect()
+   return [(f.left-v.left)*video.videoWidth/v.width,(f.top-v.top)*video.videoHeight/v.height,f.width*video.videoWidth/v.width,f.height*video.videoHeight/v.height]
+  })
+  await page.getByRole('button',{name:'Take photo',exact:true}).click()
+  const saved=await page.evaluate(()=>window.lastPhotoDraw.slice(0,4))
+  assert.ok(saved.every((value,index)=>Math.abs(value-displayed[index])<.6),shape+' visible composition must match actual saved source crop')
+  assert.ok(saved[2]>0&&saved[3]>0)
+  await page.waitForFunction(()=>!document.querySelector('[aria-label="Take photo"]').disabled)
+ }
+ console.log('PASS displayed Photo composition matches actual source-quality capture crop across shapes, orientations, zoom and viewport sizes')
  // Desktop Chromium reports zero safe-area insets. Substitute representative
  // landscape values in rendered CSS only; application source stays unchanged.
  await fresh()
@@ -435,7 +534,6 @@ try{
  await page.getByRole('button',{name:'Camera',exact:true}).click()
 
  await page.getByRole('button',{name:'Record video',exact:true}).click()
- await page.getByRole('button',{name:'Stop recording',exact:true}).waitFor()
  assert.equal(await page.evaluate(()=>window.recorders.length),2)
  // Legacy mixed counts stay independent and compact.
  await page.evaluate(()=>{window.uploadFixtureStatus.start(3);window.uploadFixtureStatus.complete(false,'raw detail');window.uploadFixtureStatus.complete(true)})
@@ -554,4 +652,5 @@ try{
  assert.deepEqual(errors,[])
  assert.deepEqual(insetViolations,[], 'Camera controls must remain inside simulated landscape safe areas')
  console.log('PASS durable queue UI integration: real React + real IndexedDB + mocked transport; 320/390 portrait, 844 landscape, 150% text, transferring/finalizing progress')
+ }
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}

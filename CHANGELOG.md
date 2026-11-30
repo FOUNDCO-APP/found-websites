@@ -1,3 +1,25 @@
+## November 30 — Local restore and corrected bottom-control draft in qualification
+
+- Restored prior camera/helper contract locally after actual iPhone regression.
+- Shawn rejected side rail; prepared all-bottom zoom/shutter/modes with bounded
+  composition, measured letterbox header and stable recording geometry.
+- Independent design/product HOLD prompted larger landscape preview and clearer
+  unavailable states; revised images recommended for Shawn review, not release.
+- Added truthful zoom capability/readback, uncertainty/reset and torch handling;
+  source reviewers found and qualified fixes. Compression/queue/billing unchanged.
+- Compatibility/profile/persistence/actual React zoom tests and frozen browser/
+  recovery/adaptive-stability checks pass. Independent final source review has no
+  remaining blocker; frozen build exits0 with TypeScript/all89pages and unchanged
+  reviewed source hashes. Local draft saved with existing MDs for Shawn's visual
+  approval. Remote mainae2254b checked; no push/deploy or customer/provider writes.
+
+## November 30, 2026 - Physical iPhone failure reopens camera acceptance
+
+- Shawn confirms prior9ee7248 photo/video bothorientations worked;032c77f now blocks
+  Video beforecapture and Restartcamera repeats. Physical acceptance FAILED.
+- Urgent independent engineering/Jony-Stevelens/media-quality review; source confirms
+  preview under landscape controls. No app/rollback/publication change authorized.
+
 ## November 30, 2026 - Approved camera reconciliation released
 
 - Shawn approves push.032c77f pushed after clean-tree/fresh-main ancestry checks.

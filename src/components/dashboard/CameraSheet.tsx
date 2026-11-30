@@ -5,12 +5,13 @@ import AnnotationEditor from "@/components/dashboard/AnnotationEditor"
 import CameraFormatControl from "@/components/dashboard/CameraFormatControl"
 import type { DeviceCapture } from "@/lib/deviceUploadQueue"
 import { createCameraProfileGuard, createProfiledRecorder, recordingMime, recordingMeasurement } from "@/lib/cameraRecordingProfile"
-import { verifyVideoFrame, verifyRecordedVideoFrame, type VideoFrameResult } from "@/lib/cameraOrientation"
+import { verifyCameraOrientation, verifyRecordedOrientation, type OrientationResult } from "@/lib/cameraOrientation"
+import { CAMERA_ZOOM_LEVELS, supportsHardwareZoom, appliedZoomMatches, readZoomState, type CameraZoomLevel } from "@/lib/cameraZoom"
 import { useUploadStatus, getUploadAttentionLabel, getQueueErrorLabel } from "@/components/dashboard/UploadStatusProvider"
 
 type AspectRatio = "16:9" | "4:3" | "1:1"
 type CameraMode = "photo" | "video"
-type ZoomLevel = 1 | 2 | 3
+type ZoomLevel = CameraZoomLevel
 
 const RATIOS = [
   { label: "16:9", value: "16:9" as AspectRatio, w: 16, h: 9 },
@@ -20,7 +21,7 @@ const RATIOS = [
 
 type UploadProgress = NonNullable<DeviceCapture["uploadProgress"]>
 
-type Capture = { frameChanged?: boolean; previewUnreadable?: boolean; playbackOrientation?: VideoFrameResult["status"]; savedAt?: number; uploadProgress?: UploadProgress; id: string; previewUrl: string; fileName: string; albumId: string | null; state: DeviceCapture["state"] | "saving" | "save_failed"; localSaved: boolean; uploading: boolean; isVideo?: boolean; photoId?: string; storagePath?: string; uploadError?: boolean; errorCategory?: string; startedAt?: number }
+type Capture = { previewUnreadable?: boolean; playbackOrientation?: OrientationResult["status"]; savedAt?: number; uploadProgress?: UploadProgress; id: string; previewUrl: string; fileName: string; albumId: string | null; state: DeviceCapture["state"] | "saving" | "save_failed"; localSaved: boolean; uploading: boolean; isVideo?: boolean; photoId?: string; storagePath?: string; uploadError?: boolean; errorCategory?: string; startedAt?: number }
 
 // Address-bar/settings wording differs per platform â€” point at the right icon.
 function blockedCameraMessage(): string {
@@ -33,8 +34,6 @@ function blockedCameraMessage(): string {
   }
   return "Camera access denied. Allow camera in your browser settings."
 }
-
-function cameraPageVisible() { return document.visibilityState !== "hidden" }
 
 export type UploadedPhoto = {
   id: string; url: string; for_website: boolean; for_social: boolean
@@ -72,16 +71,10 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   const profileAvailable = useRef(false)
   const [profileBusy, setProfileBusy] = useState(false)
   const recordingDetails = useRef<ReturnType<typeof recordingMeasurement> | null>(null)
-  const orientationRef = useRef<VideoFrameResult | null>(null)
+  const orientationRef = useRef<OrientationResult | null>(null)
   const orientationGeneration = useRef(0)
   const orientationAbort = useRef<AbortController | null>(null)
-  const [orientation, setOrientation] = useState<VideoFrameResult | null>(null)
-  const recordingFrame = useRef<{ width: number; height: number; orientation: "portrait" | "landscape" } | null>(null)
-  const interruptedRecording = useRef(false)
-  const startingVideo = useRef(false)
-  const recordingRequest = useRef(0)
-  const [starting, setStarting] = useState(false)
-  const [frameChangeNotice, setFrameChangeNotice] = useState(false)
+  const [orientation, setOrientation] = useState<OrientationResult | null>(null)
   const captureUrls = useRef(new Set<string>())
   const onUploadedRef = useRef(onUploaded)
   onUploadedRef.current = onUploaded
@@ -99,15 +92,18 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   const stripRef        = useRef<HTMLDivElement>(null)
 
   const [ratio, setRatio]         = useState<AspectRatio>("16:9")
-  const [portrait, setPortrait]   = useState(true)
+  const [photoPortrait, setPortrait] = useState(true)
+  const [videoPortrait, setVideoPortrait] = useState(true)
+  const videoTarget = useRef(true)
   const [facing, setFacing]       = useState<"environment" | "user">("environment")
   const [torchOn, setTorchOn]     = useState(false)
   const [torchOk, setTorchOk]     = useState(false)
   const [zoom, setZoom]           = useState<ZoomLevel>(1)
+  const [hardwareZoomLevels, setHardwareZoomLevels] = useState<readonly ZoomLevel[]>([])
+  const [zoomUncertain, setZoomUncertain] = useState(false)
   const [mode, setMode]           = useState<CameraMode>("photo")
-  const modeRef = useRef(mode)
-  modeRef.current = mode
   const [recording, setRecording] = useState(false)
+  const portrait = mode === "video" ? videoPortrait : photoPortrait
   const [recSecs, setRecSecs]     = useState(0)
   const [captures, setCaptures]     = useState<Capture[]>([])
   const [reviewIndex, setReviewIndex] = useState<number | null>(null)
@@ -142,7 +138,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   const unreadableCaptures = captures.filter(c => c.errorCategory === "integrity" || c.previewUnreadable)
   const deviceSavedCaptures = captures.filter(c => !c.photoId && c.localSaved && !c.uploading && c.state !== "needs_attention")
   const queueNotice = getQueueErrorLabel(uploadStatus.queueError)
-  function captureStateLabel(capture: Capture): string {
+  function captureLabel(capture: Capture): string {
     if (capture.errorCategory === "integrity") return "Couldn’t read this capture."
     if (capture.previewUnreadable && (capture.localSaved || capture.photoId)) return "Couldn’t read this capture."
     if (capture.photoId) return capture.playbackOrientation === "mismatch" ? "Uploaded · Check video framing" : "Uploaded"
@@ -160,15 +156,6 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     if (capture.state === "needs_attention") return `Saved on this device · ${getUploadAttentionLabel(capture.errorCategory)}`
     return statusNow - (capture.savedAt ?? 0) < 2600 ? "Saved on this device" : "1 waiting to upload"
   }
-  function captureLabel(capture: Capture): string {
-    const label = captureStateLabel(capture)
-    return capture.frameChanged ? `Recording stopped because the video frame changed. ${label}` : label
-  }
-  useEffect(() => {
-    if (!frameChangeNotice) return
-    const timer = setTimeout(() => setFrameChangeNotice(false), 8000)
-    return () => clearTimeout(timer)
-  }, [frameChangeNotice])
   const unfinished = captures.filter(c => !c.photoId)
   const unprotected = unfinished.filter(c => !c.localSaved && c.errorCategory !== "integrity")
   const localSummary = unprotected.length ? (unprotected.length === 1 ? captureLabel(unprotected[0]) : unprotected.some(c => c.state !== "saving") ? "Couldn’t save on this device. Keep this camera open." : "Saving…")
@@ -201,7 +188,6 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     return () => {
       mounted.current = false
       requestedMode.current = null
-      recordingRequest.current++
       profileGuard.current.invalidate()
       orientationGeneration.current++; orientationAbort.current?.abort()
       window.removeEventListener("beforeunload", warn)
@@ -229,7 +215,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     }
     if (previewUrl) captureUrls.current.add(previewUrl)
     const capture: Capture = {
-      previewUnreadable, playbackOrientation: previous?.playbackOrientation, frameChanged: previous?.frameChanged,
+      previewUnreadable, playbackOrientation: previous?.playbackOrientation,
       savedAt: previous?.savedAt ?? (row.localSaved ? previous?.state === "saving" ? Date.now() : row.createdAt : undefined),
       uploadProgress: row.uploadProgress, id: row.id, previewUrl, fileName: row.fileName, albumId: row.albumId,
       state: integrity ? "needs_attention" : !row.localSaved && row.state !== "uploaded" ? "save_failed" : row.state,
@@ -322,18 +308,17 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
 
   async function checkPreviewOrientation(track: MediaStreamTrack) {
     const video = videoRef.current
-    if (!video || !profileAvailable.current || !mounted.current || modeRef.current !== "video" || !cameraPageVisible()) return
+    if (!video || !profileAvailable.current || !mounted.current) return
     const generation = ++orientationGeneration.current
     orientationAbort.current?.abort()
     const controller = new AbortController()
     orientationAbort.current = controller
     orientationRef.current = null; setOrientation(null)
     const current = () => mounted.current && generation === orientationGeneration.current
-      && streamRef.current?.getVideoTracks()[0] === track && profileAvailable.current && modeRef.current === "video" && cameraPageVisible()
-    const result = await verifyVideoFrame(video, track, { signal: controller.signal, isCurrent: current })
+      && streamRef.current?.getVideoTracks()[0] === track && profileAvailable.current
+    const result = await verifyCameraOrientation(video, track, videoTarget.current, { signal: controller.signal, isCurrent: current })
     if (!current()) return
     orientationRef.current = result; setOrientation(result)
-    return result
   }
 
   // Start / restart camera stream
@@ -348,6 +333,8 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       streamRef.current?.getTracks().forEach(t => t.stop())
       streamRef.current = null
       hwZoomRef.current = false
+      setHardwareZoomLevels([])
+      setZoomUncertain(false)
       setReady(false); setError(null); setProfileError(false); setTorchOn(false); setTorchOk(false)
 
       // Proactive check where supported (Chrome/Android) â€” skips straight to
@@ -396,6 +383,10 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       const track = stream.getVideoTracks()[0]
       const caps = (track.getCapabilities?.() ?? {}) as Record<string, unknown>
       if (caps.torch) setTorchOk(true)
+      try {
+        const actualZoom = (track.getSettings() as MediaTrackSettings & { zoom?: number }).zoom
+        if (typeof actualZoom === "number" && Number.isFinite(actualZoom) && actualZoom > 0) setHardwareZoomLevels(CAMERA_ZOOM_LEVELS.filter(level => supportsHardwareZoom(track, level)))
+      } catch { /* Unknown zoom stays unavailable; camera capture still works. */ }
     })()
     return () => {
       alive = false
@@ -404,6 +395,37 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       streamRef.current = null
     }
   }, [facing, reviewOnly, cameraRestart])
+
+  useEffect(() => {
+    if (mode !== "video" || recording || encodingBusy) return
+    const screenOrientation = window.screen.orientation
+    const viewport = window.matchMedia("(orientation: portrait)")
+    function syncOrientation() {
+      if (recorderRef.current?.state === "recording" || encoding.current) return
+      const type = screenOrientation?.type
+      const legacyAngle = (window as Window & { orientation?: number }).orientation
+      const next = type ? type.startsWith("portrait")
+        : typeof legacyAngle === "number" ? legacyAngle % 180 === 0 : viewport.matches
+      if (next === videoTarget.current) return
+      videoTarget.current = next
+      orientationGeneration.current++
+      orientationAbort.current?.abort()
+      orientationRef.current = null
+      setOrientation(null)
+      setVideoPortrait(next)
+      const track = streamRef.current?.getVideoTracks()[0]
+      if (track && profileAvailable.current) void checkPreviewOrientation(track)
+    }
+    syncOrientation()
+    screenOrientation?.addEventListener("change", syncOrientation)
+    window.addEventListener("orientationchange", syncOrientation)
+    viewport.addEventListener("change", syncOrientation)
+    return () => {
+      screenOrientation?.removeEventListener("change", syncOrientation)
+      window.removeEventListener("orientationchange", syncOrientation)
+      viewport.removeEventListener("change", syncOrientation)
+    }
+  }, [mode, recording, encodingBusy])
 
   // Keep capture blocked while the browser changes the sensor profile. Stills
   // regain their original detail ideals when returning from Video to Photo.
@@ -421,65 +443,31 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
           return
         }
         if (result.isCurrent()) {
-          profileAvailable.current = true; setProfileBusy(false); setZoom(1); setTorchOn(false); hwZoomRef.current = false
+          profileAvailable.current = true; setProfileBusy(false); setTorchOn(false)
+          const appliedState = readZoomState(track, hwZoomRef.current)
+          if (appliedState.level !== null) setZoom(appliedState.level)
+          hwZoomRef.current = appliedState.hardware; setZoomUncertain(appliedState.uncertain)
           if (mode === "video") await checkPreviewOrientation(track)
         }
       })
     return () => { active = false; profileGuard.current.invalidate(); profileAvailable.current = false; orientationGeneration.current++; orientationAbort.current?.abort(); orientationRef.current = null }
-  }, [ready, mode, portrait, facing])
+  }, [ready, mode, photoPortrait, facing])
 
   useEffect(() => {
     const video = videoRef.current
     if (!video || mode !== "video") return
-    const changed = () => {
-      if (recorderRef.current?.state === "recording") {
-        const snapshot = recordingFrame.current
-        if (snapshot && video.videoWidth > 0 && video.videoHeight > 0 && (video.videoWidth !== snapshot.width || video.videoHeight !== snapshot.height)) {
-          interruptedRecording.current = true; setFrameChangeNotice(true)
-          orientationGeneration.current++; orientationAbort.current?.abort(); orientationRef.current = null; setOrientation(null)
-          stopRecording()
-        }
-        return
-      }
+    const resized = () => {
+      if (recorderRef.current?.state === "recording") return
       const track = streamRef.current?.getVideoTracks()[0]
       if (track && profileAvailable.current) void checkPreviewOrientation(track)
     }
-    const visibility = () => {
-      if (!cameraPageVisible()) {
-        orientationGeneration.current++; orientationAbort.current?.abort(); orientationRef.current = null; setOrientation(null)
-        recordingRequest.current++; startingVideo.current = false; setStarting(false)
-      } else changed()
-    }
-    let dimensions = `${video.videoWidth}:${video.videoHeight}`
-    const timer = setInterval(() => {
-      const next = `${video.videoWidth}:${video.videoHeight}`
-      if (next !== dimensions) { dimensions = next; changed() }
-    }, 100)
-    video.addEventListener("resize", changed)
-    video.addEventListener("loadeddata", changed)
-    video.addEventListener("canplay", changed)
-    window.addEventListener("orientationchange", changed)
-    window.addEventListener("resize", changed)
-    screen.orientation?.addEventListener("change", changed)
-    document.addEventListener("visibilitychange", visibility)
-    return () => {
-      clearInterval(timer)
-      video.removeEventListener("resize", changed); video.removeEventListener("loadeddata", changed); video.removeEventListener("canplay", changed)
-      window.removeEventListener("orientationchange", changed); window.removeEventListener("resize", changed)
-      screen.orientation?.removeEventListener("change", changed); document.removeEventListener("visibilitychange", visibility)
-    }
-  }, [mode, facing, ready])
-
-  // A stopped/finalized recording must regain readiness even if its resize was
-  // observed by polling (and no further media event arrives).
-  useEffect(() => {
-    if (mode !== "video" || recording || encodingBusy || !ready || !profileAvailable.current) return
-    const track = streamRef.current?.getVideoTracks()[0]
-    if (track) void checkPreviewOrientation(track)
-  }, [mode, recording, encodingBusy, ready])
+    video.addEventListener("resize", resized)
+    video.addEventListener("loadeddata", resized)
+    video.addEventListener("canplay", resized)
+    return () => { video.removeEventListener("resize", resized); video.removeEventListener("loadeddata", resized); video.removeEventListener("canplay", resized) }
+  }, [mode, facing])
 
   function applyMode(next: CameraMode) {
-    recordingRequest.current++; startingVideo.current = false; setStarting(false)
     profileGuard.current.invalidate(); profileAvailable.current = false; orientationGeneration.current++; orientationAbort.current?.abort(); orientationRef.current = null; setOrientation(null); setProfileBusy(true); setMode(next)
   }
   function changeMode(next: CameraMode) {
@@ -511,12 +499,30 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     if (profileBusy || recording || encoding.current || !profileAvailable.current) return
     const track = streamRef.current?.getVideoTracks()[0]
     if (!track) return
+    const digitalPhoto = mode === "photo" && level >= 1
+    const hardware = supportsHardwareZoom(track, level) && hardwareZoomLevels.includes(level)
+    if (!digitalPhoto && level !== 1 && !hardware) return
+    // Digital photos use the existing source crop. Never invent zoom-out or
+    // apply software zoom to video. Reset a prior hardware zoom before cropping.
+    if (digitalPhoto && !hardware && !hwZoomRef.current) { setZoom(level); return }
+    if (level === 1 && !hwZoomRef.current && !hardware) { setZoom(1); return }
     profileAvailable.current = false; setProfileBusy(true)
-    const result = await profileGuard.current.request(track, mode, portrait, () => mounted.current && streamRef.current?.getVideoTracks()[0] === track, { zoom: level, ...(torchOk ? { torch: torchOn } : {}) } as MediaTrackConstraintSet)
+    const target = hardware ? level : 1
+    const result = await profileGuard.current.request(track, mode, portrait, () => mounted.current && streamRef.current?.getVideoTracks()[0] === track, { zoom: target, ...(torchOk ? { torch: torchOn } : {}) } as MediaTrackConstraintSet)
     if (result.status === "timeout" && mounted.current && streamRef.current?.getVideoTracks()[0] === track) { setProfileBusy(false); setProfileError(true); return }
     if (!result.isCurrent()) return
-    hwZoomRef.current = result.status === "applied"
-    setZoom(result.status === "applied" || mode === "photo" ? level : 1)
+    if (result.status === "applied" && appliedZoomMatches(track, target)) {
+      hwZoomRef.current = hardware && level !== 1
+      setZoom(level); setZoomUncertain(false)
+    } else {
+      setHardwareZoomLevels(previous => previous.filter(value => value !== target))
+      const appliedState = readZoomState(track, true)
+      hwZoomRef.current = appliedState.hardware; setZoomUncertain(appliedState.uncertain)
+      if (appliedState.level !== null) setZoom(appliedState.level)
+      // An ignored request is not successful zoom. Only fall back to the photo
+      // crop when the source is still independently verified at its base zoom.
+      if (digitalPhoto && appliedZoomMatches(track, 1)) { hwZoomRef.current = false; setZoom(level); setZoomUncertain(false) }
+    }
     profileAvailable.current = true; setProfileBusy(false)
     if (mode === "video") await checkPreviewOrientation(track)
   }
@@ -526,10 +532,16 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     if (!track || !torchOk || profileBusy || !profileAvailable.current || recording || encoding.current) return
     const next = !torchOn
     profileAvailable.current = false; setProfileBusy(true)
-    const result = await profileGuard.current.request(track, mode, portrait, () => mounted.current && streamRef.current?.getVideoTracks()[0] === track, { torch: next, ...(hwZoomRef.current ? { zoom } : {}) } as MediaTrackConstraintSet)
+    const result = await profileGuard.current.request(track, mode, portrait, () => mounted.current && streamRef.current?.getVideoTracks()[0] === track, { torch: next, ...(hwZoomRef.current && !zoomUncertain ? { zoom } : {}) } as MediaTrackConstraintSet)
     if (result.status === "timeout" && mounted.current && streamRef.current?.getVideoTracks()[0] === track) { setProfileBusy(false); setProfileError(true); return }
     if (!result.isCurrent()) return
     if (result.status === "applied") setTorchOn(next)
+    const hadHardwareZoom = hwZoomRef.current
+    const appliedState = readZoomState(track, hadHardwareZoom)
+    if (hadHardwareZoom || appliedState.hardware) {
+      if (appliedState.level !== null) setZoom(appliedState.level)
+      hwZoomRef.current = appliedState.hardware; setZoomUncertain(appliedState.uncertain)
+    }
     profileAvailable.current = true; setProfileBusy(false)
     if (mode === "video") await checkPreviewOrientation(track)
   }
@@ -559,7 +571,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     setTimeout(() => setFlash(false), 120)
     const video = videoRef.current
     const canvas = canvasRef.current
-    setCaptureError(null); setFrameChangeNotice(false)
+    setCaptureError(null)
     beginEncoding()
     let finished = false
     const finish = () => { if (!finished) { finished = true; finishEncoding() } }
@@ -583,29 +595,21 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     }
   }
 
-  async function startRecording() {
-    if (!profileAvailable.current || encoding.current > 0 || startingVideo.current || recorderRef.current?.state === "recording" || !cameraPageVisible()) return
+  function startRecording() {
+    if (!profileAvailable.current || encoding.current > 0 || recorderRef.current?.state === "recording") return
+    const frame = videoRef.current
+    const verified = orientationRef.current
+    const frameMatches = frame && frame.readyState >= 2 && (portrait ? frame.videoWidth / frame.videoHeight < .98 : frame.videoWidth / frame.videoHeight > 1.02)
+    if (!frameMatches || verified?.status !== "verified" || verified.requested !== (portrait ? "portrait" : "landscape")) {
+      const track = streamRef.current?.getVideoTracks()[0]
+      if (track) void checkPreviewOrientation(track)
+      return
+    }
     const stream = streamRef.current
     if (!stream) return
-    const track = stream.getVideoTracks()[0]
-    if (!track) return
-    const request = ++recordingRequest.current
-    startingVideo.current = true; setStarting(true)
-    const verified = await checkPreviewOrientation(track)
-    if (request !== recordingRequest.current) return
-    startingVideo.current = false
-    if (!mounted.current) return
-    setStarting(false)
-    const frame = videoRef.current
-    if (!verified || verified.status !== "verified" || !verified.orientation || !verified.frame || !frame
-      || frame.videoWidth !== verified.frame.width || frame.videoHeight !== verified.frame.height
-      || modeRef.current !== "video" || !profileAvailable.current || streamRef.current !== stream || !cameraPageVisible()) return
     let mr: MediaRecorder
     try { mr = createProfiledRecorder(stream) }
     catch { setCloseNotice("Video couldn’t start. Try opening the camera again."); return }
-    const capturedOrientation = verified.orientation
-    recordingFrame.current = { ...verified.frame, orientation: capturedOrientation }
-    interruptedRecording.current = false; setFrameChangeNotice(false)
     const chunks: Blob[] = []
     const initialDetails = recordingMeasurement(mr, stream.getVideoTracks()[0])
     recordingDetails.current = initialDetails
@@ -623,24 +627,19 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
             const id = uploadVideo(mimeType)
             // Retention starts before playback inspection; never discard or
             // rewrite original bytes because a browser cannot decode them.
-            if (id && interruptedRecording.current) updateCaptures(list => list.map(c => c.id === id ? { ...c, frameChanged: true } : c))
-            if (id) void verifyRecordedVideoFrame(blob, capturedOrientation, { isCurrent: () => mounted.current }).then(result => {
+            if (id) void verifyRecordedOrientation(blob, portrait, { isCurrent: () => mounted.current }).then(result => {
               if (mounted.current) updateCaptures(list => list.map(c => c.id === id ? { ...c, playbackOrientation: result.status } : c))
             })
           }
           else {
             // Keep the original bytes even when a browser reports an unknown
             // container. Do not invent a MIME/extension or discard a recording.
-            const id = retainCapture(blob, `video-${crypto.randomUUID()}.bin`)
-            if (id && interruptedRecording.current) updateCaptures(list => list.map(c => c.id === id ? { ...c, frameChanged: true } : c))
+            retainCapture(blob, `video-${crypto.randomUUID()}.bin`)
             chunksRef.current = []
             setCloseNotice("Video format needs attention. Keep Found open while saving.")
           }
         } else setCloseNotice("Video couldn’t be saved. Please record it again.")
-      } finally {
-        recordingFrame.current = null
-        finishEncoding()
-      }
+      } finally { finishEncoding() }
     }
     recorderRef.current = mr
     try { mr.start(250) }
@@ -723,7 +722,6 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       return
     }
     profileGuard.current.invalidate(); profileAvailable.current = false
-    recordingRequest.current++; startingVideo.current = false
     orientationGeneration.current++; orientationAbort.current?.abort()
     streamRef.current?.getTracks().forEach(t => t.stop())
     streamRef.current = null
@@ -741,62 +739,82 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
 
   const baseR    = RATIOS.find(r => r.value === ratio)!
   const currentR = (portrait && ratio !== "1:1") ? { ...baseR, w: baseR.h, h: baseR.w } : baseR
-  const cssZoom  = mode === "photo" && !hwZoomRef.current && zoom > 1 ? zoom : 1
-  const videoOrientationLabel = !orientation ? "Checking video frame…"
-    : orientation.status === "verified" && orientation.ratio && orientation.orientation
-      ? orientation.ratio + " · " + (orientation.orientation === "portrait" ? "Portrait" : "Landscape")
-      : "Video frame unavailable"
-  const frameUnavailable = mode === "video" && !!orientation && orientation.status !== "verified"
+  const previewHost = useRef<HTMLDivElement>(null)
+  const previewHeader = useRef<HTMLDivElement>(null)
+  const [letterboxHeader, setLetterboxHeader] = useState(false)
+  const [previewGeometry, setPreviewGeometry] = useState<{ width: number; height: number; videoWidth: number; videoHeight: number; left: number; top: number } | null>(null)
+  // Presentation only: map the exact existing capture rectangle into a bounded
+  // viewport. Neither camera constraints nor the captured canvas are changed.
+  useEffect(() => {
+    const host = previewHost.current, video = videoRef.current
+    if (!host || !video) return
+    const measure = () => {
+      const vw = video.videoWidth, vh = video.videoHeight
+      if (!vw || !vh || !host.clientWidth || !host.clientHeight) { setPreviewGeometry(null); return }
+      const crop = mode === "photo" ? getCrop(vw, vh, currentR.w, currentR.h, zoom) : { sx: 0, sy: 0, sw: vw, sh: vh }
+      const header = previewHeader.current, root = host.parentElement
+      const dock = root?.querySelector<HTMLElement>(".camera-dock")
+      if (header && root && dock) {
+        const children = Array.from(header.children) as HTMLElement[]
+        const padding = getComputedStyle(header)
+        const availableHeight = root.clientHeight - dock.offsetHeight
+        const candidateScale = Math.min(host.clientWidth / crop.sw, availableHeight / crop.sh)
+        const sideSpace = (host.clientWidth - crop.sw * candidateScale) / 2
+        const leftWidth = Math.max(...children.slice(0, 2).map(child => Math.max(child.scrollWidth, child.getBoundingClientRect().width)))
+        const leftHeight = children.slice(0, 2).reduce((sum, child) => sum + child.getBoundingClientRect().height, 0) + 8
+        const rightWidth = children[2]?.getBoundingClientRect().width ?? 44
+        const fits = window.matchMedia("(orientation: landscape) and (min-width: 600px)").matches
+          && availableHeight >= 80
+          && sideSpace >= leftWidth + parseFloat(padding.paddingLeft) + 12
+          && sideSpace >= rightWidth + parseFloat(padding.paddingRight) + 12
+          && leftHeight + parseFloat(padding.paddingTop) + parseFloat(padding.paddingBottom) <= availableHeight
+        setLetterboxHeader(fits)
+      }
+      const scale = Math.min(host.clientWidth / crop.sw, host.clientHeight / crop.sh)
+      const next = { width: crop.sw * scale, height: crop.sh * scale, videoWidth: vw * scale, videoHeight: vh * scale, left: -crop.sx * scale, top: -crop.sy * scale }
+      setPreviewGeometry(previous => previous && Object.keys(next).every(key => previous[key as keyof typeof next] === next[key as keyof typeof next]) ? previous : next)
+    }
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null
+    observer?.observe(host)
+    if (previewHeader.current) {
+      observer?.observe(previewHeader.current)
+      Array.from(previewHeader.current.children).forEach(child => observer?.observe(child))
+    }
+    video.addEventListener("resize", measure)
+    video.addEventListener("loadedmetadata", measure)
+    window.addEventListener("resize", measure)
+    measure()
+    return () => { observer?.disconnect(); video.removeEventListener("resize", measure); video.removeEventListener("loadedmetadata", measure); window.removeEventListener("resize", measure) }
+  }, [mode, ratio, portrait, zoom, ready, facing, profileBusy])
+  const videoOrientationLabel = mode !== "video" ? undefined
+    : !orientation ? "Checking orientation…"
+    : orientation.status === "verified" && orientation.requested === (portrait ? "portrait" : "landscape") ? portrait ? "Portrait" : "Landscape"
+    : orientation.status === "mismatch" ? `${portrait ? "Portrait" : "Landscape"} unavailable` : "Couldn’t check orientation"
+
   const readinessLabel = captureError ?? (profileError ? "Camera isn’t ready. Try restarting it."
     : encodingBusy ? mode === "photo" ? "Finishing photo…" : "Finishing video…"
     : profileBusy ? mode === "video" ? "Preparing video…" : "Preparing camera…"
-    : mode === "video" && !recording && (!orientation || starting) ? "Checking video frame…"
-    : frameUnavailable && !recording ? "Video frame isn’t ready. Try restarting the camera." : null)
-  // Keep original-save truth separate from the reason recording stopped.
-  const stoppedMessage = "Recording stopped because the video frame changed."
-  const baseCameraSummary = frameChangeNotice ? encodingBusy ? "Finishing video…" : localSummary ?? readinessLabel
-    : unprotected.length ? localSummary : readinessLabel ?? localSummary
-  const cameraSummary = frameChangeNotice && !baseCameraSummary?.includes(stoppedMessage)
-    ? stoppedMessage + (baseCameraSummary ? " " + baseCameraSummary : "") : baseCameraSummary
+    : mode === "video" && !orientation ? "Checking video frame…"
+    : mode === "video" && orientation?.status === "mismatch" ? "Video frame doesn’t match. Hold the phone steady. If this persists, reopen the camera."
+    : mode === "video" && orientation?.status === "unavailable" ? "Couldn’t check the video frame. Reopen the camera to try again." : null)
+  // Actual unsaved-original guidance always takes priority over camera readiness.
+  const cameraSummary = unprotected.length ? localSummary : readinessLabel ?? localSummary
 
   function fmtTime(s: number) {
     return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`
   }
 
   return (
-    <div className="found-camera" style={{ position: "fixed", inset: 0, zIndex: 200, backgroundColor: "#000", overflow: "hidden", userSelect: "none" }}>
+    <div className={`found-camera${letterboxHeader ? " camera-letterbox-header" : ""}`} style={{ position: "fixed", inset: 0, zIndex: 200, backgroundColor: "#000", overflow: "hidden", userSelect: "none" }}>
       <canvas ref={canvasRef} style={{ display: "none" }} />
 
-      {/* Video */}
-      <video
-        ref={videoRef} autoPlay playsInline muted
-        onLoadedMetadata={() => setReady(true)}
-        style={{
-          position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: mode === "video" ? "contain" : "cover",
-          transform: cssZoom > 1 ? `scale(${cssZoom})` : undefined,
-          transformOrigin: "center center",
-          transition: "transform 0.2s ease",
-        }}
-      />
-
-      {/* Crop overlay */}
-      <div style={{ position: "absolute", inset: 0, zIndex: 5, pointerEvents: "none", display: mode === "video" ? "none" : "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{
-          width: currentR.w > currentR.h ? "100%" : `calc(100vh * ${currentR.w / currentR.h})`,
-          aspectRatio: `${currentR.w} / ${currentR.h}`,
-          maxWidth: "100%", maxHeight: "100%",
-          boxShadow: "0 0 0 9999px rgba(0,0,0,0.45)",
-          position: "relative",
-        }}>
-          {([{ top:0,left:0 },{ top:0,right:0 },{ bottom:0,left:0 },{ bottom:0,right:0 }] as const).map((pos, i) => (
-            <div key={i} style={{
-              position: "absolute", width: 22, height: 22, ...pos,
-              borderTop:    (pos as {top?:number}).top    !== undefined ? "2px solid rgba(255,255,255,0.75)" : undefined,
-              borderBottom: (pos as {bottom?:number}).bottom !== undefined ? "2px solid rgba(255,255,255,0.75)" : undefined,
-              borderLeft:   (pos as {left?:number}).left  !== undefined ? "2px solid rgba(255,255,255,0.75)" : undefined,
-              borderRight:  (pos as {right?:number}).right !== undefined ? "2px solid rgba(255,255,255,0.75)" : undefined,
-            }} />
-          ))}
+      {/* Presentation maps the existing capture crop; the live source is unchanged. */}
+      <div ref={previewHost} className="camera-preview" data-camera-preview>
+        <div className="camera-preview-frame" data-camera-preview-frame style={{ position: "relative", overflow: "hidden", width: previewGeometry?.width ?? "100%", height: previewGeometry?.height ?? "100%" }}>
+          <video ref={videoRef} autoPlay playsInline muted onLoadedMetadata={() => setReady(true)}
+            style={previewGeometry ? { position: "absolute", maxWidth: "none", width: previewGeometry.videoWidth, height: previewGeometry.videoHeight, left: previewGeometry.left, top: previewGeometry.top }
+              : { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
+          <div className="camera-crop-guide" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", display: mode === "photo" ? "flex" : "none", border: "1px solid rgba(255,255,255,0.35)" }} />
         </div>
       </div>
 
@@ -813,7 +831,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       )}
 
       {/* â”€â”€ Top bar â”€â”€ */}
-      <div className="camera-topbar" aria-hidden={reviewOnly || reviewIndex !== null} inert={reviewOnly || reviewIndex !== null} style={{
+      <div ref={previewHeader} className="camera-topbar" aria-hidden={reviewOnly || reviewIndex !== null} inert={reviewOnly || reviewIndex !== null} style={{
         position: "absolute", top: 0, left: 0, right: 0, zIndex: 30,
         display: "flex", alignItems: "flex-start", justifyContent: "space-between",
         padding: "max(env(safe-area-inset-top, 0px), 20px) 18px 16px",
@@ -832,13 +850,15 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
               <div style={{ width: 8, height: 8, borderRadius: "50%", backgroundColor: "#FF3B30", animation: "rec-blink 1s ease-in-out infinite" }} />
               <span style={{ fontSize: "0.875rem", fontWeight: 700, color: "white", fontVariantNumeric: "tabular-nums", letterSpacing: "0.04em" }}>{fmtTime(recSecs)}</span>
             </div>
+          ) : mode === "video" ? (
+            <span role="status" style={{ color: "white", background: "rgba(0,0,0,0.65)", borderRadius: 24, padding: "8px 14px" }}>{videoOrientationLabel}</span>
           ) : (
-            mode === "video" ? <span role="status" aria-label="Video framing" style={{ minHeight: 44, display: "flex", alignItems: "center", textAlign: "center", fontSize: "0.875rem", fontWeight: 600, color: "white" }}>{videoOrientationLabel}</span> : <CameraFormatControl ratio={ratio} portrait={portrait} disabled={recording || profileBusy || encodingBusy || profileError || starting} onRatioChange={setRatio} onPortraitChange={next => { profileGuard.current.invalidate(); profileAvailable.current = false; orientationGeneration.current++; orientationAbort.current?.abort(); orientationRef.current = null; setOrientation(null); setProfileBusy(true); setPortrait(next) }} />
+            <CameraFormatControl ratio={ratio} portrait={portrait} disabled={recording || profileBusy || encodingBusy || profileError} onRatioChange={setRatio} onPortraitChange={next => { profileGuard.current.invalidate(); profileAvailable.current = false; orientationGeneration.current++; orientationAbort.current?.abort(); orientationRef.current = null; setOrientation(null); setProfileBusy(true); setPortrait(next) }} />
           )}
         </div>
 
         {/* Flash */}
-        <button aria-label="Toggle flashlight" aria-pressed={torchOn} onClick={toggleTorch} disabled={!torchOk || profileBusy || encodingBusy || recording || profileError || starting} style={{ width: 38, height: 38, borderRadius: "50%", flexShrink: 0, backgroundColor: torchOn ? "rgba(255,215,0,0.3)" : "rgba(0,0,0,0.55)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", border: "none", cursor: torchOk ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", opacity: torchOk ? 1 : 0 }}>
+        <button aria-label="Toggle flashlight" aria-pressed={torchOn} onClick={toggleTorch} disabled={!torchOk || profileBusy || encodingBusy || recording || profileError} style={{ width: 38, height: 38, borderRadius: "50%", flexShrink: 0, backgroundColor: torchOn ? "rgba(255,215,0,0.3)" : "rgba(0,0,0,0.55)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", border: "none", cursor: torchOk ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", opacity: torchOk ? 1 : 0 }}>
           <svg width="17" height="17" viewBox="0 0 24 24" fill={torchOn ? "#FFD700" : "none"} stroke={torchOn ? "#FFD700" : "rgba(255,255,255,0.7)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
           </svg>
@@ -847,33 +867,28 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
 
       {/* â”€â”€ Zoom + mode (above bottom controls) â”€â”€ */}
       <div className="camera-dock" aria-hidden={reviewOnly || reviewIndex !== null} inert={reviewOnly || reviewIndex !== null}>
-      <div className="camera-mode-row" style={{
+      <div className="camera-zoom-row" style={{
         position: "absolute", bottom: `calc(max(env(safe-area-inset-bottom, 0px), 40px) + 112px)`,
         left: 0, right: 0, zIndex: 30,
         display: "flex", flexDirection: "column", alignItems: "center", gap: 10,
       }}>
         {/* Zoom */}
-        {!recording && (
+        {(
           <div style={{ display: "flex", gap: 4, backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 100, padding: "3px 4px", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}>
-            {([1, 2, 3] as ZoomLevel[]).map(z => (
-              <button key={z} aria-pressed={zoom === z} onClick={() => applyZoom(z)} disabled={profileBusy || encodingBusy || profileError || starting} style={{ width: 46, height: 30, borderRadius: 100, border: "none", cursor: "pointer", fontSize: "0.75rem", fontWeight: 800, backgroundColor: zoom === z ? "rgba(255,255,255,0.9)" : "transparent", color: zoom === z ? "#000" : "rgba(255,255,255,0.6)", transition: "all 0.15s ease" }}>{z}x</button>
+            {CAMERA_ZOOM_LEVELS.map(z => (
+              <button key={z} aria-label={`${z}x`} aria-pressed={!zoomUncertain && zoom === z} onClick={() => applyZoom(z)} disabled={recording || profileBusy || encodingBusy || profileError || (z !== 1 && !(mode === "photo" && z >= 1) && !hardwareZoomLevels.includes(z))} style={{ width: 44, height: 44, borderRadius: "50%", border: "none", cursor: "pointer", fontSize: "0.75rem", fontWeight: 700, backgroundColor: !zoomUncertain && zoom === z ? "rgba(255,255,255,0.9)" : "transparent", color: !zoomUncertain && zoom === z ? "#000" : "rgba(255,255,255,0.7)", transition: "all 0.15s ease" }}>{z === 1 ? "1×" : z}</button>
             ))}
           </div>
         )}
 
-        {/* Photo / Video mode */}
-        <div aria-busy={pendingMode !== null} style={{ display: "flex", gap: 2, backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 100, padding: "3px 4px", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}>
-          {(["photo", "video"] as CameraMode[]).map(m => (
-            <button key={m} aria-pressed={mode === m} disabled={recording} onClick={() => changeMode(m)} style={{ padding: "5px 22px", borderRadius: 100, border: "none", cursor: recording ? "default" : "pointer", fontSize: "0.75rem", fontWeight: 700, textTransform: "capitalize", letterSpacing: "0.04em", backgroundColor: mode === m ? "white" : "transparent", color: mode === m ? "#000" : "rgba(255,255,255,0.5)", transition: "all 0.15s ease" }}>{m}</button>
-          ))}
-        </div>
+
       </div>
 
       {/* â”€â”€ Bottom bar â”€â”€ */}
       {/* Status reserves its own row, independent of thumbnail and shutter. */}
       <div className="camera-status-slot" data-camera-status-slot>
         {cameraSummary && !reviewOnly && reviewIndex === null && <div aria-label="Camera upload status" role="status" aria-live="polite" aria-atomic="true" style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", color: "#eee", fontSize: "0.9375rem", lineHeight: 1.45 }}>
-          {(!unreadableCaptures.length || unprotected.length > 0) && pendingCaptures.some(c => c.state === "saving" || (c.uploading && !queueNotice)) && !readinessLabel && spinner}<span>{cameraSummary}</span>{(profileError || frameUnavailable) && !recording && !starting && !encodingBusy && !unprotected.length && <button type="button" onClick={() => { requestedMode.current = null; setPendingMode(null); profileGuard.current.invalidate(); profileAvailable.current = false; setProfileError(false); setCameraRestart(n => n + 1) }} style={{ minHeight: 44, padding: "8px", border: 0, background: "transparent", color: "white", font: "inherit", textDecoration: "underline", cursor: "pointer" }}>Restart camera</button>}
+          {(!unreadableCaptures.length || unprotected.length > 0) && pendingCaptures.some(c => c.state === "saving" || (c.uploading && !queueNotice)) && !readinessLabel && spinner}<span>{cameraSummary}</span>{profileError && !encodingBusy && !unprotected.length && <button type="button" onClick={() => { requestedMode.current = null; setPendingMode(null); profileGuard.current.invalidate(); profileAvailable.current = false; setProfileError(false); setCameraRestart(n => n + 1) }} style={{ minHeight: 44, padding: "8px", border: 0, background: "transparent", color: "white", font: "inherit", textDecoration: "underline", cursor: "pointer" }}>Restart camera</button>}
         </div>}
       </div>
       <div className="camera-shutter-row" style={{
@@ -917,7 +932,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
         <button
           aria-label={mode === "photo" ? "Take photo" : recording ? "Stop recording" : "Record video"}
           onClick={handleShutter}
-          disabled={!ready || (!recording && (profileBusy || profileError || encodingBusy || starting || (mode === "video" && orientation?.status !== "verified")))}
+          disabled={!ready || (!recording && (profileBusy || profileError || encodingBusy || (mode === "video" && (orientation?.status !== "verified" || orientation.requested !== (portrait ? "portrait" : "landscape")))))}
           style={{
             width: 78, height: 78, borderRadius: "50%",
             border: `4px solid ${mode === "video" ? (recording ? "#FF3B30" : "rgba(255,50,50,0.7)") : "rgba(255,255,255,0.9)"}`,
@@ -942,7 +957,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
 
         {/* Flip â€” disabled while recording */}
         <button
-          aria-label="Switch camera" disabled={recording || profileBusy || encodingBusy || profileError || starting}
+          aria-label="Switch camera" disabled={recording || profileBusy || encodingBusy || profileError}
           onClick={() => { if (!recording && !profileBusy && !encoding.current) { profileGuard.current.invalidate(); profileAvailable.current = false; setFacing(f => f === "environment" ? "user" : "environment") } }}
           style={{ width: 58, height: 58, borderRadius: "50%", backgroundColor: "rgba(255,255,255,0.14)", border: "none", cursor: recording ? "default" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: recording ? 0.3 : 1, transition: "opacity 0.2s" }}
         >
@@ -952,6 +967,13 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
           </svg>
         </button>
       </div>
+
+        {/* Photo / Video mode */}
+        <div className="camera-mode-row" aria-busy={pendingMode !== null} style={{ display: "flex", gap: 2, backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 100, padding: "3px 4px", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}>
+          {(["photo", "video"] as CameraMode[]).map(m => (
+            <button key={m} aria-pressed={mode === m} disabled={recording} onClick={() => changeMode(m)} style={{ padding: "5px 22px", borderRadius: 100, border: "none", cursor: recording ? "default" : "pointer", fontSize: "0.75rem", fontWeight: 700, textTransform: "capitalize", letterSpacing: "0.04em", backgroundColor: mode === m ? "white" : "transparent", color: mode === m ? "#000" : "rgba(255,255,255,0.5)", transition: "all 0.15s ease" }}>{m}</button>
+          ))}
+        </div>
 
       {/* â”€â”€ Review overlay â”€â”€ */}
       </div>
@@ -1154,24 +1176,40 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       </dialog>}
       <style>{`
 
-        .found-camera { display: grid; grid-template-rows: auto minmax(80px, 1fr) auto; overflow-y: auto !important; }
+        .found-camera { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(80px, 1fr) auto; overflow-y: auto !important; }
+        .camera-preview { grid-column: 1; grid-row: 2; min-width: 0; min-height: 80px; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #000; }
+        .camera-preview-frame { flex: none; }
         .found-camera button { min-width: 44px; min-height: 44px; }
         .found-camera button:focus-visible { outline: 2px solid #32D074; outline-offset: 3px; }
         .camera-topbar { position: relative !important; grid-row: 1; gap: 8px; padding: max(env(safe-area-inset-top, 0px), 12px) max(env(safe-area-inset-right, 0px), 16px) 12px max(env(safe-area-inset-left, 0px), 16px) !important; }
         .camera-topbar > div { min-width: 0; }
         .camera-topbar > div > div { flex-wrap: wrap; justify-content: center; }
-        .camera-dock { grid-row: 3; z-index: 30; display: flex; flex-direction: column; gap: 12px; padding: 12px max(env(safe-area-inset-right, 0px), 24px) max(calc(env(safe-area-inset-bottom, 0px) + 16px), 28px) max(env(safe-area-inset-left, 0px), 24px); background: linear-gradient(transparent, #000d 30%); }
-        .camera-mode-row { position: relative !important; bottom: auto !important; gap: 8px !important; }
-        .camera-status-slot { min-height: 44px; display: grid; align-items: center; text-align: center; overflow-wrap: anywhere; }
-        .camera-shutter-row { position: relative !important; padding: 0 !important; background: none !important; gap: 16px; }
+        .camera-dock { grid-row: 3; z-index: 30; display: flex; flex-direction: column; gap: 4px; padding: 4px max(env(safe-area-inset-right, 0px), 24px) max(env(safe-area-inset-bottom, 0px), 8px) max(env(safe-area-inset-left, 0px), 24px); background: #080a09; }
+        .camera-zoom-row { position: relative !important; bottom: auto !important; gap: 0 !important; min-height: 44px; }
+        .camera-zoom-row > div { padding-block: 0 !important; }
+        .camera-mode-row { align-self: center; flex-shrink: 0; padding-block: 0 !important; }
+        .camera-status-slot:empty { display: none; }
+        .camera-status-slot { min-height: 22px; display: grid; align-items: center; text-align: center; overflow-wrap: anywhere; }
+        .camera-zoom-row button:disabled { opacity: .3; cursor: default !important; }
+        .camera-status-slot > div { flex-wrap: wrap; }
+        .camera-shutter-row { position: relative !important; padding: 0 !important; background: none !important; gap: 16px; width: min(100%, 360px); align-self: center; }
         .camera-review { overflow-y: auto; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
         .camera-review > div:first-child { flex-wrap: wrap; gap: 8px; padding: max(env(safe-area-inset-top, 0px), 8px) 12px 8px !important; }
         .camera-review-status { flex-wrap: wrap; justify-content: center !important; padding: 8px 16px !important; text-align: center; }
         .camera-review .picker-scroll { padding: 10px 16px !important; }
         @media (orientation: landscape) and (min-width: 600px) {
-          .found-camera { grid-template-columns: minmax(0, 1fr) minmax(calc(max(226px, 14rem) + max(env(safe-area-inset-left, 0px), 24px) + max(env(safe-area-inset-right, 0px), 24px)), 34%); grid-template-rows: auto minmax(80px, 1fr); }
-          .camera-topbar { grid-column: 1; }
-          .camera-dock { grid-column: 2; grid-row: 1 / 3; justify-content: center; gap: 8px; padding-top: max(env(safe-area-inset-top, 0px), 12px); background: #000b; }
+          .camera-letterbox-header { grid-template-rows: minmax(80px, 1fr) auto; }
+          .camera-letterbox-header .camera-preview { grid-row: 1; }
+          .camera-letterbox-header .camera-dock { grid-row: 2; }
+          .camera-letterbox-header .camera-topbar { position: absolute !important; display: grid !important; grid-template-columns: max-content 1fr max-content; gap: 8px; background: transparent; pointer-events: none; }
+          .camera-letterbox-header .camera-topbar > * { pointer-events: auto; }
+          .camera-letterbox-header .camera-topbar > button:first-child { grid-column: 1; grid-row: 1; }
+          .camera-letterbox-header .camera-topbar > div { grid-column: 1; grid-row: 2; justify-self: start; }
+          .camera-letterbox-header .camera-topbar > button:last-child { grid-column: 3; grid-row: 1; }
+          .camera-topbar { padding-top: max(env(safe-area-inset-top, 0px), 4px) !important; padding-bottom: 4px !important; align-items: center !important; }
+          .camera-preview { margin-left: env(safe-area-inset-left, 0px); margin-right: env(safe-area-inset-right, 0px); }
+          .camera-dock { padding-top: 0; padding-bottom: max(env(safe-area-inset-bottom, 0px), 4px); gap: 2px; }
+          .camera-shutter-row > button[aria-label="Take photo"], .camera-shutter-row > button[aria-label="Record video"], .camera-shutter-row > button[aria-label="Stop recording"] { width: 76px !important; height: 76px !important; }
           .camera-review .picker-scroll button > div { width: 48px !important; height: 48px !important; }
           .camera-review > div:has(> .picker-scroll) { padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px) !important; }
         }

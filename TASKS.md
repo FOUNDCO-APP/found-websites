@@ -1,5 +1,38 @@
 # Found Task Board
 
+## November 30 — Approved local restore; corrected draft awaits review
+
+- [x] Restore prior `9ee7248` readiness/capture basis locally; baseline browser pass.
+- [x] Follow Shawn's corrected all-bottom layout; side rail rejected/superseded.
+- [x] Match Photo display/capture crop; contain whole Video frame; stable recording
+  geometry and capability-aware 0.5/1×/2/4/8 zoom states with truthful readback.
+- [x] Independent Jony design and separate Steve product recommendations on revised
+  concrete images; engineering blockers corrected and source GO conditional on checks.
+- [x] Compatibility/profile/persistence/zoom tests, actual React zoom-state tests,
+  readiness and initial complete UI/recovery suites pass.
+- [x] Final frozen UI/recovery and adaptive stability checks; final source reviews.
+- [x] Frozen production build exits0, TypeScript/all89pages; reviewed hashes stable.
+- [x] Save local draft and existing MDs. Remote main stillae2254b; no push/deploy.
+- [ ] Shawn approves the actual corrected images. **NO PUSH until review.**
+- [ ] Affected-iPhone capture, both poses, saved framing/zoom/full playback and
+  reopen/upload recovery; no local-restore phone success claimed.
+- Compression remains unchanged; high digital Photo zoom trades detail for reach.
+
+## November 30 - URGENT actual iPhone regression
+
+- [ ] Restore capture reliability after Video readiness/restart loop reported
+  after032c77f. Prior9ee7248 both-orientation photo/video success now user-confirmed.
+- [ ] Finish visible independent engineering/design/media-quality audit; obtain
+  approval of precise containment/repair before application changes/publication.
+- [x] Three independent audit recommendations visible. Engineering reproduces
+  synthetic callback-progress compatibility failures; actual phone cause unproven.
+- [ ] Shawn approves proposed exact9ee7248camera/helper/test local restoration,
+  qualification and affected-iPhone check before any further push.
+- [ ] Separate bounded-preview/controls proposal; landscape full-preview overlap
+  source-confirmed. Photo preview/saved crop and Video whole frame must agree.
+- [ ] Physical iPhone acceptance is FAILED; desktop tests cannot close it.
+- Compression tuning remains measured/separate; preserve quality/bytes/queue.
+
 ## November 30 - Approved publication
 
 - [x] Shawn approves push;032c77f pushed normally after fresh ancestry verification.

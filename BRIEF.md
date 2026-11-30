@@ -1,5 +1,38 @@
 # BRIEF.md - Found Co. / found-websites
 
+## November 30 — Restored camera and iPhone-style review draft; NO PUSH
+
+Shawn approved restoring the prior working camera and preparing a familiar layout,
+then explicitly rejected the landscape side rail. Latest direction: zoom above
+the central shutter, preview left/flip right, Photo–Video below, in both poses.
+Shawn must see and approve the actual draft before publication.
+
+Local readiness/capture basis is `9ee7248`, which Shawn reports worked on his
+iPhone before `032c77f`. The local restore has NOT been tested on his phone.
+Keep original photo/video bytes, device recovery, codecs/compression, billing and
+Gallery publication unchanged. Layout maps the existing Photo crop into bounded
+preview; Video shows its whole frame. No new modes or claimed native features.
+
+Independent design and separate product reviews initially held the small-landscape
+draft. Revised measured letterbox header enlarges the image without covering it;
+both now recommend the concrete draft for Shawn's visual approval. Engineering
+found/fixed zoom uncertainty and torch interactions; final source review has no
+remaining concrete blocker. Frozen browser checks and production build pass
+(exit0, TypeScript and89pages), with reviewed source unchanged. Local review draft
+is saved; NO PUSH. GitHub main remains ae2254b/current rejected app source032c77f.
+See SESSION_HANDOFF.md for evidence, limits and review-image paths.
+
+## November 30 - Physical iPhone camera regression: acceptance FAILED
+
+After032c77f, Shawn reports Video frame isn't ready before recording, with
+Restart camera repeating the failure. He now confirms prior9ee7248 captured both
+photo/video orientations successfully. Release/build/HTTP checks passed but did
+NOT establish iPhone camera success. Treat current release as failed physical
+acceptance. No new rollback/app change authorized yet; urgent independent team
+audit and containment proposal in progress. Landscape preview/control overlap is
+confirmed in source and requires separate bounded-preview layout proposal.
+Compression/profile/queue did not change in this release. See current handoff.
+
 ## November 30 - Camera reconciliation live and verified
 
 Shawn explicitly approves push after local reconciliation/review. App032c77f6f57eee0f3b44ca321681a84da44ac0ee
