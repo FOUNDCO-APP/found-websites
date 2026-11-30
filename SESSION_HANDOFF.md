@@ -1,5 +1,85 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## November 29 - Actual live verification and visible reconciliation reviews
+
+Shawn requests team reconciliation without client regressions. git fetch origin
+main succeeded; local84d41b8 and origin/main9ee7248 are one-commit siblings from
+298323c. Existing uncommitted documentation remains preserved; no app edits/merge.
+
+Direct Vercel API confirms dpl_4PmCsijqdGkoEQTqt7H3yFmSZLJ1 READY, production,
+exact9ee7248c8a67f4aafcdc9584d76adccc25007a93 with actual production aliases.
+GitHub Actions46125247197 completed SUCCESS for this SHA. Existing read-only
+verification passes12checks: login/dashboard/Photos, anonymous denials, authorized
+no-store company/account-scoped upload context, wrong-account409, four client Home
+pages and Hiram Gallery. No upload/message/billing/customer write performed. This
+verifies deployment/access/public reachability, not physical camera behavior.
+
+Actual independent reviewers: Popper engineering01a22ab4-8a88-7933-8ada-eba5628776f7;
+Arendt Jony design/Steve product lenses01a22ab4-8cd5-7f80-9985-97d525d2c891.
+These are two AI reviewers, not separate real-person participants. Findings and
+engineering challenge were made visible in chat before scope approval.
+
+Both recommend local measured advancing exact9:16/16:9 checks as authority;
+screen/legacy/viewport rotation triggers recheck rather than selecting output.
+Preserve Photo controls, passive Video status, fresh async Record qualification,
+close/mode/scope/visibility cancellation and geometry-change stop/finalize/retain
+without auto-restart. Remote lacks these latter protections. Do not mechanical-
+merge competing policies or overwrite current main. Preserve both histories.
+
+Engineering concern: local helper requires progress within100ms at qualification;
+slow/irregular delivery may time out despite valid geometry. This is source-level,
+not a reproduced phone failure. Qualify it before recommending a timing change.
+Design tradeoff: measured frame orientation can differ from screen; truthful
+geometry is preferred, but visually upright content still needs physical testing.
+
+Proposed next scope awaits Shawn: integrated camera/helper/tests and existing MD
+reconciliation, slow/frozen frame tests and current rotation/resume regression
+cases, then independent review/frozen build. Preserve live manifest any as-is;
+global rotation policy change needs separate decision/landscape qualification.
+No layout/crop/transcode/codec/queue/schema/billing changes or publication proposed.
+
+Parent reran strict video-frame and recording-profile suites: pass. Engineering
+also reports both passed independently; its browser suite could not start because
+Playwright module unavailable. No new full browser/build/physical qualification
+claimed. Actual iPhone tests and production approval remain separate gates.
+
+## November 29, 2026 - Read-only brief/repository readiness reconciliation
+
+Shawn requests current-file/repository review and preparation for developer
+enrollment this week; D-U-N-S arrival is expected by Shawn, not confirmed here.
+Local clean checkout84d41b8 and actual GitHub main9ee7248 are divergent siblings
+of298323c. Shell GitHub access failed; connected GitHub reads succeeded. Remote
+tracking refs remain stale. No fetch/reset/merge/push/deployment was performed.
+
+Remote9ee7248 follows screen/browser orientation before Video recording, changes
+dashboard-manifest orientation from portrait to any, and updates existing docs
+and camera tests. Local84d41b8 instead adds strict advancing/exact-ratio frame
+qualification and automatic stop/retain on geometry change. These are NOT an
+integrated release. Preserve both; review differences and approval history before
+proposing a merge. Do not publish local HEAD over newer main.
+
+Actual remote MD tops still describe9ee7248 as local/publication pending, despite
+its presence on main. GitHub combined status reports Vercel success (deployment
+4PmCsijqdGkoEQTqt7H3yFmSZLJ1); Actions46125247197 completed success. This is
+provider-reported status only: no direct exact-deployed-SHA/live-client checks
+or physical iPhone test were repeated in this audit. Prior local build evidence
+exit0 applies to84d41b8 only, not to a future integrated source.
+
+Week priorities for team discussion: reconcile source and release evidence first;
+then verify iPhone photo-to-video, both orientations, full original playback and
+reopen/upload recovery. Separate camera layout/preview work remains unimplemented.
+Existing store audit still lists native architecture/build, account deletion,
+privacy/data flows, accessibility, all three plan journeys, platform billing and
+shared entitlements, reviewer access and store assets as open. Local package/file
+inventory has no Capacitor dependency/native project. Enrollment and submission
+readiness are separate milestones. No store approval or binary readiness claimed.
+
+Existing client-only email decision remains: Spark/Namecheap personal mailbox;
+Found retains client correspondence/automated delivery tracking. Four education
+drafts/automated outreach remain held pending exact approval. No customer data,
+billing, email, credentials or provider settings changed. No new independent team
+review ran during this reconciliation; prior reviews remain historical evidence.
+
 ## November 27 - Phone-led Video release ready, not yet published
 
 Approved bounded camera behavior is implemented and qualified.21actual React/

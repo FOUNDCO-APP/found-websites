@@ -1,3 +1,20 @@
+## November 29, 2026 - Live camera identity and independent team reconciliation
+
+- Fetched main; direct Vercel confirms production9ee7248 READY/exactSHA and aliases.
+  CI46125247197 SUCCESS;12read-only live/auth/client checks pass.
+- Independent engineering and Jony/Steve-lens reviews recommend measured-frame
+  local camera basis; slow-frame timing concern requires qualification first.
+- Parent helper/profile reruns pass. Visible proposal awaits Shawn approval.
+  Existing MDs updated; no app edit, merge, push or customer/provider mutation.
+
+## November 29, 2026 - Read-only repository/readiness reconciliation
+
+- Actual GitHub main9ee7248 differs from local84d41b8; both share298323c parent.
+- Remote Vercel success and Actions46125247197 success checked; direct deployment
+  SHA/live-client and iPhone acceptance not reverified. Remote MDs still say pending.
+- Recorded reconciliation-first/store-readiness priorities in existing MD files.
+  No application edits, merge, push, customer writes or new team review.
+
 ## November 27 - Phone-led Video prepared (not published)
 
 - Replace the misleading Video orientation picker with measured exact-ratio status;

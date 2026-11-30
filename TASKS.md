@@ -1,5 +1,34 @@
 # Found Task Board
 
+## November 29 - Team camera reconciliation proposal
+
+- [x] Fetch current main; confirm exact production9ee7248 READY, CI46125247197
+  SUCCESS and12read-only live/auth/four-client checks pass.
+- [x] Two independent AI reviews visible: measured-frame local basis preferred,
+  with engineering100ms slow-frame concern and shared rotation scope distinguished.
+- [ ] Shawn approves bounded application reconciliation before merge/app changes.
+- [ ] Qualify slow/irregular vs frozen frames; reconcile camera/tests/history while
+  preserving Photo, originals and upload recovery. Keep live manifest any unchanged.
+- [ ] Integrated browser regressions, independent review, frozen build and physical
+  iPhone acceptance; production publication remains separately gated.
+
+## November 29 - Current reconciliation and week preparation
+
+- [x] Compare local brief/handoff/tasks, source and actual GitHub main read-only.
+- [ ] Reconcile divergent local84d41b8 and remote9ee7248, approval history and
+  contradictory publication notes before any release. Preserve both versions.
+- [x] Remote9ee7248 reports Vercel success and Build46125247197 success.
+- [ ] Verify actual deployment SHA/live-client safety and physical iPhone behavior;
+  status reports alone do not close acceptance. No new source published here.
+- [ ] Visible team review of current store-readiness gaps and bounded next scope:
+  native build, deletion/privacy, accessibility, plan journeys, platform billing,
+  shared entitlements, reviewer access/assets. All three packages remain V1.
+- [ ] Confirm D-U-N-S receipt when available; developer enrollment is distinct
+  from a tested, submission-ready app. No arrival date or approval guaranteed.
+
+Older local release checklist below predates discovery of remote9ee7248; it is
+not authorization to push84d41b8 without reconciliation.
+
 - [x] Shawn approves phone-led Video/measured status and stop-retain on delivered
   frame change, without automatic recording restart.
 - [x] Finish21moving-frame/async start/lifecycle/stop-retain browser groups, existing

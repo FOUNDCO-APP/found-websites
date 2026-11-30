@@ -1,5 +1,30 @@
 # BRIEF.md - Found Co. / found-websites
 
+## November 29 - Live camera verified; reconciliation proposal awaits Shawn
+
+Fetched main read-only:9ee7248 is actual production, Vercel deployment
+dpl_4PmCsijqdGkoEQTqt7H3yFmSZLJ1 READY/exactSHA with production aliases;
+Actions46125247197 SUCCESS. Existing12read-only live/auth/four-client checks pass.
+Two independent AI reviewers (engineering; Jony design with Steve product lens)
+recommend reconciling histories around local84d41b8 measured-frame/stop-retain
+behavior, not a mechanical merge. Engineering flags100ms freshness tolerance for
+slow-frame qualification before adopting it. Visible findings given to Shawn.
+Proposed application reconciliation needs Shawn scope approval; no merge/app
+edits/publication performed. Keep live manifest any unchanged pending separate
+landscape qualification; no silent global rotation rollback. See current handoff.
+
+## November 29, 2026 - Repository reconciliation required before release
+
+Read-only audit found divergent camera commits: this checkout is84d41b8, while
+actual GitHub main is9ee7248c8a67f4aafcdc9584d76adccc25007a93. Both descend
+from298323c; do not push this checkout over main or treat either as integrated.
+Remote source changes screen-led Video targeting and dashboard manifest rotation;
+local source adds strict moving-frame checks and stop/retain behavior. GitHub main
+reports Vercel success and Build46125247197 success, while its MDs still say
+publication pending. Exact deployed-SHA/live checks and physical acceptance are
+not reverified by this audit. Reconcile source, approval history and existing MDs
+before further release. Store readiness work remains open; see SESSION_HANDOFF.
+
 ## November 27 - Phone-led Video release ready, not yet published
 
 Approved bounded camera behavior is implemented and qualified.21actual React/
