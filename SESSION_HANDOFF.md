@@ -1,5 +1,26 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## November 30 - Approved camera reconciliation released and verified
+
+Shawn explicitly says push. Clean reviewed032c77f6f57eee0f3b44ca321681a84da44ac0ee
+contains both histories (parents091b698 and9ee7248). Fresh fetch/ancestry confirms
+main is included; normal non-force push succeeded. Vercel
+dpl_7FxCmbeWdRsAB8nopD8qEP9itpDb reports production READY/exactSHA; Actions
+46449210456 Build job141954782439 and every step completed SUCCESS. Existing12
+read-only live checks pass: login/dashboard/Photos, anonymous401, authorized
+no-store upload context/account/company, wrong-account409, all four client Home
+pages and Hiram Gallery. No uploads/customer messages/billing/provider changes.
+Documentation-only closeout follows; app source remains the verified032c77f tree.
+
+Shawn's next physical test: fully close/reopen Found to load the new version.
+Take a photo, switch to Video, record a short upright clip; then record sideways
+with system rotation unlocked. Play BOTH originals fully in Photos. Check entry
+while already sideways, orientation lock, leaving/returning, and a mid-recording
+frame change (if delivered) stopping once and retaining the original. Confirm
+reopen/upload recovery and dashboard layout after landscape. Barrio Builders
+is guinea pig; Audio Pro may supply additional tests. These remain OPEN, not
+proven by desktop fixtures or live HTTP success. Do not clear pending originals.
+
 ## November 29 - Approved local camera reconciliation; review before push
 
 Shawn: Approved. Follow team directions, test everything/protect live clients,

@@ -1,5 +1,15 @@
 # Found Task Board
 
+## November 30 - Approved publication
+
+- [x] Shawn approves push;032c77f pushed normally after fresh ancestry verification.
+- [x] Exact-SHA Vercel READY and GitHub Build46449210456/job141954782439 success.
+- [x] All12read-only live dashboard/auth/four-client checks and existing MD closeout.
+- [ ] Physical iPhone Photo-to-Video, both shapes/full original playback, rotation
+  interruption retention and reopen/upload recovery. Separate dashboard landscape.
+
+Earlier no-push checklists are historical; November30 approval supersedes them.
+
 ## November 29 - Approved reconciliation: local only, review before push
 
 - [x] Shawn approves bounded reconciliation and explicitly withholds push.

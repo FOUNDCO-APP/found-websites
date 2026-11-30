@@ -1,3 +1,11 @@
+## November 30, 2026 - Approved camera reconciliation released
+
+- Shawn approves push.032c77f pushed after clean-tree/fresh-main ancestry checks.
+- Vercel7FxCmbeWdRsAB8nopD8qEP9itpDb READY/exact production SHA; Actions46449210456
+  Build job141954782439 completed SUCCESS. All12read-only client/auth checks pass.
+- Existing MD release closeout; no live media/messages/billing changes. Physical
+  iPhone capture/orientation/full playback/recovery acceptance remains open.
+
 ## November 29, 2026 - Approved local camera reconciliation in qualification
 
 - Shawn approves local reconciliation/testing; no push until review. Both histories

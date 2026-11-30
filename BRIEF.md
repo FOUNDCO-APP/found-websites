@@ -1,5 +1,13 @@
 # BRIEF.md - Found Co. / found-websites
 
+## November 30 - Camera reconciliation live and verified
+
+Shawn explicitly approves push after local reconciliation/review. App032c77f6f57eee0f3b44ca321681a84da44ac0ee
+is live. Vercel dpl_7FxCmbeWdRsAB8nopD8qEP9itpDb READY/exact production SHA;
+GitHub Actions46449210456 Build job141954782439 completed SUCCESS. All12read-only
+dashboard/auth/four-client checks pass. No live media/customer/billing writes.
+Physical iPhone acceptance remains open. Earlier no-push entries are history.
+
 ## November 29 - Approved camera reconciliation prepared locally; NO PUSH
 
 Shawn approves reconciling both fixes, protecting clients and testing before review;
