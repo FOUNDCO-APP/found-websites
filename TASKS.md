@@ -1,5 +1,13 @@
 # Found Task Board
 
+## November 30 — Approved full-display UI publication
+
+- [x] Shawn approves push; cc5c017 published after clean/fresh ancestry checks.
+- [x] Exact-SHA production READY and GitHub Build46527239552 success.
+- [x] All12 read-only live dashboard/auth and four-client checks; normal MD closeout.
+- [ ] Shawn tests new full-display UI, working zoom choices, Photo/Video both poses,
+  full original playback and retained/uploaded captures on iPhone.
+
 ## November 30 — Full-display UI approved locally, review before push
 
 - [x] Shawn approves full-display whole-frame stage/floating controls and hiding

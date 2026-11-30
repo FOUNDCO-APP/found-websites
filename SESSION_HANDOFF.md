@@ -1,5 +1,18 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## November 30 — Full-display release live and verified; phone test open
+
+Shawn approves push for affected-iPhone testing and requires deployment success/
+live-client protection. Clean reviewed cc5c01788ced3d68a35d7ea883c41078091a3ceb
+pushed normally after fresh fetch/ancestor check: no external main change missed.
+Vercel dpl_E433XTKN1NgbpWziEsFsKQvCS4tm production READY at exact cc5c017 SHA;
+Actions46527239552 completed success. All12 existing read-only live checks pass:
+login/dashboard/Photos, anonymous Photos/context401, wrong account409, authorized
+context200/no-store, all four client homes200 and Hiram Gallery200.
+No customer media/messages/billing writes. Documentation-only closeout follows.
+Previous no-push notes superseded by this explicit instruction. New UI physical
+iPhone test remains open; prior baseline capture success is not this acceptance.
+
 ## November 30 — Approved full-display UI prepared locally, qualification ongoing
 
 Shawn explicitly approves team direction: whole-display viewfinder, remove zooms

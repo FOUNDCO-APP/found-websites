@@ -1,3 +1,12 @@
+## November 30 — Full-display camera published and verified
+
+- Shawn approves cc5c017 push for iPhone test; fresh ancestry/clean tree confirmed.
+- Normal push succeeded; Vercel dpl_E433XTKN1NgbpWziEsFsKQvCS4tm production READY
+  at exact cc5c017 SHA; Actions46527239552 completed success.
+- All12 existing read-only live checks pass, including anonymous/account isolation
+  and all four client websites. No customer media, messages or billing writes.
+- New full-display UI physical iPhone acceptance remains pending Shawn's test.
+
 ## November 30 — Approved full-display camera UI in local qualification
 
 - Full viewport behind floating controls; remove reserved opaque panel and adaptive

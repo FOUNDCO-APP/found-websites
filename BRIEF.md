@@ -1,5 +1,17 @@
 # BRIEF.md - Found Co. / found-websites
 
+## November 30 — Full-display camera live; iPhone acceptance pending
+
+Shawn approves pushing the tested full-display UI for his iPhone test and requires
+deployment/client protection checks. Clean cc5c01788ced3d68a35d7ea883c41078091a3ceb
+pushed after fresh-main ancestry verification. Vercel E433XTKN1NgbpWziEsFsKQvCS4tm
+is production READY at that exact SHA; GitHub Actions46527239552 completed success.
+All12 existing read-only live checks pass: dashboard/Photos, anonymous denial,
+wrong-account rejection, authorized upload context and all four client websites
+(plus Hiram Gallery). No customer uploads, messages or billing changes performed.
+Physical new-UI acceptance remains open: test Photo/Video in both orientations,
+available zooms and saved playback. Automated checks do not prove iPhone behavior.
+
 ## November 30 — Full-display camera UI implemented locally; NO PUSH
 
 Shawn approved full-display whole-frame fit, floating controls and hiding unusable
