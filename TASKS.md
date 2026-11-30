@@ -1,5 +1,15 @@
 # Found Task Board
 
+## November 30 — Publication authorized, acceptance still open
+
+- [x] Shawn cannot view screenshots but explicitly approves push;996fd0b published
+  to GitHub main after clean-tree/fresh-ancestry checks.
+- [x] Exact-SHA Vercel READY, Actions46515285507/job142189091161 success and
+  all12read-only live client/auth checks; existing MD closeout.
+- [ ] Shawn reviews the actual live layout and tests affected iPhone Photo/Video,
+  both orientations, zoom, full playback and retained/uploaded captures.
+- Earlier no-push notes are superseded; inability to view drafts is NOT acceptance.
+
 ## November 30 — Approved local restore; corrected draft awaits review
 
 - [x] Restore prior `9ee7248` readiness/capture basis locally; baseline browser pass.

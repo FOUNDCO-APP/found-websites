@@ -1,5 +1,15 @@
 # BRIEF.md - Found Co. / found-websites
 
+## November 30 — Restored camera and bottom controls live; phone acceptance open
+
+Shawn cannot view the draft images but explicitly says to push. This authorizes
+publication, NOT a claim he visually approved or physically tested the layout.
+Tested app996fd0b45eb55d80d61cc2315b6a01aeefd45f57 pushed after fresh ancestry check.
+Vercel dpl_BPqKYn8Qu2kkrmzCCYzQHvVyB2uz is READY for this exact production SHA;
+Actions46515285507 Build job142189091161 completed SUCCESS. All12read-only
+dashboard/auth/four-client checks pass. No client media/messages/billing writes.
+Earlier NO PUSH notes are historical; visual/affected-iPhone acceptance remains open.
+
 ## November 30 — Restored camera and iPhone-style review draft; NO PUSH
 
 Shawn approved restoring the prior working camera and preparing a familiar layout,

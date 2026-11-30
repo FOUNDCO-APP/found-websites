@@ -1,5 +1,27 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## November 30 — Explicitly approved restored-camera release verified
+
+Shawn says i cant see it but lets push. Publish approval supersedes earlier
+no-push restriction; it does NOT establish personal visual acceptance. Clean
+tested996fd0b45eb55d80d61cc2315b6a01aeefd45f57 contains restored camera plus the
+reviewed all-bottom draft. Fresh fetch/ancestor check found main included with no
+new external commits. Non-force push succeeded. Vercel deployment
+dpl_BPqKYn8Qu2kkrmzCCYzQHvVyB2uz is production READY/exact996fd0bSHA. Actions
+46515285507 Build job142189091161 and all steps completed SUCCESS. All12existing
+read-only checks pass: login/dashboard/Photos, anonymous401, wrong-account409,
+authorized no-store account/company upload context, four client Home pages and
+Hiram Gallery. No test uploads/customer messages/billing/provider writes. Existing
+MD release closeout is documentation-only; application source remains996fd0b.
+
+Physical iPhone and Shawn's visual acceptance remain OPEN. Once current captures
+finish saving, fully close/reopen Found to load the release. Test Photo then Video,
+both phone orientations, thumbnail review/flip, available zoom steps and full saved
+original playback in Photos. Check reopen/upload recovery. Do not call the actual
+regression fixed until Shawn's affected-device result. Unsupported zoom is dimmed;
+0.5 requires advertised/applied support, not a guaranteed ultrawide lens. No storage
+clearing, reinstall, media rewrite or claims of native background behavior.
+
 ## November 30 — Restored camera / all-bottom draft, awaiting Shawn review
 
 **Authorization:** Shawn approved local restoration, simple familiar layout, tests

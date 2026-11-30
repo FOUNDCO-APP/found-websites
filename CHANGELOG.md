@@ -1,3 +1,12 @@
+## November 30 — Restored camera and bottom controls released
+
+- Shawn cannot view screenshots but explicitly approves publishing996fd0b.
+- Fresh main/ancestry checked; normal push succeeded. Vercel
+  BPqKYn8Qu2kkrmzCCYzQHvVyB2uz READY/exact production SHA; Actions46515285507
+  Build job142189091161 completed SUCCESS. All12read-only live checks pass.
+- Existing MD release closeout; personal visual/physical iPhone acceptance remains
+  open. No customer media/messages/billing or provider-setting changes.
+
 ## November 30 — Local restore and corrected bottom-control draft in qualification
 
 - Restored prior camera/helper contract locally after actual iPhone regression.
