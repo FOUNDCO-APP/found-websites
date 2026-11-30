@@ -1,3 +1,15 @@
+## November 30 — Approved full-display camera UI in local qualification
+
+- Full viewport behind floating controls; remove reserved opaque panel and adaptive
+  header measurement. Hide unusable zooms; disable visible choices during activity.
+- Independent source review confirms27named camera functions unchanged. All14
+  readiness groups, main UI/crop/recovery, short-screen reachability, profile,
+  zoom and persistence checks pass; frozen production build exits0 with TypeScript/
+  all89pages and unchanged source hash4605a033.
+- Independent design and separate product review fresh screenshots and recommend
+  Shawn review. Tested local draft and existing MDs saved; actual remote main
+ 7259639 unchanged. No push/deploy or live customer writes; physical new-UI test open.
+
 ## November 30 — Actual capture passes; full-display UI proposal
 
 - Shawn confirms live Photo and Video work in both poses and save faster; UI rejected.

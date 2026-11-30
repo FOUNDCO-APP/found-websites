@@ -1,3 +1,15 @@
+## November 30 — Full-display camera stage and usable zooms (Approved locally)
+
+After visible independent design/product/engineering review, Shawn approves using
+the whole display behind compact floating controls, fitting the complete Photo
+capture rectangle/Video source rather than shrinking it with reserved header/dock
+rows. Intentional control overlays and small aspect-ratio margins are accepted;
+no silent cover/crop, stretching or recorded-file change. Remove unsupported zoom
+positions, including0.5when unavailable; retain visible choices disabled through
+temporary busy/recording states. Keep working capture/zoom/storage/compression.
+This supersedes older reserved-panel and disabled-placeholder rules. Final visual
+review belongs to Shawn; no push until he reviews the tested local draft.
+
 ## November 30 — Restored camera and bottom-layout preparation
 
 Shawn approves local restoration of prior working capture and a familiar camera

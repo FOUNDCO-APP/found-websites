@@ -116,18 +116,18 @@ const previewGeometry=async()=>{
   const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}}
   const stage=document.querySelector('.camera-preview'),frame=document.querySelector('.camera-preview-frame'),dock=document.querySelector('.camera-dock'),top=document.querySelector('.camera-topbar')
   if(!stage||!frame)return {missing:true}
-  const p=box(stage),f=box(frame),d=box(dock),t=box(top)
-  const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5
-  const headerControls=[...top.children].filter(el=>getComputedStyle(el).opacity!=='0').map(box)
-  return {missing:false,stage:p,frame:f,overlapsDock:overlap(p,d)||overlap(f,d),overlapsTop:headerControls.some(control=>overlap(f,control)),opaque:getComputedStyle(dock).backgroundColor,inside:f.left>=p.left-.5&&f.right<=p.right+.5&&f.top>=p.top-.5&&f.bottom<=p.bottom+.5,overflow:document.querySelector('.found-camera').scrollWidth>innerWidth+1}
+  const p=box(stage),f=box(frame),d=box(dock)
+  return {missing:false,stage:p,frame:f,fullDisplay:Math.abs(p.left)<.5&&Math.abs(p.top)<.5&&Math.abs(p.width-innerWidth)<.5&&Math.abs(p.height-innerHeight)<.5,maxFit:Math.abs(f.width-p.width)<.6||Math.abs(f.height-p.height)<.6,floating:getComputedStyle(dock).position==='absolute'&&getComputedStyle(top).position==='absolute',panelColor:getComputedStyle(dock).backgroundColor,contrast:getComputedStyle(dock).backgroundImage,inside:f.left>=p.left-.5&&f.right<=p.right+.5&&f.top>=p.top-.5&&f.bottom<=p.bottom+.5,overflow:document.querySelector('.found-camera').scrollWidth>innerWidth+1}
  })
- assert.equal(result.missing,false,'Preview needs its own bounded composition area')
+ assert.equal(result.missing,false,'Preview needs a whole-display composition area')
  assert.ok(result.frame.width>0&&result.frame.height>0,'Composition must remain visible')
- assert.equal(result.overlapsDock,false,'Controls must never cover composition')
- assert.equal(result.overlapsTop,false,'Header must not cover composition')
- assert.equal(result.inside,true,'Composition must fit within its reserved area')
+ assert.equal(result.fullDisplay,true,'Preview must use the whole display rather than subtracting chrome')
+ assert.equal(result.maxFit,true,'The complete capture frame must be maximized within the display')
+ assert.equal(result.floating,true,'Controls must float without shrinking the viewfinder')
+ assert.equal(result.inside,true,'Saved frame must fit without cropping or stretching')
  assert.equal(result.overflow,false,'Camera must not overflow horizontally')
- assert.ok(!['transparent','rgba(0, 0, 0, 0)'].includes(result.opaque),'Control surface must be opaque')
+ assert.ok(['transparent','rgba(0, 0, 0, 0)'].includes(result.panelColor),'No reserved opaque control panel')
+ assert.ok(result.contrast.includes('linear-gradient'),'Overlay controls need local contrast')
  return result
 }
 const noGlobal=async()=>assert.equal(await page.getByRole('complementary',{name:'Upload status'}).count(),0)
@@ -144,8 +144,8 @@ const shots=async(name,review=false)=>{
    const relation=await page.locator('[data-camera-status-slot]').evaluate(el=>{const r=el.getBoundingClientRect(),shutter=el.nextElementSibling.getBoundingClientRect();return getComputedStyle(el).position!=='absolute'&&(!el.children.length||r.height>20)&&(!el.querySelector('button')||r.height>=44)&&r.bottom<=shutter.top&&Math.abs((r.left+r.right)/2-(shutter.left+shutter.right)/2)<1})
    assert.equal(relation,true)
    await bounds(page.getByRole('button',{name:/^(Take photo|Record video|Stop recording)$/}))
-   const order=await page.locator('.camera-dock').evaluate(dock=>{const zoom=dock.querySelector('.camera-zoom-row').getBoundingClientRect(),shutter=dock.querySelector('.camera-shutter-row').getBoundingClientRect(),mode=dock.querySelector('.camera-mode-row').getBoundingClientRect(),preview=document.querySelector('.camera-preview').getBoundingClientRect(),d=dock.getBoundingClientRect();return zoom.bottom<=shutter.top+.5&&shutter.bottom<=mode.top+.5&&preview.bottom<=d.top+.5})
-   assert.equal(order,true,'Both orientations require zoom / shutter / modes below the preview, with no side rail')
+   const order=await page.locator('.camera-dock').evaluate(dock=>{const zoom=dock.querySelector('.camera-zoom-row').getBoundingClientRect(),shutter=dock.querySelector('.camera-shutter-row').getBoundingClientRect(),mode=dock.querySelector('.camera-mode-row').getBoundingClientRect(),d=dock.getBoundingClientRect();return zoom.bottom<=shutter.top+.5&&shutter.bottom<=mode.top+.5&&d.left>=-.5&&d.right<=innerWidth+.5&&d.bottom<=innerHeight+.5})
+   assert.equal(order,true,'Both orientations retain bottom zoom / shutter / modes, with no side rail')
   }
   if(review){
    await bounds(page.locator('[data-camera-review-status]'))
@@ -172,13 +172,23 @@ try{
    ['landscape-recording',844,390,'video',true,false],['landscape-large',844,390,'video',false,true],
    ['portrait-video-unavailable',390,844,'video',false,false],
    ['landscape-compact',600,340,'video',false,false],['landscape-wide',1024,600,'video',false,true],
+   ['landscape-video-supported',844,390,'video',false,false],
+   ['landscape-short-status',600,260,'photo',false,true],
   ]){
-   await fresh(name.includes('unavailable')?'?nozoom=1':'');await page.setViewportSize({width,height});await page.evaluate(enlarged=>document.documentElement.style.fontSize=enlarged?'24px':'16px',enlarged)
+   await fresh(name.includes('supported')?'':'?nozoom=1');await page.setViewportSize({width,height});await page.evaluate(enlarged=>document.documentElement.style.fontSize=enlarged?'24px':'16px',enlarged)
    const wide=width>height
    await page.evaluate(wide=>{window.turnFixturePhone(!wide);window.deliverFrame(wide?{width:1920,height:1080}:{width:1080,height:1920})},wide)
    if(mode==='video')await page.getByRole('button',{name:'video',exact:true}).click()
    else if(wide){await page.getByRole('button',{name:/^Format,/}).click();await page.getByRole('dialog',{name:'Camera format'}).getByRole('button',{name:'Landscape',exact:true}).click()}
    await page.waitForFunction(mode=>!document.querySelector('[aria-label="'+(mode==='video'?'Record video':'Take photo')+'"]').disabled,mode)
+   if(name==='landscape-short-status'){
+    await setOnline(false)
+    await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw new DOMException('Synthetic quota','QuotaExceededError')}})
+    await takePhoto();await page.getByRole('status',{name:'Camera upload status'}).filter({hasText:'Couldn’t save on this device.'}).waitFor()
+    for(const label of ['Take photo','Review captures','Switch camera','1x','photo','video']){
+     const control=page.getByRole('button',{name:label,exact:true});await control.scrollIntoViewIfNeeded();await bounds(control)
+    }
+   }
    if(recording){await page.getByRole('button',{name:'Record video',exact:true}).click();await page.getByRole('button',{name:'Stop recording',exact:true}).waitFor()}
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
    const geometry=await previewGeometry();reviewBounds[name]=geometry.frame
@@ -186,7 +196,7 @@ try{
    const stable=await previewGeometry()
    for(const key of ['width','height','left','top'])assert.ok(Math.abs(stable.frame[key]-geometry.frame[key])<1,'Adaptive header must settle without layout oscillation '+name+'/'+key)
    if(recording)for(const key of ['width','height','left','top'])assert.ok(Math.abs(geometry.frame[key]-reviewBounds['landscape-video'][key])<1,'Recording must not change the visible source composition '+key)
-   await page.screenshot({path:path.join(screenshotDir,'iphone-draft-'+name+'.png')})
+   await page.screenshot({path:path.join(screenshotDir,'full-display-'+name+'.png')})
   }
   console.log('PASS concrete bottom-control review drafts: native-aspect portrait/landscape Photo/Video, recording and enlarged text; simulated media only')
  }else if(process.env.FOUND_CAMERA_ZOOM_ONLY==='1'){
@@ -208,10 +218,10 @@ try{
   await page.getByRole('button',{name:'photo',exact:true}).click();await readyPhoto()
   await page.getByRole('button',{name:'8x',exact:true}).click();await readyPhoto()
   assert.equal(await selectedZoom(),0,'Unconfirmed reset cannot enable a compounded digital crop')
-  await fresh('?nozoom=1');assert.equal(await page.getByRole('button',{name:'0.5x',exact:true}).isDisabled(),true)
+  await fresh('?nozoom=1');assert.equal(await page.getByRole('button',{name:'0.5x',exact:true}).count(),0)
   assert.equal(await page.getByRole('button',{name:'8x',exact:true}).isEnabled(),true)
   await page.getByRole('button',{name:'video',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('[aria-label="Record video"]').disabled)
-  for(const label of ['0.5x','2x','4x','8x'])assert.equal(await page.getByRole('button',{name:label,exact:true}).isDisabled(),true)
+  for(const label of ['0.5x','2x','4x','8x'])assert.equal(await page.getByRole('button',{name:label,exact:true}).count(),0)
   assert.equal(await page.getByRole('button',{name:'1x',exact:true}).getAttribute('aria-pressed'),'true')
   assert.deepEqual(errors,[])
   console.log('PASS actual React zoom states: clamped/missing readback, profile transition, verified reset, withheld digital compounding and unsupported Video/0.5')

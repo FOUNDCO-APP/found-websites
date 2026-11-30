@@ -740,11 +740,10 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   const baseR    = RATIOS.find(r => r.value === ratio)!
   const currentR = (portrait && ratio !== "1:1") ? { ...baseR, w: baseR.h, h: baseR.w } : baseR
   const previewHost = useRef<HTMLDivElement>(null)
-  const previewHeader = useRef<HTMLDivElement>(null)
-  const [letterboxHeader, setLetterboxHeader] = useState(false)
   const [previewGeometry, setPreviewGeometry] = useState<{ width: number; height: number; videoWidth: number; videoHeight: number; left: number; top: number } | null>(null)
-  // Presentation only: map the exact existing capture rectangle into a bounded
-  // viewport. Neither camera constraints nor the captured canvas are changed.
+  const visibleZoomLevels = CAMERA_ZOOM_LEVELS.filter(level => level === 1 || (mode === "photo" && level >= 1) || hardwareZoomLevels.includes(level))
+  // Fit the existing capture rectangle into the whole display. Controls float
+  // above it; neither camera constraints nor captured pixels are changed.
   useEffect(() => {
     const host = previewHost.current, video = videoRef.current
     if (!host || !video) return
@@ -752,34 +751,12 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       const vw = video.videoWidth, vh = video.videoHeight
       if (!vw || !vh || !host.clientWidth || !host.clientHeight) { setPreviewGeometry(null); return }
       const crop = mode === "photo" ? getCrop(vw, vh, currentR.w, currentR.h, zoom) : { sx: 0, sy: 0, sw: vw, sh: vh }
-      const header = previewHeader.current, root = host.parentElement
-      const dock = root?.querySelector<HTMLElement>(".camera-dock")
-      if (header && root && dock) {
-        const children = Array.from(header.children) as HTMLElement[]
-        const padding = getComputedStyle(header)
-        const availableHeight = root.clientHeight - dock.offsetHeight
-        const candidateScale = Math.min(host.clientWidth / crop.sw, availableHeight / crop.sh)
-        const sideSpace = (host.clientWidth - crop.sw * candidateScale) / 2
-        const leftWidth = Math.max(...children.slice(0, 2).map(child => Math.max(child.scrollWidth, child.getBoundingClientRect().width)))
-        const leftHeight = children.slice(0, 2).reduce((sum, child) => sum + child.getBoundingClientRect().height, 0) + 8
-        const rightWidth = children[2]?.getBoundingClientRect().width ?? 44
-        const fits = window.matchMedia("(orientation: landscape) and (min-width: 600px)").matches
-          && availableHeight >= 80
-          && sideSpace >= leftWidth + parseFloat(padding.paddingLeft) + 12
-          && sideSpace >= rightWidth + parseFloat(padding.paddingRight) + 12
-          && leftHeight + parseFloat(padding.paddingTop) + parseFloat(padding.paddingBottom) <= availableHeight
-        setLetterboxHeader(fits)
-      }
       const scale = Math.min(host.clientWidth / crop.sw, host.clientHeight / crop.sh)
       const next = { width: crop.sw * scale, height: crop.sh * scale, videoWidth: vw * scale, videoHeight: vh * scale, left: -crop.sx * scale, top: -crop.sy * scale }
       setPreviewGeometry(previous => previous && Object.keys(next).every(key => previous[key as keyof typeof next] === next[key as keyof typeof next]) ? previous : next)
     }
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null
     observer?.observe(host)
-    if (previewHeader.current) {
-      observer?.observe(previewHeader.current)
-      Array.from(previewHeader.current.children).forEach(child => observer?.observe(child))
-    }
     video.addEventListener("resize", measure)
     video.addEventListener("loadedmetadata", measure)
     window.addEventListener("resize", measure)
@@ -805,7 +782,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   }
 
   return (
-    <div className={`found-camera${letterboxHeader ? " camera-letterbox-header" : ""}`} style={{ position: "fixed", inset: 0, zIndex: 200, backgroundColor: "#000", overflow: "hidden", userSelect: "none" }}>
+    <div className="found-camera" style={{ position: "fixed", inset: 0, zIndex: 200, backgroundColor: "#000", overflow: "hidden", userSelect: "none" }}>
       <canvas ref={canvasRef} style={{ display: "none" }} />
 
       {/* Presentation maps the existing capture crop; the live source is unchanged. */}
@@ -831,7 +808,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       )}
 
       {/* â”€â”€ Top bar â”€â”€ */}
-      <div ref={previewHeader} className="camera-topbar" aria-hidden={reviewOnly || reviewIndex !== null} inert={reviewOnly || reviewIndex !== null} style={{
+      <div className="camera-topbar" aria-hidden={reviewOnly || reviewIndex !== null} inert={reviewOnly || reviewIndex !== null} style={{
         position: "absolute", top: 0, left: 0, right: 0, zIndex: 30,
         display: "flex", alignItems: "flex-start", justifyContent: "space-between",
         padding: "max(env(safe-area-inset-top, 0px), 20px) 18px 16px",
@@ -875,7 +852,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
         {/* Zoom */}
         {(
           <div style={{ display: "flex", gap: 4, backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 100, padding: "3px 4px", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}>
-            {CAMERA_ZOOM_LEVELS.map(z => (
+            {visibleZoomLevels.map(z => (
               <button key={z} aria-label={`${z}x`} aria-pressed={!zoomUncertain && zoom === z} onClick={() => applyZoom(z)} disabled={recording || profileBusy || encodingBusy || profileError || (z !== 1 && !(mode === "photo" && z >= 1) && !hardwareZoomLevels.includes(z))} style={{ width: 44, height: 44, borderRadius: "50%", border: "none", cursor: "pointer", fontSize: "0.75rem", fontWeight: 700, backgroundColor: !zoomUncertain && zoom === z ? "rgba(255,255,255,0.9)" : "transparent", color: !zoomUncertain && zoom === z ? "#000" : "rgba(255,255,255,0.7)", transition: "all 0.15s ease" }}>{z === 1 ? "1×" : z}</button>
             ))}
           </div>
@@ -1176,39 +1153,32 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       </dialog>}
       <style>{`
 
-        .found-camera { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(80px, 1fr) auto; overflow-y: auto !important; }
-        .camera-preview { grid-column: 1; grid-row: 2; min-width: 0; min-height: 80px; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #000; }
+        .found-camera { overflow: hidden !important; }
+        .camera-preview { position: absolute; inset: 0; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #000; }
         .camera-preview-frame { flex: none; }
         .found-camera button { min-width: 44px; min-height: 44px; }
         .found-camera button:focus-visible { outline: 2px solid #32D074; outline-offset: 3px; }
-        .camera-topbar { position: relative !important; grid-row: 1; gap: 8px; padding: max(env(safe-area-inset-top, 0px), 12px) max(env(safe-area-inset-right, 0px), 16px) 12px max(env(safe-area-inset-left, 0px), 16px) !important; }
+        .camera-topbar { gap: 8px; padding: max(env(safe-area-inset-top, 0px), 12px) max(env(safe-area-inset-right, 0px), 16px) 12px max(env(safe-area-inset-left, 0px), 16px) !important; background: linear-gradient(#0006, transparent); pointer-events: none; }
+        .camera-topbar > * { pointer-events: auto; }
         .camera-topbar > div { min-width: 0; }
         .camera-topbar > div > div { flex-wrap: wrap; justify-content: center; }
-        .camera-dock { grid-row: 3; z-index: 30; display: flex; flex-direction: column; gap: 4px; padding: 4px max(env(safe-area-inset-right, 0px), 24px) max(env(safe-area-inset-bottom, 0px), 8px) max(env(safe-area-inset-left, 0px), 24px); background: #080a09; }
+        .camera-dock { position: absolute; bottom: 0; left: 0; right: 0; z-index: 30; display: flex; flex-direction: column; gap: 4px; padding: 12px max(env(safe-area-inset-right, 0px), 24px) max(env(safe-area-inset-bottom, 0px), 8px) max(env(safe-area-inset-left, 0px), 24px); max-height: calc(100% - max(env(safe-area-inset-top, 0px), 64px)); overflow-y: auto; background: linear-gradient(transparent, #0003 30%, #000b); pointer-events: none; }
+        .camera-dock > * { pointer-events: auto; }
         .camera-zoom-row { position: relative !important; bottom: auto !important; gap: 0 !important; min-height: 44px; }
         .camera-zoom-row > div { padding-block: 0 !important; }
         .camera-mode-row { align-self: center; flex-shrink: 0; padding-block: 0 !important; }
         .camera-status-slot:empty { display: none; }
         .camera-status-slot { min-height: 22px; display: grid; align-items: center; text-align: center; overflow-wrap: anywhere; }
         .camera-zoom-row button:disabled { opacity: .3; cursor: default !important; }
-        .camera-status-slot > div { flex-wrap: wrap; }
+        .camera-status-slot > div { flex-wrap: wrap; text-shadow: 0 1px 4px #000; }
         .camera-shutter-row { position: relative !important; padding: 0 !important; background: none !important; gap: 16px; width: min(100%, 360px); align-self: center; }
         .camera-review { overflow-y: auto; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
         .camera-review > div:first-child { flex-wrap: wrap; gap: 8px; padding: max(env(safe-area-inset-top, 0px), 8px) 12px 8px !important; }
         .camera-review-status { flex-wrap: wrap; justify-content: center !important; padding: 8px 16px !important; text-align: center; }
         .camera-review .picker-scroll { padding: 10px 16px !important; }
         @media (orientation: landscape) and (min-width: 600px) {
-          .camera-letterbox-header { grid-template-rows: minmax(80px, 1fr) auto; }
-          .camera-letterbox-header .camera-preview { grid-row: 1; }
-          .camera-letterbox-header .camera-dock { grid-row: 2; }
-          .camera-letterbox-header .camera-topbar { position: absolute !important; display: grid !important; grid-template-columns: max-content 1fr max-content; gap: 8px; background: transparent; pointer-events: none; }
-          .camera-letterbox-header .camera-topbar > * { pointer-events: auto; }
-          .camera-letterbox-header .camera-topbar > button:first-child { grid-column: 1; grid-row: 1; }
-          .camera-letterbox-header .camera-topbar > div { grid-column: 1; grid-row: 2; justify-self: start; }
-          .camera-letterbox-header .camera-topbar > button:last-child { grid-column: 3; grid-row: 1; }
           .camera-topbar { padding-top: max(env(safe-area-inset-top, 0px), 4px) !important; padding-bottom: 4px !important; align-items: center !important; }
-          .camera-preview { margin-left: env(safe-area-inset-left, 0px); margin-right: env(safe-area-inset-right, 0px); }
-          .camera-dock { padding-top: 0; padding-bottom: max(env(safe-area-inset-bottom, 0px), 4px); gap: 2px; }
+          .camera-dock { padding-top: 8px; padding-bottom: max(env(safe-area-inset-bottom, 0px), 4px); gap: 2px; }
           .camera-shutter-row > button[aria-label="Take photo"], .camera-shutter-row > button[aria-label="Record video"], .camera-shutter-row > button[aria-label="Stop recording"] { width: 76px !important; height: 76px !important; }
           .camera-review .picker-scroll button > div { width: 48px !important; height: 48px !important; }
           .camera-review > div:has(> .picker-scroll) { padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px) !important; }

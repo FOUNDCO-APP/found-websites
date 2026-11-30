@@ -1,5 +1,21 @@
 # BRIEF.md - Found Co. / found-websites
 
+## November 30 — Full-display camera UI implemented locally; NO PUSH
+
+Shawn approved full-display whole-frame fit, floating controls and hiding unusable
+zoom choices; preserve the working camera and wait for review before pushing.
+Only CameraSheet presentation/rendering changes. Independent engineering confirms
+all27named functions exactly match the phone-tested baseline; acquisition,
+orientation, capture, zoom handlers, codecs, bytes and recovery are unchanged.
+No reserved opaque header/dock; same Photo crop and whole Video fit the entire
+display behind compact overlays. Unsupported zooms are absent; temporary busy/
+recording disables remaining choices without changing their membership.
+Independent Jony design and separate Steve product reviews recommend the local
+draft for Shawn review. All14readiness groups and full UI/recovery, profile, zoom,
+persistence and short-screen checks pass. Frozen production build exits0 with
+TypeScript/all89pages and unchanged reviewed source hash. Tested draft and normal
+MDs are saved locally for Shawn review; no push/deploy or new physical UI acceptance.
+
 ## November 30 — iPhone capture passes; full-display UI revision requested
 
 Shawn confirms live996fd0b Photo and Video work in portrait and landscape and save

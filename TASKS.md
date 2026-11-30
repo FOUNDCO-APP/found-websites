@@ -1,5 +1,21 @@
 # Found Task Board
 
+## November 30 — Full-display UI approved locally, review before push
+
+- [x] Shawn approves full-display whole-frame stage/floating controls and hiding
+  unusable zooms; explicitly NO PUSH before review.
+- [x] Implement only presentation/render filtering;27camera functions source-equal
+  to working version. No capture/codec/queue/zoom-handler change.
+- [x] Full geometry/crop/UI-recovery, actual zoom-state, profile and persistence
+  checks pass; independent design and separate product reviews recommend draft.
+- [x] All14readiness groups including zoom membership/encoding/record behavior;
+  short-screen error reachability and complete frozen UI/recovery suites pass.
+- [x] Frozen production build exits0, TypeScript/all89pages; source hash unchanged.
+- [x] Save tested local draft and normal MDs; actual remote main7259639 unchanged.
+- [ ] Shawn reviews updated portrait/landscape UI before any push.
+- [ ] New UI physical iPhone acceptance. Prior live capture success remains valid
+  only for tested996fd0b flows; do not generalize it to this new layout.
+
 ## November 30 — Capture field pass; immersive UI proposal
 
 - [x] Shawn confirms live996fd0b Photo/Video portrait+landscape capture and faster

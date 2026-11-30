@@ -119,6 +119,18 @@ const beginStill=async()=>{await page.evaluate(()=>window.delayEncoder=true);awa
 const finishStill=()=>page.evaluate(()=>window.encodes.shift()())
 const waitLabel=async()=>{await page.getByRole('status').filter({hasText:/prepar|finish|saving|switch|wait/i}).first().waitFor()}
 const retained=()=>page.waitForFunction(()=>window.queueStatus.queueRows.length===1 && window.queueStatus.queueRows[0].state!=='saving')
+const zoomRow = async (levels, disabled) => {
+ const row = page.locator('.camera-zoom-row')
+ await row.waitFor({state:'visible'})
+ const buttons = row.getByRole('button')
+ assert.deepEqual(await buttons.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label'))),levels.map(level=>`${level}x`),'Zoom row contains only available choices, in order')
+ assert.equal(await page.getByRole('button',{name:'0.5x',exact:true,includeHidden:true}).count(),0,'Unknown hardware must not render a 0.5x choice')
+ for(const level of levels){
+  const button=row.getByRole('button',{name:`${level}x`,exact:true})
+  assert.equal(await button.isVisible(),true)
+  assert.equal(await button.isDisabled(),disabled,`${level}x ${disabled?'remains disabled':'is available'}`)
+ }
+}
 try {
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
  browser=await chromium.launch({headless:true,...(process.env.FOUND_BROWSER_EXECUTABLE?{executablePath:process.env.FOUND_BROWSER_EXECUTABLE}:{})})
@@ -130,18 +142,25 @@ try {
   assert.equal(await page.evaluate(()=>window.constraints.some(c=>c.width?.ideal===1080&&c.height?.ideal===1920&&c.aspectRatio?.ideal===9/16)),true)
   console.log('PASS focused negative: complete old swapped tuple triggers synthetic preset trap; positive portrait-recording criterion is rejected (not iPhone evidence)')
  } else {
- await fresh();await beginStill();await mode('video').click();await waitLabel();await selected('photo');await finishStill();await ready('Record video');await selected('video');await retained()
+ await fresh();await zoomRow([1,2,4,8],false)
+ await beginStill();await zoomRow([1,2,4,8],true)
+ await mode('video').click();await waitLabel();await selected('photo');await zoomRow([1,2,4,8],true)
+ await finishStill();await ready('Record video');await selected('video');await retained();await zoomRow([1],false)
  // Exercise the reported sequence through actual recording handlers, not just readiness.
  const photoId=await page.evaluate(()=>window.queueStatus.queueRows[0].id)
  await page.getByRole('button',{name:'Record video',exact:true}).click()
+ await page.getByRole('button',{name:'Stop recording',exact:true}).waitFor()
+ await zoomRow([1],true)
  const profilesBeforeTurn = await page.evaluate(()=>window.constraints.length)
  await page.evaluate(()=>window.turnFixturePhone(true))
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
  assert.equal(await page.evaluate(()=>window.constraints.length),profilesBeforeTurn,'Turning during recording must not reconfigure the stream')
  assert.equal(await page.evaluate(()=>window.recorders.at(-1).state),'recording')
+ await zoomRow([1],true)
  await page.getByRole('button',{name:'Stop recording',exact:true}).click()
  await page.evaluate(()=>window.deliverFrame({width:1920,height:1080}))
  await ready('Record video')
+ await zoomRow([1],false)
  await page.getByText('Landscape',{exact:true}).waitFor()
  await page.waitForFunction(()=>window.queueStatus.queueRows.length===2 && window.queueStatus.queueRows.every(row=>row.localSaved))
  const originals=await page.evaluate(async photoId=>{
@@ -161,6 +180,7 @@ try {
  await page.locator('[data-camera-review-status]').filter({hasText:'Check video framing'}).waitFor()
  assert.equal(await page.evaluate(()=>window.queueStatus.queueRows.length),2)
  console.log('PASS delayed actual toBlob -> Video -> Record -> Stop: both originals committed; decoded wide-playback mismatch warns without dropping originals')
+ console.log('PASS unknown-hardware zoom membership: Photo 1/2/4/8 stays disabled through pending encoding; Video only 1 stays visible/disabled during recording; no 0.5 element')
  await fresh();await beginStill();await mode('video').click();await mode('photo').click();await finishStill();await retained();await selected('photo');assert.equal(await page.getByRole('button',{name:'Record video',exact:true}).count(),0)
  console.log('PASS selecting Photo cancels pending Video intent')
  await fresh();await beginStill();await mode('video').click();await mode('photo').click();await mode('video').click();await finishStill();await ready('Record video');await selected('video');await retained()

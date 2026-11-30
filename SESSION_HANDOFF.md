@@ -1,5 +1,62 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## November 30 — Approved full-display UI prepared locally, qualification ongoing
+
+Shawn explicitly approves team direction: whole-display viewfinder, remove zooms
+that do not work, protect the working camera, test/update normal MDs, NO PUSH until
+review. Latest approved scope supersedes previous opaque-panel/no-overlay layout.
+
+Main changes only src/components/dashboard/CameraSheet.tsx: preview host absolute
+inset0; remove reserved grid/header/dock and adaptive header feedback measurement;
+compact top/bottom overlays with subtle gradients/local contrast and safe padding.
+The existing min-scale mapping still fits exact getCrop Photo rectangle or full
+Video source to the entire viewport. No stretch, CSS cover or saved-media change.
+Camera image is intentionally behind small controls. Small source/screen-aspect
+margins remain; fitting full source and filling every edge cannot both be promised.
+
+Render visibleZoomLevels only from mode/capability: Photo1/2/4/8 through existing
+crop;0.5and Video extras only if existing hardware support permits. Unavailable
+buttons are removed, not disabled placeholders. Busy/encoding/recording disables
+existing visible choices; no new handler or capability semantics. This preserves
+the real-device capture success already reported for live996fd0b.
+
+Independent Mill source review verifies all27named CameraSheet functions exactly
+match327736b. Only presentation/zoom rendering is changed; no app helper, profile,
+codec, queue, billing, domain, gallery or provider change. Source GO conditional on
+frozen tests/build. Popper owns tests/camera-readiness-browser.mjs assertions for
+Photo[1,2,4,8]/Video[1], absent0.5including hidden nodes, disabled stable membership
+during encoding and recording. Independent Chromium run exits0 with all14reported
+groups passing, original bytes and scope/lifecycle cases included; hash unchanged.
+
+Main actual Chromium/React qualification: whole-viewport/max-fit geometry, exact
+visible Photo source vs drawImage arguments, full Video fit, normal/large text,
+safe insets, idle/recording stable frames, zoom clamping/uncertain-state safeguards,
+complete real IndexedDB UI recovery and original-file persistence tests pass.
+Profile/zoom helper/actual-handler tests pass. Expanded short600x260 enlarged-text
+quota-failure reachability check passes: shutter, thumbnail, flip, zoom and modes
+remain reachable via scrolling the floating dock, without shrinking the viewfinder.
+This qualifies DOM reachability, not physical touch behavior. All transports/media/device APIs
+in these fixtures are simulated; no new physical iPhone success claim.
+
+Actual independent Carson Jony-design review and separate Pascal Steve product
+review inspected10fresh full-display images and recommend this local draft for
+Shawn review. They accept intentional overlays, larger viewfinder and hidden
+unavailable zoom; minor empty-thumbnail contrast noted, not a blocker. Main also
+viewed actual portrait/landscape screenshots. Artifacts remain ignored local
+.billing-audits/camera-upload/full-display-*.png, with primary no-hardware-zoom
+fixtures showing Photo1/2/4/8, Video1; supported-camera fixture shows valid extras.
+
+Frozen source SHA256CameraSheet4605a033aeb5b760. Durable final build log/status are
+ignored camera-upload/full-display-build.log and full-display-build-result.json.
+Final build is completed/exitCode0: compile92s, TypeScript81s, all89pages generated.
+Reviewed source hash remains4605a033aeb5b760. Readiness14groups and short-screen
+qualification satisfy independent engineering GO conditions. Existing MDs and
+tested source are saved in a local review commit; working tree clean after save.
+Actual GitHub main read-only checked72596397d557b4e6dddf7f5e5b311da2e414d497,
+the previous release closeout. Nothing pushed/deployed; no customer uploads,
+messages, billing/provider changes or new live checks. Physical fullscreen-ui
+validation remains open after separately approved release. Shawn reviews next.
+
 ## November 30 — User confirms actual capture; requests immersive UI
 
 Shawn's live996fd0b field result: portrait and horizontal PHOTO work; portrait and
