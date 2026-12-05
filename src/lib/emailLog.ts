@@ -66,6 +66,14 @@ export async function sendTrackedEmail({
   const client = admin ?? getAdminClient()
 
   try {
+    // Never send public lead automation for internal test tenants.
+    if (companyId && (emailType === "lead_notification" || emailType === "lead_auto_reply" || emailType.startsWith("lead_followup_") || emailType === "reservation_notification" || emailType === "reservation_auto_reply")) {
+      const { data: tenant, error: tenantError } = await client.from("companies")
+        .select("is_test, account_kind, active, retired_at").eq("id", companyId).single()
+      if (tenantError || !tenant || tenant.is_test !== false || tenant.account_kind === "test" || !tenant.active || tenant.retired_at) {
+        return false
+      }
+    }
     const resend = new Resend(process.env.RESEND_API_KEY)
     const { data, error } = await resend.emails.send(
       { from, to, bcc, subject, html, text },
