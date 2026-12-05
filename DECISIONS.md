@@ -1,3 +1,7 @@
+## December 5, 2026 — Emergency security containment (Approved)
+
+Shawn authorized emergency containment and fixes, explicitly requiring all businesses owned by his personal account to be private and customer spam protection strengthened. Seven test flags corrected; no customer records deleted. Public lookup and lead/reservation guards reject test flags and test account kind; shared email guard blocks test lead/reservation automation. Direct main commits under emergency authorization without normal independent review; deployment and regression verification remain mandatory. Turnstile and durable rate limiting are proposed, not yet implemented. No paid service or customer communication authorized here.
+
 ## November 22, 2026 - Anchored Automatic Retry And Private Wait Diagnostics (Approved)
 
 Shawn's explicit Push authorizes publication; app e588d10 is live with Vercel
