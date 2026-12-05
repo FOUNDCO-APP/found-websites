@@ -1,5 +1,14 @@
 # Found Task Board
 
+## December 5 — P0 security incident (OPEN)
+
+- [x] Correct seven misclassified test tenants; verify 40/40 owned by Shawn marked test.
+- [x] Commit public lookup, submission and shared email guards (9a8fbac, 8a3678d, 79e18b6, 7fa753f, b14db10).
+- [x] Audit today's lead/email counts: HVAC 27 open leads, 55 accepted email sends; two customer leads classified spam.
+- [ ] Verify exact latest deployment and anonymous test denial, legitimate customer flows, and no new HVAC activity.
+- [ ] Audit all submission paths, persistent rate limits, bot verification, future test classification and tenant isolation.
+- [ ] Review historical customer impact and follow-up automation; preserve evidence.
+
 ## November 30 — Approved full-display UI publication
 
 - [x] Shawn approves push; cc5c017 published after clean/fresh ancestry checks.
