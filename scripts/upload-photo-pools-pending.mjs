@@ -1,7 +1,8 @@
 import https from "https"
 
 const SUPABASE_URL = "https://mmctzloztgkbqvofmkou.supabase.co"
-const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1tY3R6bG96dGdrYnF2b2Zta291Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTk5ODYzMiwiZXhwIjoyMDk1NTc0NjMyfQ.tNgs5ZJnX_FYeAZZIQo9u3cNluP_FBhjYz2IWrQ2VeI"
+const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
+if (!KEY) throw new Error("Set SUPABASE_SERVICE_ROLE_KEY before running this script")
 
 const pools = {
   creative_services: { photos: [

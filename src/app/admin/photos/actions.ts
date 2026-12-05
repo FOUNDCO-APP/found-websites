@@ -1,18 +1,12 @@
 "use server"
 import { cookies } from "next/headers"
-import { createClient as createSupabaseClient } from "@supabase/supabase-js"
+import { getAdminClient, requireAdmin } from "../lib"
 
 // Storage bucket + paths for photo pools
 const BUCKET = "config"
 const POOL_PATH         = (industry: string) => `photo-pools/${industry}.json`
 const PENDING_POOL_PATH = (industry: string) => `photo-pools/${industry}.pending.json`
 
-function getAdminClient() {
-  return createSupabaseClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  )
-}
 
 const PEXELS_KEY = process.env.PEXELS_API_KEY || ""
 
@@ -50,6 +44,7 @@ export interface PexelsPhoto {
 }
 
 export async function fetchIndustryPhotos(industry: string, customQuery?: string): Promise<PexelsPhoto[]> {
+  await requireAdmin()
   const query = customQuery?.trim() || industryQueries[industry] || industry
   try {
     const res = await fetch(
@@ -99,6 +94,7 @@ export async function saveApprovedPhotos(
   photos: { url: string; desc: string }[],
   tag?: string  // search query used — becomes the sub-type label
 ): Promise<{ success: boolean; error?: string }> {
+  await requireAdmin()
   try {
     const existing = await readPool(industry)
     const existingUrls = new Set(existing.map((p) => p.url))
@@ -121,6 +117,7 @@ const ALL_INDUSTRIES = [
 ]
 
 export async function getApprovedCounts(): Promise<Record<string, number>> {
+  await requireAdmin()
   const counts: Record<string, number> = {}
   await Promise.all(
     ALL_INDUSTRIES.map(async (ind) => {
@@ -132,6 +129,7 @@ export async function getApprovedCounts(): Promise<Record<string, number>> {
 }
 
 export async function getApprovedUrls(industry: string): Promise<string[]> {
+  await requireAdmin()
   const pool = await readPool(industry)
   return pool.map((p) => p.url)
 }
@@ -142,6 +140,7 @@ export async function saveTeamPicks(
   photos: { url: string; desc: string }[],
   tag?: string
 ): Promise<{ success: boolean; error?: string }> {
+  await requireAdmin()
   try {
     const existing = await readPoolFromPath(PENDING_POOL_PATH(industry))
     const existingUrls = new Set(existing.map((p) => p.url))
@@ -155,17 +154,20 @@ export async function saveTeamPicks(
 
 // Get URLs the team has submitted so they pre-select in the curator UI
 export async function getTeamPickUrls(industry: string): Promise<string[]> {
+  await requireAdmin()
   const pool = await readPoolFromPath(PENDING_POOL_PATH(industry))
   return pool.map((p) => p.url)
 }
 
 // Get full pending photo objects so Shawn can see and review them
 export async function getTeamPicks(industry: string): Promise<{ url: string; desc: string; tag?: string | null }[]> {
+  await requireAdmin()
   return readPoolFromPath(PENDING_POOL_PATH(industry))
 }
 
 // Remove a single photo from the pending pool
 export async function removePendingPhoto(industry: string, url: string): Promise<{ success: boolean }> {
+  await requireAdmin()
   try {
     const existing = await readPoolFromPath(PENDING_POOL_PATH(industry))
     const updated = existing.filter((p) => p.url !== url)
@@ -183,6 +185,7 @@ export async function removePendingPhoto(industry: string, url: string): Promise
 
 // Get pending counts for all industries (for amber badge in tabs)
 export async function getPendingCounts(): Promise<Record<string, number>> {
+  await requireAdmin()
   const counts: Record<string, number> = {}
   await Promise.all(
     ALL_INDUSTRIES.map(async (ind) => {
@@ -195,6 +198,7 @@ export async function getPendingCounts(): Promise<Record<string, number>> {
 
 // Shawn approves: merges pending picks into live pool, clears pending
 export async function promoteToLive(industry: string): Promise<{ success: boolean; error?: string }> {
+  await requireAdmin()
   try {
     const pending = await readPoolFromPath(PENDING_POOL_PATH(industry))
     if (!pending.length) return { success: false, error: "No pending picks to promote" }
@@ -212,6 +216,7 @@ export async function promoteToLive(industry: string): Promise<{ success: boolea
 
 // Delete a live pool (used to clear rogue uploads)
 export async function deletePool(industry: string): Promise<{ success: boolean; error?: string }> {
+  await requireAdmin()
   try {
     const supabase = getAdminClient()
     await supabase.storage.from(BUCKET).remove([POOL_PATH(industry)])
@@ -222,7 +227,8 @@ export async function deletePool(industry: string): Promise<{ success: boolean; 
 }
 
 export async function adminLogin(key: string): Promise<boolean> {
-  if (key === process.env.ADMIN_KEY) {
+  const configuredKey = process.env.ADMIN_KEY
+  if (configuredKey && key === configuredKey) {
     const cookieStore = await cookies()
     const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "foundco.app"
     cookieStore.set("admin_key", key, {

@@ -1,45 +1,32 @@
 name: Build
 
-# Automatic safety net: run the same production build previously only ever
-# run by hand, on every push. Uses the Vercel CLI to pull this project's
-# real environment variables straight from Vercel instead of duplicating
-# every secret into GitHub separately - Vercel stays the single source of
-# truth, so adding/rotating a var there is automatically picked up here too,
-# with no second copy to keep in sync or let go stale.
-#
-# Needs 3 GitHub Actions secrets added once (Settings > Secrets and
-# variables > Actions): VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID.
-# See SESSION_HANDOFF.md for the values.
-
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-fixture-anon
+      SUPABASE_SERVICE_ROLE_KEY: ci-fixture-service
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_ci_fixture
+      STRIPE_SECRET_KEY: sk_test_ci_fixture
+      NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          node-version: 20
-
-      - run: npm install --global vercel@latest
-
-      # production, not preview - a handful of real vars (STRIPE_SECRET_KEY,
-      # NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) are only saved under Production
-      # in Vercel, not Preview. Pulling preview left this build missing them
-      # and failing. This only affects what the CI build check can read -
-      # it doesn't deploy or touch the real production site.
-      - name: Pull Vercel environment variables
-        run: vercel pull --yes --environment=production --token=$VERCEL_TOKEN
-
-      - name: Build (same pipeline Vercel itself uses)
-        run: vercel build --token=$VERCEL_TOKEN
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node tests/incident-submission-containment.mjs
+      - run: npm run build

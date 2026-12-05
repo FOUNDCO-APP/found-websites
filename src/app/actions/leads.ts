@@ -1,5 +1,6 @@
 "use server"
 
+import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { headers } from "next/headers"
 import { sendTrackedEmail } from "@/lib/emailLog"
@@ -47,7 +48,8 @@ export async function submitReservation(_: unknown, formData: FormData) {
   if (!company) return { success: false, error: "This form is unavailable." }
   const spamCheck = checkLeadSpam({ name, phone, email, message: notes, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt })
 
-  const { error } = await supabase
+  const admin = createAdminClient()
+  const { error } = await admin
     .from("leads")
     .insert({
       id: leadId,
@@ -114,10 +116,10 @@ export async function submitReservation(_: unknown, formData: FormData) {
 
   // Pro/Business: auto-save reservation as contact
   if (leadId && company && ["found_pro", "found_business"].includes(company.plan ?? "")) {
-    const query = supabase.from("contacts").select("id").eq("company_id", companyId)
+    const query = admin.from("contacts").select("id").eq("company_id", companyId)
     const { data: existing } = await (email ? query.eq("email", email) : query.eq("phone", phone)).maybeSingle()
     if (!existing) {
-      await supabase.from("contacts").insert({
+      await admin.from("contacts").insert({
         company_id: companyId,
         name,
         phone: phone || null,
@@ -178,7 +180,8 @@ export async function submitLead(_: unknown, formData: FormData) {
   if (!company) return { success: false, error: "This form is unavailable." }
   const spamCheck = checkLeadSpam({ name, phone, email, service, message, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt })
 
-  const { error } = await supabase
+  const admin = createAdminClient()
+  const { error } = await admin
     .from("leads")
     .insert({
       id: leadId,
@@ -241,10 +244,10 @@ export async function submitLead(_: unknown, formData: FormData) {
 
   // Pro/Business: auto-save lead as contact (skip if phone/email already exists)
   if (leadId && company && ["found_pro", "found_business"].includes(company.plan ?? "")) {
-    const query = supabase.from("contacts").select("id").eq("company_id", companyId)
+    const query = admin.from("contacts").select("id").eq("company_id", companyId)
     const { data: existing } = await (email ? query.eq("email", email) : query.eq("phone", phone)).maybeSingle()
     if (!existing) {
-      await supabase.from("contacts").insert({
+      await admin.from("contacts").insert({
         company_id: companyId,
         name,
         phone: phone || null,
