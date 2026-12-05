@@ -39,7 +39,11 @@ export async function submitReservation(_: unknown, formData: FormData) {
     .from("companies")
     .select("name, email, phone, plan")
     .eq("id", companyId)
+    .eq("active", true)
+    .eq("is_test", false)
+    .is("retired_at", null)
     .single()
+  if (!company) return { success: false, error: "This form is unavailable." }
   const spamCheck = checkLeadSpam({ name, phone, email, message: notes, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt })
 
   const { error } = await supabase
@@ -165,7 +169,11 @@ export async function submitLead(_: unknown, formData: FormData) {
     .from("companies")
     .select("name, email, phone, plan, primary_intent")
     .eq("id", companyId)
+    .eq("active", true)
+    .eq("is_test", false)
+    .is("retired_at", null)
     .single()
+  if (!company) return { success: false, error: "This form is unavailable." }
   const spamCheck = checkLeadSpam({ name, phone, email, service, message, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt })
 
   const { error } = await supabase
