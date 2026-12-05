@@ -41,6 +41,7 @@ export async function submitReservation(_: unknown, formData: FormData) {
     .eq("id", companyId)
     .eq("active", true)
     .eq("is_test", false)
+    .or("account_kind.is.null,account_kind.neq.test")
     .is("retired_at", null)
     .single()
   if (!company) return { success: false, error: "This form is unavailable." }
@@ -171,6 +172,7 @@ export async function submitLead(_: unknown, formData: FormData) {
     .eq("id", companyId)
     .eq("active", true)
     .eq("is_test", false)
+    .or("account_kind.is.null,account_kind.neq.test")
     .is("retired_at", null)
     .single()
   if (!company) return { success: false, error: "This form is unavailable." }
