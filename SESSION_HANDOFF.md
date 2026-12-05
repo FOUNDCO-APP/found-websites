@@ -1,5 +1,9 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 5 — P0 suspected automated lead abuse; incident OPEN
+
+HVAC and six other misclassified test profiles corrected; 40/40 Shawn-owned companies verified marked test. HVAC had 27 open leads and 55 provider-accepted email sends (27 notifications, 27 auto replies, one follow-up); delivery not established. Two customer leads classified spam; two open leads not yet reviewed. No confirmed data breach. Emergency commits 9a8fbac, 8a3678d, 79e18b6, 7fa753f, b14db10. Initial Vercel success reported; separate CI font-loading failure. Live denial after classification correction, latest deployment, customer regression tests, durable bot protection and future classification safeguards remain unverified or outstanding. No independent team review ran for emergency patches. No records deleted or paid settings changed.
+
 ## November 30 — Full-display release live and verified; phone test open
 
 Shawn approves push for affected-iPhone testing and requires deployment success/
