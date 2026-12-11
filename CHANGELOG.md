@@ -1,3 +1,10 @@
+## December 11 — Password screen fix (live after merge)
+
+- Shawn's live test: the email code worked. On "Choose a new password", "Both passwords match" stayed unchecked even though the two passwords were visibly identical, and "Keep my old password" did nothing.
+- Cause 1: Save and "Keep my old password" used an in-app page jump to /select, which bounces through /api/select-company and needs a full page load. Now every exit from that screen is a full page load, like the sign-in screen.
+- Cause 2 (best explanation, not reproduced): iPhone AutoFill/Passwords can fill a box without telling the page. Save now reads the two boxes directly and explains a mismatch in words. The button is tappable once both boxes have text, and autocorrect, auto-capitalize and spell-check are off on every password box.
+- Shawn's test: in the app, Forgot password, code, new password, Save. Then sign out and sign in with it.
+
 ## December 11 — Official in-app sign-in, Step 1 (built, not yet live)
 
 - Shawn couldn't sign in to the app: his password didn't work, the email link and "Forgot password" opened Safari, and the new-password button stayed gray with no reason given (it needs both boxes to match and be 8+ characters).

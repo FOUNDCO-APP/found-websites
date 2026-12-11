@@ -298,6 +298,9 @@ function LoginForm() {
                     onChange={e => setPassword(e.target.value)}
                     placeholder="••••••••"
                     autoComplete="current-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     required
                     style={{ ...inputStyle, padding: "16px 48px 16px 18px" }}
                   />
