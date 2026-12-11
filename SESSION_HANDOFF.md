@@ -1,5 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 11 — One centered loading spinner, dock tabs pre-loaded (website, Pass 1)
+
+- Shawn confirmed the camera fix: 2 photos and a video all saved and appeared in Photos; upload resumed after closing and reopening the app.
+- Team camera checklist still open (Shawn's tests): Airplane Mode capture then reconnect; a 45–60 s video near the size limit; one photo and video in Safari at my.foundco.app (client website path shares the changed code). Loose ends: dialog under the status bar; 12 s video hand-off cap; native .overFullScreen for the next app build.
+- Shawn's report: the spinner sits in different spots and jumps; too much spinning for an app.
+- Cause: two different spinners. The page-change spinner filled the screen below the header (lands low); then the page's own data spinner sat under the title (higher). Both showing in turn looked like a jump.
+- Fix (approved, Pass 1): one spinner everywhere, fixed in the exact center of the screen, appearing only after 0.3 s (quick changes show none). When one loading step hands over to the next, it stays put without blinking. The cold-start skeleton is replaced by the same spinner. Dock tabs are pre-loaded in the background so taps open faster.
+- Pass 2 (approved to follow): remove the double load per tab and remember tab contents so revisits are instant.
+- Shawn's test after merge: close and reopen FoundCo, tap each dock tab. Spinner, if any, is always dead center and never jumps.
+
 ## December 11 — Photos lost, video saved: retry after the camera closes (website)
 
 - Shawn's test after the storage reconnect fix: still the dialog. In Photos the video had saved, but neither of the 2 photos had.

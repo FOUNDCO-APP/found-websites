@@ -412,6 +412,7 @@ export default function DashboardNav({
             <Link
               key={tab.path}
               href={`${prefix}${tab.path}`}
+              prefetch
               onClick={() => { if (!isActive(tab.path)) setPendingSegment(pathOnly(tab.path)) }}
               style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, textDecoration: "none", padding: "12px 0 14px" }}
             >

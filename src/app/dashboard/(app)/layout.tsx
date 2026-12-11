@@ -3,7 +3,7 @@ import { getCompany, hasMultipleCompanies, isAdminOverrideActive, getCompanyRole
 import { createAdminClient } from "@/lib/supabase/admin"
 import { redirect } from "next/navigation"
 import DashboardNav from "@/components/dashboard/DashboardNav"
-import DashboardLoadingState from "@/components/dashboard/DashboardLoadingState"
+import DashboardLaunchLoader from "@/components/dashboard/DashboardLaunchLoader"
 import UploadStatusProvider from "@/components/dashboard/UploadStatusProvider"
 import UploadStatusInline from "@/components/dashboard/UploadStatusInline"
 import AccountMenu from "@/components/dashboard/AccountMenu"
@@ -49,7 +49,7 @@ function DashboardShellFallback() {
         </div>
       </header>
       <main style={{ maxWidth: 760, margin: "0 auto", padding: "28px 20px 120px" }}>
-        <DashboardLoadingState />
+        <DashboardLaunchLoader compact />
       </main>
     </div>
   )

@@ -1,3 +1,8 @@
+## 2026-12-11 — Centered dashboard loader + dock prefetch
+
+- `DashboardLaunchLoader`: one fixed, screen-centered spinner for all dashboard loading states; fades in after 300 ms; hand-offs between loaders show immediately without blinking. Cold-start layout fallback uses it too; `DashboardLoadingState` removed.
+- `DashboardNav`: mobile dock links prefetch.
+
 ## 2026-12-11 — Retry native captures after the camera closes
 
 - `CameraSheet.tsx`: after the native camera closes and the page is visible with the queue ready, retry this session's save_failed captures (up to 3) and re-read captures whose hand-off failed; the iPhone temp file is deleted only after FoundCo's own copy is saved; failure code appends `hidden` when the page was not visible.
