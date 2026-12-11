@@ -5,7 +5,9 @@
 - Shawn's test: the camera in the FoundCo app opened the old web camera with a black picture. iPhone Settings > FoundCo has no Camera row, so the app never asked for camera permission (neither native nor web).
 - Shawn confirmed that the PWA must stay unchanged for live clients. The native camera only runs inside the app.
 - Added (app only, detected by the FoundCoApp user agent): a temporary on-screen diagnostic in the camera showing the app bridge, plugin list, whether the native camera was found, the native open error, and web camera stages/errors. A native PERMISSION_DENIED now shows its message instead of a silent fallback. If the web camera API is missing, it says so.
-- Next: Shawn screenshots the diagnostic, then we fix the real cause and remove the diagnostic.
+- First result (Shawn's screenshot): app bridge yes, FoundCamera plugin found, "Opening native camera…" and then nothing. No permission prompt, no error. The native "open" request never answers.
+- Added more steps to the box: a harmless bridge round trip ("Bridge check"), plugin ready, listener ready, open sent, and a note if open is silent after 10s. This shows whether any message reaches the iPhone side, or only "open" is lost.
+- Next: Shawn screenshots the box again, then we fix the real cause and remove the diagnostic.
 
 ## December 11 — Password screen fix (live after merge)
 

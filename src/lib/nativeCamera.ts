@@ -42,14 +42,23 @@ export function isNativeCameraAvailable(): boolean {
 export async function openNativeCamera(
   options: { destinationLabel?: string },
   onPhoto: (photo: NativeCapturedPhoto) => void,
+  onStep?: (step: string) => void,
 ): Promise<NativeCameraResult> {
   const cam = await camera()
+  onStep?.("plugin ready")
   const handle = await cam.addListener("photoCaptured", onPhoto)
+  onStep?.("listener ready")
   try {
+    onStep?.("open sent")
     return await cam.open(options)
   } finally {
     await handle.remove()
   }
+}
+
+/** Temporary diagnostic: a harmless round trip to the native camera plugin. */
+export async function pingNativeCamera(): Promise<void> {
+  await (await camera()).deleteFile({ path: "" })
 }
 
 /** Reads a native capture as a Blob: direct file URL first, base64 through the bridge as a fallback. */
