@@ -6,6 +6,14 @@
 - Replaced the manual TestFlight group with an automatic internal group. Codemagic reported success on the next build. Automatic delivery still needs confirmation. [TestFlight runbook](mobile/README.md)
 - Rebuilt the app to open the live `my.foundco.app` dashboard (website updates reach the app with no new build), removed the test screen, added camera/microphone/photo/Face ID permissions, iPhone-only portrait, offline screen, in-app detection that hides the Home Screen install prompt, and automatic Codemagic builds on `main` for `mobile/` changes. Corrected the Audio Pro/HVAC-only record.
 
+## December 11 — Native iPhone photo camera merged (TestFlight build pending)
+
+- Shawn approved merging PR #3: a native photo camera laid out like the iPhone Camera (zoom stops, pinch, tap to focus, hold for AE/AF lock, flash, flip, volume-button shutter, haptics, "Saving to <job>" label) with a 16:9 / 4:3 / 1:1 shape switch that opens at 16:9 every time. Photos go through the existing save-on-device and upload queue. Video, the website and the PWA keep the web camera until step 2.
+- Verified: website TypeScript, existing camera browser tests, CI build and Vercel preview. An independent read of the Swift found no compile errors and nine runtime issues, all fixed. NOT verified: Swift compile (first happens in Codemagic) and on-iPhone behavior.
+- Shawn wants fewer, bundled native builds (each costs money). Only `mobile/` or `codemagic.yaml` changes on `main` start a build; website and Markdown changes never do. Team plan for the next native build: native video, plus push-notification and app-link (email login opens the app) setup, bundled together once this build is proven.
+- PR #1 (BotID security, website-only) is still open for its own review and does not affect the app.
+- Shawn's test: open the camera from a job, confirm 16:9, switch shapes, take photos, check them in Photos and the job.
+
 ## November 30 — Full-display camera published and verified
 
 - Shawn approves cc5c017 push for iPhone test; fresh ancestry/clean tree confirmed.
