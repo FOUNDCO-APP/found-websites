@@ -32,7 +32,7 @@
 - [ ] Xcode Cloud: add the "TestFlight Internal Testing → FoundCo Testing" post-action to the Default workflow so builds reach the phone without a manual add.
 - [ ] Camera polish (approved Dec 11): iPhone-style layout live in build 101 (Shawn: "so much better"). Done dialog second fix on the website (app-only): only this session's captures block Done, and real failures name their cause. Needs Shawn's iPhone retest. Storage-reconnect fix (Dec 11, after "initial-write/UnknownError"): website-only, awaiting iPhone retest. Retry-after-close fix (Dec 11, photos lost/video saved): website-only, awaiting iPhone retest; native .overFullScreen proposed. Camera retry fix confirmed by Shawn on iPhone (2 photos + video saved). Loader Pass 1 (centered spinner + dock prefetch) live and confirmed by Shawn. Pass 2 (tabs open from remembered data, background pre-load) live (PR #21), awaiting iPhone test.
 
-- [ ] No slide-ups rule (approved Dec 11): stage 1 (Add Photos page, branded confirm pop-up) built, awaiting iPhone test. Next stages: 2) rest of Photos + bottom-bar camera/upload chooser, 3) Leads and Estimates, 4) Edit My Site, 5) everything else incl. admin billing confirms.
+- [ ] No slide-ups rule (approved Dec 11): stage 1 (Add Photos page, branded confirm pop-up) live via PR #23; Shawn tested it on iPhone. Jobs follow-up (Jobs tile, full-screen New Job, Continue shortcut, bottom Add button, arrow-only back) built, awaiting iPhone test. Next stages: 2) rest of Photos + bottom-bar camera/upload chooser, 3) Leads and Estimates, 4) Edit My Site, 5) everything else incl. admin billing confirms.
 
 ## Vision — Capture to Quote (recorded December 11, not approved for build)
 

@@ -1107,7 +1107,7 @@ function PhotosPageInner() {
               )}
               {activeAlbumUsesJobTools && !workerSurface && (
                 <>
-                  <JobDetailsEditor album={activeAlbum} onSave={updateAlbumDetails} />
+                  <JobDetailsEditor album={activeAlbum} word={albumLabel.singular} onSave={updateAlbumDetails} />
                   <JobNotesEditor
                     album={activeAlbum}
                     onSave={updateAlbumDetails}
@@ -1133,7 +1133,7 @@ function PhotosPageInner() {
               <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                 <div style={{ minWidth: 0 }}>
                   <h2 style={{ margin: 0, ...TYPE.title, color: "white" }}>
-                    {activeAlbumUsesJobTools ? "Job Photos" : "Photos"}
+                    {activeAlbumUsesJobTools ? `${albumLabel.singular} Photos` : "Photos"}
                   </h2>
                   <p style={{ margin: "2px 0 0", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
                     {albumPhotos.length} photo{albumPhotos.length !== 1 ? "s" : ""}
@@ -1191,7 +1191,7 @@ function PhotosPageInner() {
                 </div>
               </div>
               {!workerSurface && activeAlbumUsesJobTools && (
-                <JobWebsiteVisibilityCard album={activeAlbum} onToggle={toggleAlbumWebsiteGallery} />
+                <JobWebsiteVisibilityCard album={activeAlbum} word={albumLabel.singular} onToggle={toggleAlbumWebsiteGallery} />
               )}
             </section>
           </div>
@@ -1403,32 +1403,11 @@ function PhotosPageInner() {
             photos={photos}
             albumLabel={albumLabel}
             isPro={isPro}
-            showNew={showNewAlbum}
-            newName={newAlbumName}
-            saving={savingAlbum}
             readOnly={workerSurface}
             onShowNew={() => {
               if (!workerSurface) setShowNewAlbum(true)
             }}
-            onHideNew={() => {
-              setShowNewAlbum(false)
-              setNewAlbumName("")
-              setNewJobCustomerName("")
-              setNewJobAddress("")
-              setNewJobPhone("")
-              setNewJobEmail("")
-            }}
-            onNameChange={setNewAlbumName}
             usesJobs={usesJobs}
-            newJobCustomerName={newJobCustomerName}
-            newJobAddress={newJobAddress}
-            newJobPhone={newJobPhone}
-            newJobEmail={newJobEmail}
-            onJobCustomerNameChange={setNewJobCustomerName}
-            onJobAddressChange={setNewJobAddress}
-            onJobPhoneChange={setNewJobPhone}
-            onJobEmailChange={setNewJobEmail}
-            onCreate={createAlbum}
             onOpen={setActiveAlbum}
             onShare={setShareAlbum}
             onUpgrade={() => setShowUpgrade(true)}
@@ -1560,10 +1539,39 @@ function PhotosPageInner() {
         <UpgradeSheet onClose={() => setShowUpgrade(false)} />
       )}
 
+      {/* New job/album: full-screen page */}
+      {showNewAlbum && !workerSurface && (
+        <NewJobPage
+          albumLabel={albumLabel}
+          usesJobs={usesJobs}
+          name={newAlbumName}
+          customerName={newJobCustomerName}
+          address={newJobAddress}
+          phone={newJobPhone}
+          email={newJobEmail}
+          saving={savingAlbum}
+          onNameChange={setNewAlbumName}
+          onCustomerNameChange={setNewJobCustomerName}
+          onAddressChange={setNewJobAddress}
+          onPhoneChange={setNewJobPhone}
+          onEmailChange={setNewJobEmail}
+          onCreate={createAlbum}
+          onClose={() => {
+            setShowNewAlbum(false)
+            setNewAlbumName("")
+            setNewJobCustomerName("")
+            setNewJobAddress("")
+            setNewJobPhone("")
+            setNewJobEmail("")
+          }}
+        />
+      )}
+
       {/* Add photos to a job/album: full-screen page */}
       {showAddOptions && activeAlbum && (
         <AddPhotosPage
           album={activeAlbum}
+          albumWord={albumLabel.singular}
           photos={photos.filter(p => p.album_id !== activeAlbum.id)}
           albums={albums}
           onTakePhoto={handleTakePhotoFromSheet}
@@ -2162,9 +2170,11 @@ function AlbumTitleEditor({ album, usesJobs, onRename }: { album: Album; usesJob
 
 function JobDetailsEditor({
   album,
+  word = "Job",
   onSave,
 }: {
   album: Album
+  word?: string
   onSave: (album: Album, details: Partial<Pick<Album, "customer_name" | "customer_phone" | "customer_email" | "service_address" | "show_address_public">>) => Promise<void>
 }) {
   const [editing, setEditing] = useState(false)
@@ -2238,7 +2248,7 @@ function JobDetailsEditor({
     <div style={{ marginTop: 12, padding: 14, borderRadius: 18, border: `1px solid ${SIGNAL_GREEN}22`, backgroundColor: "rgba(255,255,255,0.045)", display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ ...TYPE.caption, color: SIGNAL_GREEN }}>JOB DETAILS</div>
       <input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder="Customer name" style={fieldStyle} />
-      <input value={address} onChange={e => setAddress(e.target.value)} onBlur={() => setAddress(normalizeAddressText(address))} placeholder="Job address" style={fieldStyle} />
+      <input value={address} onChange={e => setAddress(e.target.value)} onBlur={() => setAddress(normalizeAddressText(address))} placeholder={`${word} address`} style={fieldStyle} />
       <label style={{ display: "flex", alignItems: "flex-start", gap: 8, cursor: "pointer" }}>
         <input
           type="checkbox"
@@ -2247,7 +2257,7 @@ function JobDetailsEditor({
           style={{ marginTop: 3 }}
         />
         <span style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-          Show this address on the shared job link (off by default — the customer's name still shows either way)
+          Show this address on the shared {word.toLowerCase()} link (off by default — the customer's name still shows either way)
         </span>
       </label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -2264,7 +2274,7 @@ function JobDetailsEditor({
   )
 }
 
-function JobWebsiteVisibilityCard({ album, onToggle }: { album: Album; onToggle: (album: Album) => Promise<void> }) {
+function JobWebsiteVisibilityCard({ album, word = "Job", onToggle }: { album: Album; word?: string; onToggle: (album: Album) => Promise<void> }) {
   const [saving, setSaving] = useState(false)
   const shown = Boolean(album.show_on_website_gallery)
 
@@ -2291,7 +2301,7 @@ function JobWebsiteVisibilityCard({ album, onToggle }: { album: Album; onToggle:
           {shown ? "SHOWN ON WEBSITE" : "HIDDEN FROM WEBSITE"}
         </div>
         <p style={{ margin: "5px 0 0", ...TYPE.footnote, lineHeight: 1.45, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-          {shown ? "This job can appear on your public gallery." : "This job will not appear on your public gallery."}
+          {shown ? `This ${word.toLowerCase()} can appear on your public gallery.` : `This ${word.toLowerCase()} will not appear on your public gallery.`}
         </p>
       </div>
       <button
@@ -2716,132 +2726,39 @@ function JobEstimatesCard({ estimates, onOpen, onCreate, creating }: {
 }
 
 function ProjectsTab({
-  albums, photos, albumLabel, isPro, showNew, newName, saving, usesJobs,
-  newJobCustomerName, newJobAddress, newJobPhone, newJobEmail,
-  onShowNew, onHideNew, onNameChange, onJobCustomerNameChange, onJobAddressChange, onJobPhoneChange, onJobEmailChange,
-  onCreate, onOpen, onShare, onUpgrade, onDelete, readOnly = false,
+  albums, photos, albumLabel, isPro, usesJobs,
+  onShowNew, onOpen, onShare, onUpgrade, onDelete, readOnly = false,
 }: {
   albums: Album[]
   photos: Photo[]
   albumLabel: { singular: string; plural: string; create: string }
   isPro: boolean
-  showNew: boolean
-  newName: string
-  saving: boolean
   usesJobs: boolean
-  newJobCustomerName: string
-  newJobAddress: string
-  newJobPhone: string
-  newJobEmail: string
   onShowNew: () => void
-  onHideNew: () => void
-  onNameChange: (s: string) => void
-  onJobCustomerNameChange: (s: string) => void
-  onJobAddressChange: (s: string) => void
-  onJobPhoneChange: (s: string) => void
-  onJobEmailChange: (s: string) => void
-  onCreate: () => void
   onOpen: (a: Album) => void
   onShare: (a: Album) => void
   onUpgrade: () => void
   onDelete: (a: Album) => void
   readOnly?: boolean
 }) {
-  const canCreate = usesJobs
-    ? Boolean(newName.trim() || newJobCustomerName.trim() || newJobAddress.trim())
-    : Boolean(newName.trim())
-  const newFieldStyle: React.CSSProperties = {
-    width: "100%",
-    padding: "13px 16px",
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.06)",
-    border: "1px solid rgba(255,255,255,0.1)",
-    color: "white",
-    fontSize: "0.9375rem",
-    outline: "none",
-    boxSizing: "border-box",
-    fontFamily: "inherit",
-  }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {!readOnly && showNew ? (
-        <div style={{ borderRadius: 20, padding: 20, backgroundColor: "rgba(255,255,255,0.05)", border: `1px solid ${SIGNAL_GREEN}22`, marginBottom: 6 }}>
-          <div style={{ ...TYPE.caption, color: SIGNAL_GREEN, marginBottom: 14 }}>{albumLabel.create}</div>
-          {usesJobs ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 12 }}>
-              <input
-                autoFocus
-                value={newName}
-                onChange={e => onNameChange(e.target.value)}
-                onKeyDown={e => e.key === "Enter" && canCreate && onCreate()}
-                placeholder="Job name"
-                style={newFieldStyle}
-              />
-              <input
-                value={newJobCustomerName}
-                onChange={e => onJobCustomerNameChange(e.target.value)}
-                onKeyDown={e => e.key === "Enter" && canCreate && onCreate()}
-                placeholder="Customer name"
-                style={newFieldStyle}
-              />
-              <input
-                value={newJobAddress}
-                onChange={e => onJobAddressChange(e.target.value)}
-                onBlur={() => onJobAddressChange(normalizeAddressText(newJobAddress))}
-                onKeyDown={e => e.key === "Enter" && canCreate && onCreate()}
-                placeholder="Job address"
-                style={newFieldStyle}
-              />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <input
-                  value={newJobPhone}
-                  onChange={e => onJobPhoneChange(e.target.value)}
-                  placeholder="Phone"
-                  inputMode="tel"
-                  style={newFieldStyle}
-                />
-                <input
-                  value={newJobEmail}
-                  onChange={e => onJobEmailChange(e.target.value)}
-                  placeholder="Email"
-                  type="email"
-                  style={newFieldStyle}
-                />
-              </div>
-            </div>
-          ) : (
-            <input
-              autoFocus
-              value={newName}
-              onChange={e => onNameChange(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && onCreate()}
-              placeholder={`${albumLabel.singular} name...`}
-              style={{ ...newFieldStyle, marginBottom: 12 }}
-            />
-          )}
-          <div style={{ display: "flex", gap: 10 }}>
-            <button onClick={onHideNew} style={{ flex: 1, padding: "13px 0", borderRadius: 12, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "transparent", color: "rgba(255,255,255,0.4)", fontSize: "0.8125rem", fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-            <button onClick={onCreate} disabled={!canCreate || saving} style={{ flex: 2, padding: "13px 0", borderRadius: 12, border: "none", backgroundColor: canCreate ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: canCreate ? FOUND_BLACK : "rgba(255,255,255,0.3)", fontSize: "0.8125rem", fontWeight: 700, cursor: canCreate ? "pointer" : "default" }}>
-              {saving ? "Creating..." : `Create ${albumLabel.singular}`}
-            </button>
-          </div>
-        </div>
-      ) : !readOnly ? (
+      {!readOnly && (
         <button onClick={onShowNew} style={{
-          width: "100%", padding: "16px 0", borderRadius: 16,
-          border: `2px dashed ${SIGNAL_GREEN}33`, backgroundColor: "transparent",
-          color: `${SIGNAL_GREEN}88`, ...TYPE.subhead, fontWeight: 700,
+          width: "100%", minHeight: 54, padding: "15px 0", borderRadius: 16,
+          border: "none", backgroundColor: SIGNAL_GREEN,
+          color: FOUND_BLACK, ...TYPE.headline, fontWeight: 800,
           cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
           marginBottom: 6,
         }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
           {albumLabel.create}
         </button>
-      ) : null}
+      )}
 
-      {albums.length === 0 && !showNew ? (
+      {albums.length === 0 ? (
         <div style={{ paddingTop: 40, textAlign: "center" }}>
           <div style={{ display: "flex", justifyContent: "center", marginBottom: 18 }}>
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -2851,17 +2768,15 @@ function ProjectsTab({
           <p style={{ margin: "0 0 8px", fontSize: "1.375rem", fontWeight: 300, color: "white", letterSpacing: "-0.03em" }}>Create your first {albumLabel.singular.toLowerCase()}.</p>
           <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, lineHeight: 1.7 }}>
             {readOnly
-              ? "The owner has not created any jobs yet. Photos can still upload for the owner to organize."
-              : usesJobs ? "Capture the customer, address, and job photos in one place." : "Group photos by job, client, or event."}
+              ? `The owner has not created any ${albumLabel.plural.toLowerCase()} yet. Photos can still upload for the owner to organize.`
+              : usesJobs ? `Capture the customer, address, and ${albumLabel.singular.toLowerCase()} photos in one place.` : "Group photos by job, client, or event."}
           </p>
         </div>
       ) : (
         <>
-          {showNew && usesJobs && albums.length > 0 && (
-            <div style={{ margin: "18px 0 10px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-              Continue a job
-            </div>
-          )}
+          <div style={{ margin: "12px 0 4px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
+            Your {albumLabel.plural.toLowerCase()}
+          </div>
           {albums.map(album => {
           const count = photos.filter(p => p.album_id === album.id).length
           const thumb = photos.find(p => p.album_id === album.id)
@@ -3494,8 +3409,111 @@ function addPhotosDayGroup(createdAt: string, now: Date): string {
   return "Earlier"
 }
 
-function AddPhotosPage({ album, photos, albums, onTakePhoto, onUpload, onClose, onConfirm }: {
+// iOS Settings-style top bar for full-screen pages: arrow-only back on the
+// left, the page title centered.
+function FullScreenHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  return (
+    <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 6px) 8px 6px", display: "grid", gridTemplateColumns: "48px 1fr 48px", alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+      <button onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", color: SIGNAL_GREEN, cursor: "pointer", padding: 0 }}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <h2 style={{ margin: 0, textAlign: "center", ...TYPE.headline, fontWeight: 700, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</h2>
+      <span aria-hidden="true" />
+    </div>
+  )
+}
+
+// Full-screen "New Job" form (replaces the inline form in the Jobs tab so the
+// keyboard never covers the job list).
+function NewJobPage({ albumLabel, usesJobs, name, customerName, address, phone, email, saving, onNameChange, onCustomerNameChange, onAddressChange, onPhoneChange, onEmailChange, onCreate, onClose }: {
+  albumLabel: { singular: string; plural: string; create: string }
+  usesJobs: boolean
+  name: string
+  customerName: string
+  address: string
+  phone: string
+  email: string
+  saving: boolean
+  onNameChange: (s: string) => void
+  onCustomerNameChange: (s: string) => void
+  onAddressChange: (s: string) => void
+  onPhoneChange: (s: string) => void
+  onEmailChange: (s: string) => void
+  onCreate: () => void
+  onClose: () => void
+}) {
+  useEffect(() => {
+    const previous = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = previous }
+  }, [])
+
+  const word = albumLabel.singular
+  const canCreate = usesJobs
+    ? Boolean(name.trim() || customerName.trim() || address.trim())
+    : Boolean(name.trim())
+  const field: React.CSSProperties = {
+    width: "100%", padding: "15px 16px", borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)",
+    color: "white", fontSize: "1rem", outline: "none", boxSizing: "border-box", fontFamily: "inherit",
+  }
+  const label: React.CSSProperties = { display: "block", margin: "0 0 6px", ...TYPE.footnote, fontWeight: 600, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }
+  const submit = () => { if (canCreate && !saving) onCreate() }
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label={albumLabel.create} style={{ position: "fixed", inset: 0, zIndex: 80, backgroundColor: "#0B0F0D", display: "flex", flexDirection: "column" }}>
+      <FullScreenHeader title={albumLabel.create} onBack={onClose} />
+      <form
+        onSubmit={e => { e.preventDefault(); submit() }}
+        style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: "22px 16px 24px", display: "flex", flexDirection: "column", gap: 16 }}
+      >
+        <div>
+          <label style={label} htmlFor="new-job-name">{word} name</label>
+          <input id="new-job-name" value={name} onChange={e => onNameChange(e.target.value)} placeholder={usesJobs ? `e.g. Kitchen remodel` : `${word} name`} style={field} enterKeyHint="next" />
+        </div>
+        {usesJobs && (
+          <>
+            <div>
+              <label style={label} htmlFor="new-job-customer">Customer name</label>
+              <input id="new-job-customer" value={customerName} onChange={e => onCustomerNameChange(e.target.value)} autoComplete="off" style={field} enterKeyHint="next" />
+            </div>
+            <div>
+              <label style={label} htmlFor="new-job-address">{word} address</label>
+              <input id="new-job-address" value={address} onChange={e => onAddressChange(e.target.value)} onBlur={() => onAddressChange(normalizeAddressText(address))} autoComplete="off" style={field} enterKeyHint="next" />
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div>
+                <label style={label} htmlFor="new-job-phone">Phone</label>
+                <input id="new-job-phone" value={phone} onChange={e => onPhoneChange(e.target.value)} inputMode="tel" autoComplete="off" style={field} />
+              </div>
+              <div>
+                <label style={label} htmlFor="new-job-email">Email</label>
+                <input id="new-job-email" value={email} onChange={e => onEmailChange(e.target.value)} type="email" autoComplete="off" autoCapitalize="none" style={field} />
+              </div>
+            </div>
+            <p style={{ margin: 0, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
+              Only a name, customer or address is needed to start. You can add the rest later.
+            </p>
+          </>
+        )}
+        <button type="submit" style={{ display: "none" }} aria-hidden="true" tabIndex={-1} />
+      </form>
+      <div style={{ padding: "12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px)", borderTop: "1px solid rgba(255,255,255,0.06)", backgroundColor: "#0B0F0D" }}>
+        <button
+          onClick={submit}
+          disabled={!canCreate || saving}
+          style={{ width: "100%", minHeight: 54, borderRadius: 16, border: "none", backgroundColor: canCreate ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: canCreate ? FOUND_BLACK : "rgba(255,255,255,0.3)", ...TYPE.headline, fontWeight: 800, cursor: canCreate && !saving ? "pointer" : "default" }}
+        >
+          {saving ? "Creating…" : `Create ${word}`}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function AddPhotosPage({ album, albumWord, photos, albums, onTakePhoto, onUpload, onClose, onConfirm }: {
   album: Album
+  albumWord: string
   photos: Photo[]
   albums: Album[]
   onTakePhoto: () => void
@@ -3504,6 +3522,7 @@ function AddPhotosPage({ album, photos, albums, onTakePhoto, onUpload, onClose, 
   onConfirm: (ids: string[]) => void
 }) {
   const usesJobs = album.album_type === "job"
+  const word = (usesJobs ? albumWord : "album").toLowerCase()
   const context = albumContextLine(album)
   const displayName = albumDisplayName(album, usesJobs)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -3546,22 +3565,9 @@ function AddPhotosPage({ album, photos, albums, onTakePhoto, onUpload, onClose, 
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`Add photos to ${displayName}`} style={{ position: "fixed", inset: 0, zIndex: 80, backgroundColor: "#0B0F0D", display: "flex", flexDirection: "column" }}>
-      <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px", display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-        <button onClick={onClose} aria-label="Back" style={{ justifySelf: "start", display: "flex", alignItems: "center", gap: 4, minHeight: 44, padding: "0 4px", background: "none", border: "none", color: SIGNAL_GREEN, ...TYPE.body, fontWeight: 600, cursor: "pointer" }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-          Back
-        </button>
-        <h2 style={{ margin: 0, ...TYPE.subhead, fontWeight: 700, color: "white" }}>Add Photos</h2>
-        <button
-          onClick={() => onConfirm(Array.from(selected))}
-          disabled={selected.size === 0}
-          style={{ justifySelf: "end", minHeight: 44, padding: "0 4px", background: "none", border: "none", color: selected.size ? SIGNAL_GREEN : "rgba(255,255,255,0.25)", ...TYPE.body, fontWeight: 700, cursor: selected.size ? "pointer" : "default" }}
-        >
-          Add{selected.size ? ` (${selected.size})` : ""}
-        </button>
-      </div>
+      <FullScreenHeader title="Add Photos" onBack={onClose} />
 
-      <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: "20px 16px calc(env(safe-area-inset-bottom, 0px) + 32px)" }}>
+      <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: `20px 16px calc(env(safe-area-inset-bottom, 0px) + ${selected.size > 0 ? 104 : 32}px)` }}>
         <h3 style={{ margin: "0 0 4px", ...TYPE.title, color: "white", lineHeight: 1.1, overflowWrap: "anywhere" }}>{displayName}</h3>
         {context && (
           <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 500, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{context}</p>
@@ -3580,7 +3586,7 @@ function AddPhotosPage({ album, photos, albums, onTakePhoto, onUpload, onClose, 
 
         <h3 style={{ margin: "28px 0 4px", ...TYPE.headline, color: "white" }}>Recent photos</h3>
         <p style={{ margin: "0 0 12px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-          Tap the ones you took for this {usesJobs ? "job" : "album"}.
+          Tap the ones you took for this {word}.
         </p>
 
         {recent.length === 0 ? (
@@ -3633,12 +3639,22 @@ function AddPhotosPage({ album, photos, albums, onTakePhoto, onUpload, onClose, 
             )}
             {selected.size > 0 && Array.from(selected).some(id => recent.find(p => p.id === id)?.album_id) && (
               <p style={{ margin: "12px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-                Photos marked &ldquo;In&rdquo; another {usesJobs ? "job" : "album"} will move to this one.
+                Photos marked &ldquo;In&rdquo; another {word} will move to this one.
               </p>
             )}
           </>
         )}
       </div>
+      {selected.size > 0 && (
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px)", background: "linear-gradient(180deg, rgba(11,15,13,0) 0%, #0B0F0D 28%)" }}>
+          <button
+            onClick={() => onConfirm(Array.from(selected))}
+            style={{ width: "100%", minHeight: 54, padding: "0 16px", borderRadius: 16, border: "none", backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, ...TYPE.headline, fontWeight: 800, cursor: "pointer", boxShadow: `0 8px 28px ${SIGNAL_GREEN}40`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+          >
+            Add {selected.size} {selected.size === 1 ? "photo" : "photos"} to {displayName}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
