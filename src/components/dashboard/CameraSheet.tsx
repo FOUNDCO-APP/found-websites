@@ -849,6 +849,9 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   return (
     <div className="found-camera" style={{ position: "fixed", inset: 0, zIndex: 200, backgroundColor: "#000", overflow: "hidden", userSelect: "none" }}>
       <canvas ref={canvasRef} style={{ display: "none" }} />
+      {/* While FoundCo's own iPhone camera is open or saving, show plain black behind it,
+          never the web camera's controls or frame. */}
+      {nativeSession !== "idle" && <div aria-hidden="true" data-native-camera-cover style={{ position: "absolute", inset: 0, zIndex: 100, backgroundColor: "#000" }} />}
 
       {/* Presentation maps the existing capture crop; the live source is unchanged. */}
       <div ref={previewHost} className="camera-preview" data-camera-preview>
