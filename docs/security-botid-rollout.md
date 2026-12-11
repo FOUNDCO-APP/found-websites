@@ -1,0 +1,5 @@
+# BotID Basic rollout — December 5, 2026
+
+Shawn approved Vercel BotID Basic in place of Cloudflare. No paid upgrade. Existing emergency guards remain in place.
+
+Use Next.js instrumentation-client initBotId and server checkBotId per https://vercel.com/docs/botid/get-started. Inventory actual browser POST paths including rewritten tenant subdomains and custom domains, contact, estimate, reservation and embedded forms. Pin package and regenerate lockfile with npm. Start observation only; record aggregate verdicts/errors without personal data. No customer rejection on verdict or error in observation mode. Test real browser requests and controlled bot requests without sending customer emails. Verify build, tenant isolation, old browser sessions, mobile Safari, custom domains, rollback and legitimate form success. Enforcement only after qualification; no paid Deep Analysis. Persistent rate limiting and automatic test classification remain separate open tasks. No independent review or runtime verification yet.
