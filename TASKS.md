@@ -18,6 +18,9 @@
   - [ ] 4. Portrait photos and Cinematic video in Website mode (check Apple's requirements first).
   - [ ] 5. Quote markup (Capture to Quote below) and the client live gallery for Job mode.
   - Keep the "Use iPhone Camera / Choose from library" fallback.
+- [ ] Set up Shawn's MacBook Air M1 for local builds (Xcode installed): Claude desktop Remote Control + project folder, check Node, run the app straight to his iPhone over USB. Lets us compile-check native code before spending a Codemagic build.
+- [ ] Make Codemagic number builds from the latest TestFlight build + 1 (Apple rejects duplicate numbers), so Xcode Cloud (25 free hours/month) or Xcode on the MacBook can upload too. Bundle into the next native build; until then, only Codemagic uploads to TestFlight.
+- [ ] Keep only one automatic builder (Codemagic for now); Xcode Cloud as backup when Codemagic queues are long.
 - [ ] Fix email-link login so it returns to the app instead of Safari.
 - [ ] New-lead push notifications (needs a native build and Apple push setup).
 
