@@ -2,6 +2,7 @@ import UIKit
 import AVFoundation
 import AVKit
 import CoreMotion
+import ImageIO
 
 /// Full-screen photo camera laid out like the iPhone Camera app: flash and
 /// "Saving to" at the top, the 4:3 viewfinder, zoom stops, PHOTO / VIDEO,
@@ -34,7 +35,9 @@ final class FoundCameraViewController: UIViewController {
     private let session = AVCaptureSession()
     private let sessionQueue = DispatchQueue(label: "app.foundco.camera.session")
     private let photoOutput = AVCapturePhotoOutput()
-    private var videoInput: AVCaptureDeviceInput?
+    private var videoInput: AVCaptureDeviceInput?   // sessionQueue only
+    private var activeDevice: AVCaptureDevice?        // main-thread copy for gestures
+    private let fileQueue = DispatchQueue(label: "app.foundco.camera.files", qos: .userInitiated)
     private var position: AVCaptureDevice.Position = .back
     private var flashMode: AVCaptureDevice.FlashMode = .auto
     /// Device zoom factor that the owner sees as "1x" (the main wide lens).
@@ -46,6 +49,7 @@ final class FoundCameraViewController: UIViewController {
     private var finished = false
     private let motion = CMMotionManager()
     private var deviceOrientation: UIDeviceOrientation = .portrait
+    private var iconAngle: CGFloat = 0
     private let haptic = UIImpactFeedbackGenerator(style: .light)
     private let selectionHaptic = UISelectionFeedbackGenerator()
 
@@ -145,15 +149,15 @@ final class FoundCameraViewController: UIViewController {
         if !session.outputs.contains(photoOutput), session.canAddOutput(photoOutput) {
             session.addOutput(photoOutput)
         }
-        photoOutput.maxPhotoQualityPrioritization = .quality
-        if #available(iOS 16.0, *) {
-            let sizes = device.activeFormat.supportedMaxPhotoDimensions
-            let twelveMegapixel = sizes
-                .filter { Int($0.width) * Int($0.height) <= 12_600_000 }
-                .max { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }
-            if let size = twelveMegapixel ?? sizes.first { photoOutput.maxPhotoDimensions = size }
-        }
         session.commitConfiguration()
+
+        // Set after commit so the new camera's format is final (important after a flip).
+        photoOutput.maxPhotoQualityPrioritization = .quality
+        let sizes = device.activeFormat.supportedMaxPhotoDimensions
+        let twelveMegapixel = sizes
+            .filter { Int($0.width) * Int($0.height) <= 12_600_000 }
+            .max { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }
+        if let size = twelveMegapixel ?? sizes.first { photoOutput.maxPhotoDimensions = size }
 
         // Zoom stops the way the iPhone Camera shows them.
         let switchOvers = device.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat(truncating: $0) }
@@ -163,7 +167,7 @@ final class FoundCameraViewController: UIViewController {
         if hasUltraWide { stops.append((1 / wide * 10).rounded() / 10) } // 0.5x
         stops.append(1)
         let maxDisplay = min(device.maxAvailableVideoZoomFactor, device.activeFormat.videoMaxZoomFactor) / wide
-        if maxDisplay >= 2 { stops.append(2) }
+        if position == .back && maxDisplay >= 2 { stops.append(2) }
         let hasTelephoto = device.deviceType == .builtInTripleCamera || device.deviceType == .builtInDualCamera
         if hasTelephoto, let tele = switchOvers.last {
             let display = (tele / wide * 10).rounded() / 10
@@ -182,6 +186,8 @@ final class FoundCameraViewController: UIViewController {
         let flashAvailable = !photoOutput.supportedFlashModes.isEmpty
         DispatchQueue.main.async {
             self.position = position
+            self.activeDevice = device
+            self.flipButton.isEnabled = true
             self.wideZoomFactor = wide
             self.zoomStops = stops
             self.rebuildZoomButtons()
@@ -192,6 +198,7 @@ final class FoundCameraViewController: UIViewController {
         }
     }
 
+    /// sessionQueue only.
     private var currentDevice: AVCaptureDevice? { videoInput?.device }
 
     // MARK: Capture
@@ -210,10 +217,15 @@ final class FoundCameraViewController: UIViewController {
                 settings = AVCapturePhotoSettings()
             }
             settings.photoQualityPrioritization = .quality
-            if #available(iOS 16.0, *) { settings.maxPhotoDimensions = self.photoOutput.maxPhotoDimensions }
+            settings.maxPhotoDimensions = self.photoOutput.maxPhotoDimensions
             if self.photoOutput.supportedFlashModes.contains(flash) { settings.flashMode = flash }
-            if let connection = self.photoOutput.connection(with: .video), connection.isVideoOrientationSupported {
-                connection.videoOrientation = orientation
+            if let connection = self.photoOutput.connection(with: .video) {
+                if connection.isVideoOrientationSupported { connection.videoOrientation = orientation }
+                // Save selfies unmirrored, like the iPhone Camera's default.
+                if connection.isVideoMirroringSupported {
+                    connection.automaticallyAdjustsVideoMirroring = false
+                    connection.isVideoMirrored = false
+                }
             }
 
             let id = settings.uniqueID
@@ -228,30 +240,52 @@ final class FoundCameraViewController: UIViewController {
     }
 
     private func handleCaptured(_ result: Result<Data, Error>, id: Int64) {
-        sessionQueue.async { [weak self] in self?.processors[id] = nil }
         switch result {
         case .failure:
+            sessionQueue.async { [weak self] in self?.processors[id] = nil }
             showMessage("That photo didn't save. Try again.")
         case .success(let data):
-            let name = "photo-\(UUID().uuidString.lowercased()).jpg"
-            let url = Self.captureDirectory.appendingPathComponent(name)
-            do {
-                try data.write(to: url, options: .completeFileProtectionUntilFirstUserAuthentication)
-            } catch {
-                showMessage("That photo didn't save. Check your iPhone storage and try again.")
-                return
+            // Write and make the thumbnail off the main thread so the shutter stays instant.
+            fileQueue.async { [weak self] in
+                let name = "photo-\(UUID().uuidString.lowercased()).jpg"
+                let url = Self.captureDirectory.appendingPathComponent(name)
+                var file: [String: Any]?
+                var thumbnail: UIImage?
+                do {
+                    try data.write(to: url, options: .completeFileProtectionUntilFirstUserAuthentication)
+                    var info: [String: Any] = ["path": url.path, "fileName": name, "mimeType": "image/jpeg", "size": data.count]
+                    if let source = CGImageSourceCreateWithData(data as CFData, nil) {
+                        if let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
+                            if let width = props[kCGImagePropertyPixelWidth] as? Int { info["width"] = width }
+                            if let height = props[kCGImagePropertyPixelHeight] as? Int { info["height"] = height }
+                        }
+                        let options: [CFString: Any] = [
+                            kCGImageSourceCreateThumbnailFromImageAlways: true,
+                            kCGImageSourceCreateThumbnailWithTransform: true,
+                            kCGImageSourceThumbnailMaxPixelSize: 160
+                        ]
+                        if let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
+                            thumbnail = UIImage(cgImage: thumb)
+                        }
+                    }
+                    file = info
+                } catch { }
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    if let file = file {
+                        self.captureCount += 1
+                        if let thumbnail = thumbnail {
+                            self.thumbnailButton.setImage(thumbnail, for: .normal)
+                            self.thumbnailButton.isHidden = false
+                        }
+                        self.onCapture?(file)
+                    } else {
+                        self.showMessage("That photo didn't save. Check your iPhone storage and try again.")
+                    }
+                    // Cleared last so closing waits until this photo has been handed over.
+                    self.sessionQueue.async { self.processors[id] = nil }
+                }
             }
-            captureCount += 1
-            let image = UIImage(data: data)
-            var file: [String: Any] = ["path": url.path, "fileName": name, "mimeType": "image/jpeg", "size": data.count]
-            if let image = image {
-                file["width"] = Int(image.size.width * image.scale)
-                file["height"] = Int(image.size.height * image.scale)
-                let thumb = image.preparingThumbnail(of: CGSize(width: 120, height: 120)) ?? image
-                thumbnailButton.setImage(thumb, for: .normal)
-                thumbnailButton.isHidden = false
-            }
-            onCapture?(file)
         }
     }
 
@@ -291,6 +325,8 @@ final class FoundCameraViewController: UIViewController {
     // MARK: Controls
 
     @objc private func flipPressed() {
+        guard flipButton.isEnabled else { return }
+        flipButton.isEnabled = false
         selectionHaptic.selectionChanged()
         let next: AVCaptureDevice.Position = position == .back ? .front : .back
         UIView.animate(withDuration: 0.15) { self.blackout.alpha = 1 }
@@ -341,7 +377,7 @@ final class FoundCameraViewController: UIViewController {
     }
 
     @objc private func handlePinch(_ pinch: UIPinchGestureRecognizer) {
-        guard let device = currentDevice else { return }
+        guard let device = activeDevice else { return }
         if pinch.state == .began { pinchStartFactor = device.videoZoomFactor }
         guard pinch.state == .changed || pinch.state == .ended else { return }
         let display = pinchStartFactor * pinch.scale / wideZoomFactor
@@ -446,6 +482,7 @@ final class FoundCameraViewController: UIViewController {
         case .portraitUpsideDown: angle = .pi
         default: angle = 0
         }
+        iconAngle = angle
         let turned = [flashButton, flipButton, thumbnailButton] + zoomButtons
         UIView.animate(withDuration: 0.3) {
             turned.forEach { $0.transform = CGAffineTransform(rotationAngle: angle) }
@@ -650,6 +687,7 @@ final class FoundCameraViewController: UIViewController {
             button.heightAnchor.constraint(equalToConstant: 34).isActive = true
             button.accessibilityLabel = "\(Self.zoomText(value))x zoom"
             button.addTarget(self, action: #selector(zoomButtonPressed(_:)), for: .touchUpInside)
+            button.transform = CGAffineTransform(rotationAngle: iconAngle)
             zoomStack.addArrangedSubview(button)
             return button
         }
@@ -671,7 +709,7 @@ final class FoundCameraViewController: UIViewController {
 
     private static func zoomText(_ value: CGFloat) -> String {
         let rounded = (value * 10).rounded() / 10
-        if rounded < 1 { return String(format: ".%d", Int((rounded * 10).rounded())) }
+        if rounded < 1 { return String(format: ".%ld", Int((rounded * 10).rounded())) }
         return rounded == rounded.rounded() ? String(Int(rounded)) : String(format: "%.1f", rounded)
     }
 

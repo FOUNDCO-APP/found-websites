@@ -8,7 +8,7 @@ import { createCameraProfileGuard, createProfiledRecorder, recordingMime, record
 import { verifyCameraOrientation, verifyRecordedOrientation, type OrientationResult } from "@/lib/cameraOrientation"
 import { CAMERA_ZOOM_LEVELS, supportsHardwareZoom, appliedZoomMatches, readZoomState, type CameraZoomLevel } from "@/lib/cameraZoom"
 import { useUploadStatus, getUploadAttentionLabel, getQueueErrorLabel } from "@/components/dashboard/UploadStatusProvider"
-import { isNativeCameraAvailable, openNativeCamera, readNativePhoto, deleteNativePhoto, type NativeCapturedPhoto } from "@/lib/nativeCamera"
+import { isNativeCameraAvailable, openNativeCamera, readNativePhoto, deleteNativePhoto } from "@/lib/nativeCamera"
 
 type AspectRatio = "16:9" | "4:3" | "1:1"
 type CameraMode = "photo" | "video"
@@ -57,7 +57,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   const [nativeSession, setNativeSession] = useState<"idle" | "open" | "finishing">(() => (!initialReviewCaptureId && isNativeCameraAvailable()) ? "open" : "idle")
   const nativeStarted = useRef(false)
   const nativeReads = useRef(0)
-  const nativeFiles = useRef<NativeCapturedPhoto[]>([])
+  const nativeSaveSettled = useRef(false)
   const initialReviewResolved = useRef(false)
   const [reviewUnavailable, setReviewUnavailable] = useState(false)
   const uploadStatus    = useUploadStatus()
@@ -727,10 +727,15 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     ;(async () => {
       try {
         const result = await openNativeCamera({ destinationLabel }, photo => {
-          nativeFiles.current.push(photo)
           nativeReads.current++
           readNativePhoto(photo)
-            .then(blob => { if (mounted.current) retainCapture(blob, photo.fileName) })
+            .then(blob => {
+              if (!mounted.current) return
+              retainCapture(blob, photo.fileName)
+              // FoundCo now holds its own copy; remove the temporary iPhone file.
+              void deleteNativePhoto(photo)
+            })
+            // A photo that couldn't be handed over keeps its iPhone copy.
             .catch(() => { if (mounted.current) setCaptureError("A photo couldn’t be saved. Try again.") })
             .finally(() => { nativeReads.current-- })
         })
@@ -753,10 +758,11 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   useEffect(() => {
     if (nativeSession !== "finishing") return
     const timer = setInterval(() => {
-      if (nativeReads.current || unsaved.current.size || encoding.current) return
+      if (nativeReads.current || encoding.current) return
+      // Still saving: keep waiting. A save that failed stops waiting so the owner sees the retry notice.
+      if ([...unsaved.current.values()].some(entry => entry.saving)) return
+      if (unsaved.current.size && !nativeSaveSettled.current) { nativeSaveSettled.current = true; return }
       clearInterval(timer)
-      const files = nativeFiles.current.splice(0)
-      files.forEach(file => { void deleteNativePhoto(file) })
       if (mounted.current) { setCloseNotice(null); handleClose() }
     }, 250)
     return () => clearInterval(timer)

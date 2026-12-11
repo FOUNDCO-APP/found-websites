@@ -54,8 +54,15 @@ public class FoundCameraPlugin: CAPPlugin, CAPBridgedPlugin {
                     call.resolve(result)
                 }
                 camera.modalPresentationStyle = .fullScreen
+                // Present from whatever is on top (a web file picker or sheet may be showing).
+                var top = host
+                while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
                 self.presentedCamera = camera
-                host.present(camera, animated: true)
+                top.present(camera, animated: true)
+                if camera.presentingViewController == nil {
+                    self.presentedCamera = nil
+                    call.reject("The camera couldn't open right now. Try again.", "UNAVAILABLE")
+                }
             }
         }
     }
