@@ -1,5 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 11 — Native camera working; test box and safety net removed (live after merge)
+
+- Shawn's test after the fix: FoundCo's own iPhone camera opened (.5/1x/2/4, 16:9) and took a photo that uploaded.
+- Three remaining problems found; team meeting held (Steve/Jony leading, role views written by one assistant). Shawn approved the plan.
+  1. The 8-second safety net misfired: the native camera only answers the website when it closes, so after 8s the website started the old camera behind it. Removed the safety net and the green test box (website only). Kept the root-cause fix and the clearer "Camera access is off" message.
+  2. Video still hands off to the old web camera: native video isn't built yet. Next app build.
+  3. "Saving to Photos" at the top reads like a stuck status. Next build: show the job name inside a job, nothing otherwise.
+- PWA/website clients were never affected: every change here only runs when the app's own FoundCamera exists.
+- Next app build bundle (one build): native video (1080p, 4K option), the top-label change, a "camera is open" signal to the website, email links that open the app; then Face ID sign-in.
+- Shawn's test now: close and reopen FoundCo, tap Camera: only the native camera, no box, no old camera underneath after Done.
+
 ## December 11 — Camera diagnostic in the iPhone app (temporary)
 
 - Shawn's test: the camera in the FoundCo app opened the old web camera with a black picture. iPhone Settings > FoundCo has no Camera row, so the app never asked for camera permission (neither native nor web).
