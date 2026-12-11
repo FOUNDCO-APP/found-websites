@@ -1,8 +1,8 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, Suspense } from "react"
 import { createClient } from "@/lib/supabase/client"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import FoundWordmark from "@/components/FoundWordmark"
 
 const GREEN = "#32D074"
@@ -21,6 +21,33 @@ async function withTimeout<T>(request: PromiseLike<T>): Promise<T> {
 }
 
 export default function SetPasswordPage() {
+  return (
+    <Suspense>
+      <SetPasswordForm />
+    </Suspense>
+  )
+}
+
+function Requirement({ met, label }: { met: boolean; label: string }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: met ? GREEN : "rgba(255,255,255,0.45)", transition: "color 0.15s ease" }}>
+      <span aria-hidden style={{
+        width: 18, height: 18, borderRadius: "50%", flexShrink: 0,
+        display: "inline-flex", alignItems: "center", justifyContent: "center",
+        backgroundColor: met ? `${GREEN}22` : "transparent",
+        border: `1px solid ${met ? GREEN : "rgba(255,255,255,0.2)"}`,
+      }}>
+        {met && (
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        )}
+      </span>
+      <span>{label}</span>
+      <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{met ? "done" : "not yet"}</span>
+    </div>
+  )
+}
+
+function SetPasswordForm() {
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
   const [loading, setLoading] = useState(false)
@@ -30,6 +57,10 @@ export default function SetPasswordPage() {
   const [verified, setVerified] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const router = useRouter()
+  const isReset = useSearchParams().get("reset") === "1"
+  const longEnough = password.length >= 8
+  const matches = confirm.length > 0 && password === confirm
+  const ready = longEnough && matches
 
   useEffect(() => {
     async function check() {
@@ -104,19 +135,21 @@ export default function SetPasswordPage() {
     <div style={{ minHeight: "100dvh", backgroundColor: BLACK, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 28px" }}>
       <FoundWordmark height={20} color="white" style={{ marginBottom: 48 }} />
       <p style={{ margin: "0 0 8px", fontSize: 10, fontWeight: 900, color: GREEN, letterSpacing: "0.22em", textTransform: "uppercase" }}>
-        One last thing
+        {isReset ? "Reset password" : "One last thing"}
       </p>
       <h1 style={{ margin: "0 0 8px", fontSize: 34, fontWeight: 300, color: "white", letterSpacing: "-0.04em", lineHeight: 0.95 }}>
-        Set a password.
+        {isReset ? "Choose a new password." : "Set a password."}
       </h1>
-      <p style={{ margin: "0 0 32px", fontSize: 14, color: "rgba(255,255,255,0.35)", lineHeight: 1.7 }}>
-        So you can open Found anytime — no email needed. Your phone will save it automatically.
+      <p style={{ margin: "0 0 32px", fontSize: 14, color: "rgba(255,255,255,0.45)", lineHeight: 1.7 }}>
+        {isReset
+          ? "You're signed in. Pick a new password you'll use next time."
+          : "So you can open Found anytime — no email needed. Your phone can save it for you."}
       </p>
 
       <form onSubmit={handleSubmit}>
         <div style={{ marginBottom: 12 }}>
           <div style={{ fontSize: 10, fontWeight: 900, color: "rgba(255,255,255,0.2)", letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 8 }}>Your email</div>
-          <input type="email" value={email} disabled style={{ width: "100%", padding: "16px 18px", borderRadius: 16, backgroundColor: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.3)", fontSize: 16, boxSizing: "border-box" as const }} />
+          <input type="email" name="username" value={email} readOnly autoComplete="username" tabIndex={-1} style={{ width: "100%", padding: "16px 18px", borderRadius: 16, backgroundColor: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.3)", fontSize: 16, boxSizing: "border-box" as const }} />
         </div>
 
         <div style={{ marginBottom: 12 }}>
@@ -130,10 +163,15 @@ export default function SetPasswordPage() {
           </div>
         </div>
 
-        <div style={{ marginBottom: 20 }}>
+        <div style={{ marginBottom: 16 }}>
           <div style={{ fontSize: 10, fontWeight: 900, color: "rgba(255,255,255,0.3)", letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 8 }}>Confirm password</div>
           <input type={showPassword ? "text" : "password"} value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Same password again" autoComplete="new-password"
             style={{ width: "100%", padding: "16px 18px", borderRadius: 16, backgroundColor: "rgba(255,255,255,0.06)", border: `1px solid ${confirm && confirm === password ? GREEN + "44" : "rgba(255,255,255,0.1)"}`, color: "white", fontSize: 16, outline: "none", boxSizing: "border-box" as const }} />
+        </div>
+
+        <div aria-live="polite" style={{ position: "relative", display: "grid", gap: 8, marginBottom: 20 }}>
+          <Requirement met={longEnough} label="At least 8 characters" />
+          <Requirement met={matches} label="Both passwords match" />
         </div>
 
         {error && (
@@ -142,20 +180,20 @@ export default function SetPasswordPage() {
           </div>
         )}
 
-        <button type="submit" disabled={loading || password.length < 8 || password !== confirm} style={{
+        <button type="submit" disabled={loading || !ready} style={{
           width: "100%", padding: "17px 0", borderRadius: 100, border: "none",
-          backgroundColor: password.length >= 8 && password === confirm ? GREEN : "rgba(255,255,255,0.08)",
-          color: password.length >= 8 && password === confirm ? BLACK : "rgba(255,255,255,0.2)",
+          backgroundColor: ready ? GREEN : "rgba(255,255,255,0.08)",
+          color: ready ? BLACK : "rgba(255,255,255,0.2)",
           fontSize: 11, fontWeight: 900, letterSpacing: "0.18em", textTransform: "uppercase",
           cursor: loading ? "default" : "pointer",
-          boxShadow: password.length >= 8 && password === confirm ? `0 0 28px rgba(50,208,116,0.22)` : "none",
+          boxShadow: ready ? `0 0 28px rgba(50,208,116,0.22)` : "none",
         }}>
-          {loading ? "Saving…" : "Set My Password"}
+          {loading ? "Saving…" : isReset ? "Save New Password" : "Set My Password"}
         </button>
       </form>
 
       <button onClick={() => router.replace("/select")} style={{ marginTop: 20, background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "rgba(255,255,255,0.2)", width: "100%", textAlign: "center" }}>
-        Skip for now
+        {isReset ? "Keep my old password" : "Skip for now"}
       </button>
       {error && <button onClick={() => router.replace("/login")} style={{ marginTop: 20, background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "rgba(255,255,255,0.2)", width: "100%", textAlign: "center" }}>Back to login</button>}
     </div>
