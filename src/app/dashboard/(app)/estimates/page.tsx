@@ -294,12 +294,37 @@ function EstimatesPageInner() {
   }
 
   const deepLinksHandled = useRef(false)
+  // Lists last filled in from loaded data, and whether a load succeeded.
+  // A refresh never replaces a list the owner has changed since.
+  const applied = useRef<{ estimates: Estimate[] | null; jobs: JobAlbum[] | null; rateSheet: RateSheetItem[] | null }>({ estimates: null, jobs: null, rateSheet: null })
+  const loadedOk = useRef(false)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  function applyLoaded(ed: any, rd: any, sd: any, ld: any, jd: any) {
-    setEstimates(ed.estimates ?? [])
-    setJobs(((jd.albums ?? []) as JobAlbum[]).filter(a => a.album_type === "job"))
-    setRateSheet(rd.items ?? [])
+  function applyLoaded(ed: any, rd: any, sd: any, ld: any, jd: any, fresh: boolean) {
+    const nextEstimates: Estimate[] = ed.estimates ?? []
+    const keep = loadedOk.current
+    setEstimates(prev => {
+      if (keep && prev !== applied.current.estimates) return prev
+      applied.current.estimates = nextEstimates
+      return nextEstimates
+    })
+    if (jd) {
+      const nextJobs = ((jd.albums ?? []) as JobAlbum[]).filter(a => a.album_type === "job")
+      setJobs(prev => {
+        if (keep && prev !== applied.current.jobs) return prev
+        applied.current.jobs = nextJobs
+        return nextJobs
+      })
+    }
+    if (rd) {
+      const nextRates: RateSheetItem[] = rd.items ?? []
+      setRateSheet(prev => {
+        if (keep && prev !== applied.current.rateSheet) return prev
+        applied.current.rateSheet = nextRates
+        return nextRates
+      })
+    }
+    loadedOk.current = true
     setCompanySlug(sd.slug ?? sd.name?.toLowerCase().replace(/\s+/g, "-") ?? "")
     setCompanyCustomDomain(sd.customDomain ?? null)
     setCompanyName(sd.name ?? "")
@@ -309,16 +334,19 @@ function EstimatesPageInner() {
     const mappedLeads: LeadSuggestion[] = (ld.leads ?? []).map((l: LeadSuggestion) => ({ id: l.id, name: l.name || "Unknown", phone: l.phone, email: l.email, message: l.message ?? null, partial_answers: l.partial_answers ?? null }))
     setLeads(mappedLeads)
     if (!deepLinksHandled.current) {
-      deepLinksHandled.current = true
-      const deepLinkedEstimate = new URLSearchParams(window.location.search).get("estimate")
-      if (deepLinkedEstimate && (ed.estimates ?? []).some((e: Estimate) => e.id === deepLinkedEstimate)) {
-        setSelectedId(deepLinkedEstimate)
-      }
-      const fromLead = new URLSearchParams(window.location.search).get("fromLead")
-      if (fromLead) {
-        const match = mappedLeads.find(l => l.id === fromLead)
-        if (match) {
-          setBuilderLead(match)
+      // A link to one estimate or lead is resolved once its target is found,
+      // or once fresh data shows it really isn't there.
+      const params = new URLSearchParams(window.location.search)
+      const deepLinkedEstimate = params.get("estimate")
+      const fromLead = params.get("fromLead")
+      const estimateFound = Boolean(deepLinkedEstimate && nextEstimates.some(e => e.id === deepLinkedEstimate))
+      const leadMatch = fromLead ? mappedLeads.find(l => l.id === fromLead) : undefined
+      const resolved = fresh || ((!deepLinkedEstimate || estimateFound) && (!fromLead || Boolean(leadMatch)))
+      if (resolved) {
+        deepLinksHandled.current = true
+        if (estimateFound && deepLinkedEstimate) setSelectedId(deepLinkedEstimate)
+        if (leadMatch) {
+          setBuilderLead(leadMatch)
           setShowBuilder(true)
           window.history.replaceState(null, "", "/estimates")
         }
@@ -332,26 +360,26 @@ function EstimatesPageInner() {
     const cached = ["/api/estimates", "/api/rate-sheet", "/api/company-slug", "/api/leads", "/api/albums"].map(url => readTabCache(url))
     if (cached.every(Boolean)) {
       const [ed, rd, sd, ld, jd] = cached
-      applyLoaded(ed, rd, sd, ld, jd)
+      applyLoaded(ed, rd, sd, ld, jd, false)
     }
   }, [])
 
   useEffect(() => {
     Promise.all([
       loadTabJson("/api/estimates"),
-      loadTabJson("/api/rate-sheet"),
+      loadTabJson("/api/rate-sheet").catch(() => null),
       loadTabJson("/api/company-slug").catch(() => ({})),
       loadTabJson("/api/leads").catch(() => ({ leads: [] })),
-      loadTabJson("/api/albums").catch(() => ({ albums: [] })),
-    ]).then(([ed, rd, sd, ld, jd]) => applyLoaded(ed, rd, sd, ld, jd)).catch(() => setLoading(false))
+      loadTabJson("/api/albums").catch(() => null),
+    ]).then(([ed, rd, sd, ld, jd]) => applyLoaded(ed, rd, sd, ld, jd, true)).catch(() => setLoading(false))
   }, [])
 
   // Keep remembered data in step with changes made on this page.
   useEffect(() => {
-    if (!loading) writeTabCache("/api/estimates", { estimates })
+    if (!loading && loadedOk.current) writeTabCache("/api/estimates", { estimates })
   }, [estimates, loading])
   useEffect(() => {
-    if (!loading) writeTabCache("/api/rate-sheet", { items: rateSheet })
+    if (!loading && loadedOk.current && applied.current.rateSheet) writeTabCache("/api/rate-sheet", { items: rateSheet })
   }, [rateSheet, loading])
 
   // Re-fetch when tab becomes visible (e.g. user accepted in another tab)

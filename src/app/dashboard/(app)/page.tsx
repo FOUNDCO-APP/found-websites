@@ -40,7 +40,7 @@ export default async function HomePage() {
 
     return (
       <main style={{ minHeight: "100dvh", padding: "30px 22px 120px", display: "flex", flexDirection: "column", gap: 22 }}>
-        <RefreshOnRevisit />
+        <RefreshOnRevisit renderedAt={Date.now()} />
         <div>
           <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
             {company.name}
@@ -182,7 +182,7 @@ export default async function HomePage() {
 
   return (
     <>
-    <RefreshOnRevisit />
+    <RefreshOnRevisit renderedAt={Date.now()} />
     <HomeClient
       businessName={businessName}
       greeting={greeting}

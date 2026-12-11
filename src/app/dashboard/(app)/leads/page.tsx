@@ -201,8 +201,19 @@ function LeadsPageInner() {
   }, [searchParams, router])
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // The list last filled in from loaded data, and whether a load succeeded.
+  // A refresh never replaces a list the owner has changed since.
+  const appliedLeads = React.useRef<LeadRow[] | null>(null)
+  const loadedOk = React.useRef(false)
+
   function applyLoaded(ld: any, sd: any) {
-    setLeads(ld.leads ?? [])
+    const fresh: LeadRow[] = ld.leads ?? []
+    setLeads(prev => {
+      if (loadedOk.current && prev !== appliedLeads.current) return prev
+      appliedLeads.current = fresh
+      return fresh
+    })
+    loadedOk.current = true
     setIndustry(sd.industry ?? null)
     setSubIndustry(sd.subIndustry ?? null)
     setFormIntent(sd.formIntent ?? null)
@@ -228,7 +239,7 @@ function LeadsPageInner() {
 
   // Keep the remembered list in step with changes made on this page.
   useEffect(() => {
-    if (!loading) writeTabCache("/api/leads", { leads })
+    if (!loading && loadedOk.current) writeTabCache("/api/leads", { leads })
   }, [leads, loading])
 
   const canSaveLead = newName.trim().length > 0 && (!pageLabel.hasTemperature || !!newTemp)

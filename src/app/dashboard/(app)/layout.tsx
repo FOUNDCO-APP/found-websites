@@ -98,7 +98,7 @@ async function DashboardChrome({ children }: { children: React.ReactNode }) {
     "/api/photos",
     "/api/albums",
     ...(isOwner ? ["/api/leads"] : []),
-    ...(isOwner && effectiveAddons.includes("quote_payments") ? ["/api/estimates"] : []),
+    ...(isOwner && effectiveAddons.includes("quote_payments") ? ["/api/estimates", "/api/rate-sheet"] : []),
   ]
   const cacheScope = `${user?.id ?? (adminKeyValid ? "found-admin" : "none")}:${company?.id ?? "none"}:${memberRole ?? "none"}`
 

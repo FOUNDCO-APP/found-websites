@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "react"
-import { loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
+import { forgetTabCache, loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
 import { useSearchParams, useRouter } from "next/navigation"
 import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, albumLabelFor } from "@/lib/dashboard/typography"
 import CameraSheet, { type UploadedPhoto } from "@/components/dashboard/CameraSheet"
@@ -327,16 +327,20 @@ function workNotesCopyFor(industry: string | null | undefined, subIndustry: stri
   }
 }
 
+// Remembers that this account can't use estimates, so Photos can open from
+// remembered data for owners without the estimates tool too.
+const ESTIMATE_NO_ACCESS_KEY = "photos:estimate-no-access"
+
 async function fetchEstimateSnapshot(): Promise<{ estimates: JobEstimate[] | null; error: string | null }> {
   try {
     const res = await fetch("/api/estimates", { cache: "no-store" })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
-      return {
-        estimates: null,
-        error: data.error || "Estimate access did not load for this account.",
-      }
+      const error = data.error || "Estimate access did not load for this account."
+      if (res.status === 403) writeTabCache(ESTIMATE_NO_ACCESS_KEY, { error })
+      return { estimates: null, error }
     }
+    forgetTabCache(ESTIMATE_NO_ACCESS_KEY)
     writeTabCache("/api/estimates", { estimates: data.estimates ?? [] })
     return { estimates: data.estimates ?? [], error: null }
   } catch {
@@ -455,19 +459,38 @@ function PhotosPageInner() {
   // refresh that started earlier must not undo them.
   const addedPhotoIds = useRef(new Set<string>())
   const removedPhotoIds = useRef(new Set<string>())
+  // Lists last filled in from loaded data, and whether a load succeeded.
+  // A refresh never replaces a list the owner has changed since.
+  const appliedPhotos = useRef<Photo[] | null>(null)
+  const appliedAlbums = useRef<Album[] | null>(null)
+  const loadedOk = useRef(false)
   const deepLinkHandled = useRef(false)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  function applyLoaded(sd: any, pd: any, ad: any, ed: { estimates: JobEstimate[] | null; error: string | null }) {
+  function applyLoaded(sd: any, pd: any, ad: any, ed: { estimates: JobEstimate[] | null; error: string | null }, fresh: boolean) {
     const worker = sd.role === "worker"
-    const fresh = ((pd.photos ?? []) as Photo[]).filter(photo => !removedPhotoIds.current.has(photo.id))
-    setPhotos(previous => {
-      // Keep captures confirmed on this page that this copy doesn't have yet.
-      const freshIds = new Set(fresh.map(photo => photo.id))
-      const keep = previous.filter(photo => addedPhotoIds.current.has(photo.id) && !freshIds.has(photo.id))
-      return [...keep, ...fresh]
-    })
-    setAlbums(ad.albums ?? [])
+    const keep = loadedOk.current
+    if (pd) {
+      const loaded = ((pd.photos ?? []) as Photo[]).filter(photo => !removedPhotoIds.current.has(photo.id))
+      setPhotos(previous => {
+        if (keep && previous !== appliedPhotos.current) return previous
+        // Keep captures confirmed on this page that this copy doesn't have yet.
+        const loadedIds = new Set(loaded.map(photo => photo.id))
+        const extra = previous.filter(photo => addedPhotoIds.current.has(photo.id) && !loadedIds.has(photo.id))
+        const next = [...extra, ...loaded]
+        appliedPhotos.current = next
+        return next
+      })
+    }
+    if (ad) {
+      const nextAlbums: Album[] = ad.albums ?? []
+      setAlbums(previous => {
+        if (keep && previous !== appliedAlbums.current) return previous
+        appliedAlbums.current = nextAlbums
+        return nextAlbums
+      })
+    }
+    if (pd && ad) loadedOk.current = true
     setSiteSlug(sd.slug ?? "")
     setIndustry(sd.industry ?? null)
     setSubIndustry(sd.subIndustry ?? null)
@@ -485,20 +508,24 @@ function PhotosPageInner() {
 
     // Deep link straight into a specific Job's detail view (e.g. from the
     // "Linked to Job" card on an Estimate) - a plain ?album=<id> with no
-    // camera/upload/tab intent, handled separately above. Checked here,
-    // after albums have actually loaded, so the target can be found.
+    // camera/upload/tab intent, handled separately above. Resolved once the
+    // job is found, or once fresh data shows it really isn't there.
     if (!deepLinkHandled.current) {
-      deepLinkHandled.current = true
       const params = new URLSearchParams(window.location.search)
       const deepAlbumId = params.get("album")
       const hasOtherIntent = params.get("camera") || params.get("upload") || params.get("tab") || params.get("view")
-      if (deepAlbumId && !hasOtherIntent) {
-        const target = (ad.albums ?? []).find((a: Album) => a.id === deepAlbumId)
-        if (target) {
-          setActiveAlbum(target)
-          setView("albums")
+      if (!deepAlbumId || hasOtherIntent) {
+        deepLinkHandled.current = true
+      } else {
+        const target = ((ad?.albums ?? []) as Album[]).find(a => a.id === deepAlbumId)
+        if (target || fresh) {
+          deepLinkHandled.current = true
+          if (target) {
+            setActiveAlbum(target)
+            setView("albums")
+          }
+          router.replace("/photos")
         }
-        router.replace("/photos")
       }
     }
 
@@ -511,10 +538,14 @@ function PhotosPageInner() {
     const pd = readTabCache("/api/photos")
     const ad = readTabCache("/api/albums")
     if (!sd || !pd || !ad) return
-    const worker = sd.role === "worker"
-    const cachedEstimates = worker ? undefined : readTabCache<{ estimates?: JobEstimate[] }>("/api/estimates")
-    if (!worker && !cachedEstimates) return
-    applyLoaded(sd, pd, ad, worker ? { estimates: null, error: null } : { estimates: cachedEstimates?.estimates ?? [], error: null })
+    if (sd.role === "worker") {
+      applyLoaded(sd, pd, ad, { estimates: null, error: null }, false)
+      return
+    }
+    const cachedEstimates = readTabCache<{ estimates?: JobEstimate[] }>("/api/estimates")
+    const noAccess = readTabCache<{ error: string }>(ESTIMATE_NO_ACCESS_KEY)
+    if (cachedEstimates) applyLoaded(sd, pd, ad, { estimates: cachedEstimates.estimates ?? [], error: null }, false)
+    else if (noAccess) applyLoaded(sd, pd, ad, { estimates: null, error: noAccess.error }, false)
   }, [])
 
   useEffect(() => {
@@ -522,11 +553,11 @@ function PhotosPageInner() {
       const sd = await loadTabJson<Record<string, unknown>>("/api/company-slug").catch(() => ({ slug: "", industry: null, isPro: false, role: null }))
       const worker = sd.role === "worker"
       const [pd, ad, ed] = await Promise.all([
-        loadTabJson("/api/photos"),
-        loadTabJson("/api/albums"),
+        loadTabJson("/api/photos").catch(() => null),
+        loadTabJson("/api/albums").catch(() => null),
         worker ? Promise.resolve({ estimates: null, error: null }) : fetchEstimateSnapshot(),
       ])
-      applyLoaded(sd, pd, ad, ed)
+      applyLoaded(sd, pd, ad, ed, true)
     }
 
     load().catch(() => setLoading(false))
@@ -534,10 +565,10 @@ function PhotosPageInner() {
 
   // Keep the remembered photos and jobs in step with changes made here.
   useEffect(() => {
-    if (!loading) writeTabCache("/api/photos", { photos })
+    if (!loading && loadedOk.current) writeTabCache("/api/photos", { photos })
   }, [photos, loading])
   useEffect(() => {
-    if (!loading) writeTabCache("/api/albums", { albums })
+    if (!loading && loadedOk.current) writeTabCache("/api/albums", { albums })
   }, [albums, loading])
 
   useEffect(() => {
@@ -686,6 +717,9 @@ function PhotosPageInner() {
       })
       const data = await res.json()
       if (res.ok && data.estimate) {
+        // Let Estimates open the new estimate straight from remembered data.
+        const remembered = readTabCache<{ estimates?: unknown[] }>("/api/estimates")
+        if (remembered) writeTabCache("/api/estimates", { ...remembered, estimates: [data.estimate, ...(remembered.estimates ?? [])] })
         router.push(`/estimates?estimate=${data.estimate.id}&fromJob=${encodeURIComponent(activeAlbum.id)}`)
       } else {
         setPhotoError(data.error || "Couldn't create the estimate. Try again.")

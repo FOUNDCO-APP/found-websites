@@ -5,8 +5,8 @@
 // at once while a fresh copy loads quietly in the background.
 //
 // Memory only: nothing is written to the device. Every entry belongs to one
-// account and business ("scope"); when the scope changes, all of it is dropped.
-// Signing out or switching business also reloads the page, which clears it too.
+// account, business and role ("scope"); when the scope changes, all of it is
+// dropped. Switching business reloads the page; signing out clears it.
 
 type Entry = { value: unknown; at: number }
 
@@ -71,9 +71,12 @@ export function loadTabData<T>(key: string, loader: () => Promise<T>): Promise<T
   const running = inflight.get(key) as Promise<T> | undefined
   if (running) return running
   const startedIn = generation
+  const startedAt = Date.now()
   const promise = loader()
     .then(value => {
-      if (startedIn === generation) writeTabCache(key, value)
+      // Don't let an older copy replace a change saved on a page meanwhile.
+      const current = entries.get(key)
+      if (startedIn === generation && (!current || current.at <= startedAt)) writeTabCache(key, value)
       return value
     })
     .finally(() => {

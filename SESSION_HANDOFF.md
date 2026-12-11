@@ -10,7 +10,13 @@
   - Home also fetches a fresh copy quietly when you tap back to it.
 - Privacy: the remembered data lives only in memory (nothing saved on the phone). It belongs to one account and one business, and it is cleared when either changes. Signing out and switching business also reload the page.
 - Changes made on a page update the remembered copy too. On Photos, a refresh that started earlier cannot bring back a deleted photo or hide a just-uploaded one.
-- Verified: TypeScript and the production build pass. Independent review in progress. Not yet tested on an iPhone.
+- Independent reviewer found no data leaks between businesses, and four real bugs, all fixed:
+  1. A quiet refresh could undo a change the owner had just made (lead status, photo favorite, new job).
+  2. A link to one estimate or job could be dropped.
+  3. A failed load could be remembered as "nothing here".
+  4. One failed piece left Photos half-filled.
+  Also: sign-out now clears the remembered data, the estimate rate sheet is pre-loaded, and Home only refreshes itself when its copy is over 30 seconds old.
+- Verified: TypeScript and the production build pass. Re-review of the fixes in progress. Not yet tested on an iPhone.
 - Shawn's test after merge: close and reopen FoundCo, wait 2 seconds, then tap each dock tab. Content should appear right away with no spinner. Make a change (a lead status, a photo) and switch tabs: the change should stick.
 
 ## December 11 — One centered loading spinner, dock tabs pre-loaded (website, Pass 1)

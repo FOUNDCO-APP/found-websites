@@ -42,8 +42,19 @@ export default function ContactsPage() {
   ]
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // The list last filled in from loaded data, and whether a load succeeded.
+  // A refresh never replaces a list the owner has changed since.
+  const appliedContacts = React.useRef<Contact[] | null>(null)
+  const loadedOk = React.useRef(false)
+
   function applyLoaded(data: unknown, sd: any) {
-    setContacts(data as Contact[])
+    const fresh = data as Contact[]
+    setContacts(prev => {
+      if (loadedOk.current && prev !== appliedContacts.current) return prev
+      appliedContacts.current = fresh
+      return fresh
+    })
+    loadedOk.current = true
     setIndustry(sd.industry ?? null)
     setCompanySlug(sd.slug ?? "")
     setLoading(false)
@@ -65,7 +76,7 @@ export default function ContactsPage() {
 
   // Keep the remembered list in step with changes made on this page.
   useEffect(() => {
-    if (!loading) writeTabCache("contacts", contacts)
+    if (!loading && loadedOk.current) writeTabCache("contacts", contacts)
   }, [contacts, loading])
 
   useEffect(() => {
