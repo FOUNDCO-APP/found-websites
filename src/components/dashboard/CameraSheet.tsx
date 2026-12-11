@@ -8,7 +8,7 @@ import { createCameraProfileGuard, createProfiledRecorder, recordingMime, record
 import { verifyCameraOrientation, verifyRecordedOrientation, type OrientationResult } from "@/lib/cameraOrientation"
 import { CAMERA_ZOOM_LEVELS, supportsHardwareZoom, appliedZoomMatches, readZoomState, type CameraZoomLevel } from "@/lib/cameraZoom"
 import { useUploadStatus, getUploadAttentionLabel, getQueueErrorLabel } from "@/components/dashboard/UploadStatusProvider"
-import { isNativeCameraAvailable, openNativeCamera, readNativePhoto, deleteNativePhoto } from "@/lib/nativeCamera"
+import { isNativeCameraAvailable, openNativeCamera, readNativePhoto, deleteNativePhoto, pingNativeCamera } from "@/lib/nativeCamera"
 import { isFoundNativeApp } from "@/lib/nativeApp"
 
 type AspectRatio = "16:9" | "4:3" | "1:1"
@@ -127,7 +127,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   const [diag, setDiag] = useState<string[]>([])
   function note(line: string) {
     if (!inFoundApp.current) return
-    setDiag(list => [...list.slice(-5), line])
+    setDiag(list => [...list.slice(-11), line])
   }
   useEffect(() => {
     inFoundApp.current = isFoundNativeApp()
@@ -757,6 +757,15 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     nativeStarted.current = true
     note("Opening native camera…")
     ;(async () => {
+      // Temporary diagnostic: prove the app can answer at all, then report each step of opening.
+      if (inFoundApp.current) {
+        const answered = await Promise.race([
+          pingNativeCamera().then(() => "answered", error => `error ${error instanceof Error ? error.message : String(error)}`),
+          new Promise<string>(resolve => setTimeout(() => resolve("no answer after 4s"), 4000)),
+        ])
+        note(`Bridge check: ${answered}`)
+      }
+      const silence = setTimeout(() => note("Open: no answer after 10s"), 10000)
       try {
         const result = await openNativeCamera({ destinationLabel }, photo => {
           nativeReads.current++
@@ -770,7 +779,8 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
             // A photo that couldn't be handed over keeps its iPhone copy.
             .catch(() => { if (mounted.current) setCaptureError("A photo couldn’t be saved. Try again.") })
             .finally(() => { nativeReads.current-- })
-        })
+        }, step => note(`Step: ${step}`))
+        clearTimeout(silence)
         if (!mounted.current) return
         if (result.switchTo === "video") {
           applyMode("video")
@@ -780,6 +790,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
           setNativeSession("finishing")
         }
       } catch (nativeError) {
+        clearTimeout(silence)
         // Permission off or camera unavailable: say why, then fall back to the web camera.
         const message = nativeError instanceof Error ? nativeError.message : String(nativeError)
         const code = (nativeError as { code?: string } | null)?.code
