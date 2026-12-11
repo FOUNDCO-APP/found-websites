@@ -14,6 +14,16 @@
 - [ ] Top-notch native-quality camera for photos and video (team review first).
 - [ ] Fix email-link login so it returns to the app instead of Safari.
 - [ ] New-lead push notifications (needs a native build and Apple push setup).
+
+## Vision — Capture to Quote (recorded December 11, not approved for build)
+
+Shawn's vision: annotation 10-100x better than CompanyCam, for every industry (balloon artist, contractor, photographer). Team discussion shown in chat; no build approved yet.
+
+- One photo, two directions: right after capture, choose **Use for a quote** or **Use for my website** (or both). Website keeps the clean original; quote opens markup.
+- Meaningful markup (Apple Markup feel): price tags that become estimate line items, measurements (manual; LiDAR auto-measure later), numbered pins with notes and voice notes, before/after pairs.
+- Two-way link: change a price on the photo and the quote updates, and the reverse. Customers see marked-up photos in the quote and can tap pins.
+- Later: AI-suggested line items from a photo.
+- Requirement for the native camera now: always keep the original photo untouched and store annotations as editable layers (today's AnnotationEditor burns markup into a copy).
 - [ ] Complete public release gates and separate Google Play organization enrollment. [Store audit](docs/foundco-store-readiness.md)
 
 ## December 5 — P0 security incident (OPEN)
