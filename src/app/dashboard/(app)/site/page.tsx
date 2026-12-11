@@ -9,20 +9,22 @@ export default async function SitePage() {
   const user = await requireDashboardAccess()
   const company = await getCompany(user?.id ?? "", user?.email ?? "")
   if (!company) redirect(user ? "/select" : "/admin")
-  if (!(await requireOwnerAccess(user?.id ?? "", user?.email ?? "", company))) redirect("/photos")
-
+  // Everything below only depends on the company, so load it all at once.
+  // The owner check still decides what renders: nothing is shown to a
+  // worker, who is sent to Photos.
   const admin = createAdminClient()
-  const enableDomainConnectProbe = await isAdminOverrideActive()
-
-  const [{ data: config }, { data: photos }, { data: mediaPhotos }, { data: addonRows }] = await Promise.all([
+  const [isOwner, enableDomainConnectProbe, { data: config }, { data: photos }, { data: mediaPhotos }, { data: addonRows }, importedPhotos] = await Promise.all([
+    requireOwnerAccess(user?.id ?? "", user?.email ?? "", company),
+    isAdminOverrideActive(),
     admin.from("website_config").select("*").eq("company_id", company.id).single(),
     admin.from("company_photos").select("id, url, website_section, in_gallery").eq("company_id", company.id).order("created_at", { ascending: false }),
     admin.from("media").select("id, url").eq("company_id", company.id).eq("website_flag", true),
     admin.from("addon_subscriptions").select("addon_slug").eq("company_id", company.id).eq("active", true),
+    getImportedStockPhotos(admin, company.id),
   ])
+  if (!isOwner) redirect("/photos")
 
   const stockImages = (config?.stock_images as string[]) ?? []
-  const importedPhotos = await getImportedStockPhotos(admin, company.id)
   const selectablePhotos = [...new Map([...(photos ?? []), ...importedPhotos].map(photo => [photo.id, photo])).values()]
 
   return (

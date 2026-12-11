@@ -126,7 +126,7 @@ export default function DashboardPages({
                 {pages.map(page => {
                   const pinned = tabIds.includes(page.id)
                   return (
-                    <Link key={page.id} href={`${prefix}${page.path}`} style={{ textDecoration: "none" }}>
+                    <Link key={page.id} href={`${prefix}${page.path}`} prefetch={page.id === "site" ? true : undefined} style={{ textDecoration: "none" }}>
                       <div style={{
                         minHeight: 72,
                         padding: "14px 0",

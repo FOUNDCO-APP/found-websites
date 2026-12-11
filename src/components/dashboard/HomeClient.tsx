@@ -451,6 +451,7 @@ export default function HomeClient({
           {tile2 === "edit" && (
             <Link
               href="/site"
+              prefetch
               style={{
                 flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between",
                 padding: "20px 18px 18px", borderRadius: 24, minHeight: 118,
@@ -503,6 +504,7 @@ export default function HomeClient({
           {/* Edit My Site */}
           <Link
             href="/site"
+            prefetch
             style={{
               flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between",
               padding: "20px 18px 18px", borderRadius: 24, minHeight: 118,
