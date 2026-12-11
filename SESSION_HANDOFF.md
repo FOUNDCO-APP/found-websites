@@ -1,5 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 11 — Camera saves: phone storage reconnect fix (website)
+
+- Shawn's 11:57 retest after the last fix: saves are now actually attempted, but the phone's storage refused them (Code: unknown/initial-write/UnknownError).
+- Likely cause: a known iPhone web-view problem. While FoundCo's own camera covers the screen, the web page is paused and its connection to the phone's storage can quietly die. Found kept reusing the dead connection, so every save failed.
+- Fix: if storage says the connection is gone, Found reconnects and tries once more. If a save already went through before the connection dropped, it now counts as saved instead of failing.
+- If it still fails, the on-screen code now ends with the real error name, so the next screenshot tells us exactly what broke.
+- An independent reviewer checked it; their three suggestions were applied. Both real-storage test suites pass (29 queue groups and 15 integrity groups). Not yet tested on an iPhone. PWA path shares this code, but it only acts after a storage connection failure.
+- Shawn's test after merge: close and reopen FoundCo, take a photo and a short video, tap Done. Expect no dialog. If one appears, send the screenshot with its Code.
+
 ## December 11 — Camera saves: real cause found by team review (website)
 
 - Shawn's 11:44 retest: the new dialog said "Some captures couldn't be saved", so photo and video really never saved on the phone.

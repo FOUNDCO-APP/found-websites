@@ -1,3 +1,9 @@
+## 2026-12-11 — Device storage reconnect after native camera
+
+- `deviceUploadQueue.ts`: reconnect and retry once on lost IndexedDB connection (UnknownError/InvalidStateError/no error), only forgetting the connection the failing op used; treat an already-activated identical new capture as saved; `onclose`/`onversionchange` clear only the current connection; non-enumerable `rawName` for on-screen support codes (not sent to telemetry).
+- `CameraSheet.tsx`: failure code includes the raw error name when it differs.
+- Verified: TypeScript, device-upload-queue-browser (29 groups), device-media-integrity-browser (15 groups). Not device-tested.
+
 ## December 11 — Camera polish after build 100
 
 - Website (app-only path): the native camera's Done no longer shows "Uploads not finished" while a capture is waiting for the save queue; a quiet "Saving…" shows instead. PWA camera unchanged.
