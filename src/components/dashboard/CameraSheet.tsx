@@ -8,6 +8,7 @@ import { createCameraProfileGuard, createProfiledRecorder, recordingMime, record
 import { verifyCameraOrientation, verifyRecordedOrientation, type OrientationResult } from "@/lib/cameraOrientation"
 import { CAMERA_ZOOM_LEVELS, supportsHardwareZoom, appliedZoomMatches, readZoomState, type CameraZoomLevel } from "@/lib/cameraZoom"
 import { useUploadStatus, getUploadAttentionLabel, getQueueErrorLabel } from "@/components/dashboard/UploadStatusProvider"
+import { isNativeCameraAvailable, openNativeCamera, readNativePhoto, deleteNativePhoto } from "@/lib/nativeCamera"
 
 type AspectRatio = "16:9" | "4:3" | "1:1"
 type CameraMode = "photo" | "video"
@@ -43,13 +44,20 @@ export type UploadedPhoto = {
   mime_type?: string | null
 }
 
-export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initialReviewCaptureId }: {
+export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initialReviewCaptureId, destinationLabel }: {
   onClose: () => void
   onUploaded: (photo: UploadedPhoto) => void
   pendingAlbumId?: string | null
   initialReviewCaptureId?: string
+  /** Job or album name shown as "Saving to …" in the native iPhone camera. */
+  destinationLabel?: string
 }) {
   const reviewOnly = !!initialReviewCaptureId
+  // Inside the FoundCo iPhone app, photos use the native camera; video and the web/PWA keep the web camera.
+  const [nativeSession, setNativeSession] = useState<"idle" | "open" | "finishing">(() => (!initialReviewCaptureId && isNativeCameraAvailable()) ? "open" : "idle")
+  const nativeStarted = useRef(false)
+  const nativeReads = useRef(0)
+  const nativeSaveSettled = useRef(false)
   const initialReviewResolved = useRef(false)
   const [reviewUnavailable, setReviewUnavailable] = useState(false)
   const uploadStatus    = useUploadStatus()
@@ -324,6 +332,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   // Start / restart camera stream
   useEffect(() => {
     if (reviewOnly) return // Reviewing pending originals must not request camera/mic permission.
+    if (nativeSession !== "idle") return // The native iPhone camera is open or finishing.
     profileGuard.current.invalidate()
     profileAvailable.current = false
     orientationGeneration.current++; orientationAbort.current?.abort(); orientationRef.current = null; setOrientation(null)
@@ -394,7 +403,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       streamRef.current?.getTracks().forEach(t => t.stop())
       streamRef.current = null
     }
-  }, [facing, reviewOnly, cameraRestart])
+  }, [facing, reviewOnly, cameraRestart, nativeSession])
 
   useEffect(() => {
     if (mode !== "video" || recording || encodingBusy) return
@@ -710,6 +719,54 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     else if (recording) stopRecording()
     else startRecording()
   }
+
+  // Native iPhone camera: each photo goes through the same save-and-upload path as web captures.
+  useEffect(() => {
+    if (nativeSession !== "open" || nativeStarted.current) return
+    nativeStarted.current = true
+    ;(async () => {
+      try {
+        const result = await openNativeCamera({ destinationLabel }, photo => {
+          nativeReads.current++
+          readNativePhoto(photo)
+            .then(blob => {
+              if (!mounted.current) return
+              retainCapture(blob, photo.fileName)
+              // FoundCo now holds its own copy; remove the temporary iPhone file.
+              void deleteNativePhoto(photo)
+            })
+            // A photo that couldn't be handed over keeps its iPhone copy.
+            .catch(() => { if (mounted.current) setCaptureError("A photo couldn’t be saved. Try again.") })
+            .finally(() => { nativeReads.current-- })
+        })
+        if (!mounted.current) return
+        if (result.switchTo === "video") {
+          applyMode("video")
+          setNativeSession("idle")
+        } else {
+          setCloseNotice("Saving your photos…")
+          setNativeSession("finishing")
+        }
+      } catch {
+        // Permission off or camera unavailable: fall back to the web camera.
+        if (mounted.current) setNativeSession("idle")
+      }
+    })()
+  }, [nativeSession])
+
+  // After the native camera closes, wait until every photo is safely saved on the device, then close.
+  useEffect(() => {
+    if (nativeSession !== "finishing") return
+    const timer = setInterval(() => {
+      if (nativeReads.current || encoding.current) return
+      // Still saving: keep waiting. A save that failed stops waiting so the owner sees the retry notice.
+      if ([...unsaved.current.values()].some(entry => entry.saving)) return
+      if (unsaved.current.size && !nativeSaveSettled.current) { nativeSaveSettled.current = true; return }
+      clearInterval(timer)
+      if (mounted.current) { setCloseNotice(null); handleClose() }
+    }, 250)
+    return () => clearInterval(timer)
+  }, [nativeSession])
 
   function handleClose() {
     if (recorderRef.current?.state === "recording") {

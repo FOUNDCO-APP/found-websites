@@ -11,9 +11,25 @@
 - [ ] Verify the automatic build (build 3) reaches Shawn in TestFlight with no manual step or compliance prompt.
 - [ ] On Shawn's iPhone: password login, business switcher, camera photo + video, library upload, offline screen.
 - [ ] Face ID / Touch ID / password sign-in (team review first).
-- [ ] Top-notch native-quality camera for photos and video (team review first).
+- [ ] Native iPhone camera (approved December 11), in this order:
+  - [ ] 1. Photos like the iPhone Camera, with a 16:9 / 4:3 / 1:1 switch. Opens at 16:9 every time, from any entry point (PR #3; awaiting merge and iPhone test).
+  - [ ] 2. Native video: 1080p default with a 4K option, stabilization, lens switching, Wi-Fi-only upload option.
+  - [ ] 3. Smart purpose (Job / Quote / Website), picked from the entry point and business type, one-tap switch; save the purpose per photo so the website only uses Website photos.
+  - [ ] 4. Portrait photos and Cinematic video in Website mode (check Apple's requirements first).
+  - [ ] 5. Quote markup (Capture to Quote below) and the client live gallery for Job mode.
+  - Keep the "Use iPhone Camera / Choose from library" fallback.
 - [ ] Fix email-link login so it returns to the app instead of Safari.
 - [ ] New-lead push notifications (needs a native build and Apple push setup).
+
+## Vision — Capture to Quote (recorded December 11, not approved for build)
+
+Shawn's vision: annotation 10-100x better than CompanyCam, for every industry (balloon artist, contractor, photographer). Team discussion shown in chat; no build approved yet.
+
+- One photo, two directions: right after capture, choose **Use for a quote** or **Use for my website** (or both). Website keeps the clean original; quote opens markup.
+- Meaningful markup (Apple Markup feel): price tags that become estimate line items, measurements (manual; LiDAR auto-measure later), numbered pins with notes and voice notes, before/after pairs.
+- Two-way link: change a price on the photo and the quote updates, and the reverse. Customers see marked-up photos in the quote and can tap pins.
+- Later: AI-suggested line items from a photo.
+- Requirement for the native camera now: always keep the original photo untouched and store annotations as editable layers (today's AnnotationEditor burns markup into a copy).
 - [ ] Complete public release gates and separate Google Play organization enrollment. [Store audit](docs/foundco-store-readiness.md)
 
 ## December 5 — P0 security incident (OPEN)

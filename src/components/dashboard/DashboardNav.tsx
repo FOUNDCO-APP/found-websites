@@ -740,6 +740,7 @@ export default function DashboardNav({
           onClose={handleCameraClose}
           onUploaded={handleCameraUploaded}
           pendingAlbumId={pendingAlbumRef.current}
+          destinationLabel={albums.find(a => a.id === pendingAlbumRef.current)?.name}
         />
       )}
 
