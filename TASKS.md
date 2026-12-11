@@ -28,6 +28,9 @@
 - [ ] Official sign-in, Step 2 (approved Dec 11, next native build): email links open the app (Universal Links: apple-app-site-association on my.foundco.app + Associated Domains in the app), iPhone Passwords save/fill inside the app, then Face ID sign-in.
 - [ ] Later, separate decision: Sign in with Apple, passkeys.
 - [ ] New-lead push notifications (needs a native build and Apple push setup).
+- [x] Build 100 (native video) built on Xcode Cloud and installed via TestFlight (added to FoundCo Testing by hand).
+- [ ] Xcode Cloud: add the "TestFlight Internal Testing → FoundCo Testing" post-action to the Default workflow so builds reach the phone without a manual add.
+- [ ] Camera polish (approved Dec 11): iPhone-style layout + mode-switch curtain fix (needs build 101 + iPhone test); Done "Uploads not finished" false alarm fixed on the website (live on merge, app-only).
 
 ## Vision — Capture to Quote (recorded December 11, not approved for build)
 
