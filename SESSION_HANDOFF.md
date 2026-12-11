@@ -16,7 +16,8 @@
   3. A failed load could be remembered as "nothing here".
   4. One failed piece left Photos half-filled.
   Also: sign-out now clears the remembered data, the estimate rate sheet is pre-loaded, and Home only refreshes itself when its copy is over 30 seconds old.
-- Verified: TypeScript and the production build pass. Re-review of the fixes in progress. Not yet tested on an iPhone.
+- A second review pass found two more edge cases (a fresh load could be skipped; a new estimate could show twice); both fixed.
+- Verified: TypeScript and the production build pass. Not yet tested on an iPhone.
 - Shawn's test after merge: close and reopen FoundCo, wait 2 seconds, then tap each dock tab. Content should appear right away with no spinner. Make a change (a lead status, a photo) and switch tabs: the change should stick.
 
 ## December 11 — One centered loading spinner, dock tabs pre-loaded (website, Pass 1)

@@ -49,11 +49,11 @@ export default function ContactsPage() {
 
   function applyLoaded(data: unknown, sd: any) {
     const fresh = data as Contact[]
-    setContacts(prev => {
-      if (loadedOk.current && prev !== appliedContacts.current) return prev
-      appliedContacts.current = fresh
-      return fresh
-    })
+    // Decided here, not inside the state function, which React may run late or twice.
+    const keep = loadedOk.current
+    const expected = appliedContacts.current
+    appliedContacts.current = fresh
+    setContacts(prev => (keep && prev !== expected ? prev : fresh))
     loadedOk.current = true
     setIndustry(sd.industry ?? null)
     setCompanySlug(sd.slug ?? "")

@@ -472,23 +472,23 @@ function PhotosPageInner() {
     const keep = loadedOk.current
     if (pd) {
       const loaded = ((pd.photos ?? []) as Photo[]).filter(photo => !removedPhotoIds.current.has(photo.id))
+      const loadedIds = new Set(loaded.map(photo => photo.id))
+      const added = new Set(addedPhotoIds.current)
+      // Decided here, not inside the state function, which React may run late or twice.
+      const expected = appliedPhotos.current
+      appliedPhotos.current = loaded
       setPhotos(previous => {
-        if (keep && previous !== appliedPhotos.current) return previous
+        if (keep && previous !== expected) return previous
         // Keep captures confirmed on this page that this copy doesn't have yet.
-        const loadedIds = new Set(loaded.map(photo => photo.id))
-        const extra = previous.filter(photo => addedPhotoIds.current.has(photo.id) && !loadedIds.has(photo.id))
-        const next = [...extra, ...loaded]
-        appliedPhotos.current = next
-        return next
+        const extra = previous.filter(photo => added.has(photo.id) && !loadedIds.has(photo.id))
+        return extra.length ? [...extra, ...loaded] : loaded
       })
     }
     if (ad) {
       const nextAlbums: Album[] = ad.albums ?? []
-      setAlbums(previous => {
-        if (keep && previous !== appliedAlbums.current) return previous
-        appliedAlbums.current = nextAlbums
-        return nextAlbums
-      })
+      const expectedAlbums = appliedAlbums.current
+      appliedAlbums.current = nextAlbums
+      setAlbums(previous => (keep && previous !== expectedAlbums ? previous : nextAlbums))
     }
     if (pd && ad) loadedOk.current = true
     setSiteSlug(sd.slug ?? "")
@@ -718,8 +718,11 @@ function PhotosPageInner() {
       const data = await res.json()
       if (res.ok && data.estimate) {
         // Let Estimates open the new estimate straight from remembered data.
-        const remembered = readTabCache<{ estimates?: unknown[] }>("/api/estimates")
-        if (remembered) writeTabCache("/api/estimates", { ...remembered, estimates: [data.estimate, ...(remembered.estimates ?? [])] })
+        const remembered = readTabCache<{ estimates?: { id?: string }[] }>("/api/estimates")
+        if (remembered) {
+          const others = (remembered.estimates ?? []).filter(estimate => estimate.id !== data.estimate.id)
+          writeTabCache("/api/estimates", { ...remembered, estimates: [data.estimate, ...others] })
+        }
         router.push(`/estimates?estimate=${data.estimate.id}&fromJob=${encodeURIComponent(activeAlbum.id)}`)
       } else {
         setPhotoError(data.error || "Couldn't create the estimate. Try again.")

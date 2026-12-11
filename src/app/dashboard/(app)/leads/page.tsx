@@ -208,11 +208,11 @@ function LeadsPageInner() {
 
   function applyLoaded(ld: any, sd: any) {
     const fresh: LeadRow[] = ld.leads ?? []
-    setLeads(prev => {
-      if (loadedOk.current && prev !== appliedLeads.current) return prev
-      appliedLeads.current = fresh
-      return fresh
-    })
+    // Decided here, not inside the state function, which React may run late or twice.
+    const keep = loadedOk.current
+    const expected = appliedLeads.current
+    appliedLeads.current = fresh
+    setLeads(prev => (keep && prev !== expected ? prev : fresh))
     loadedOk.current = true
     setIndustry(sd.industry ?? null)
     setSubIndustry(sd.subIndustry ?? null)

@@ -302,27 +302,22 @@ function EstimatesPageInner() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function applyLoaded(ed: any, rd: any, sd: any, ld: any, jd: any, fresh: boolean) {
     const nextEstimates: Estimate[] = ed.estimates ?? []
+    // Decided here, not inside the state functions, which React may run late or twice.
     const keep = loadedOk.current
-    setEstimates(prev => {
-      if (keep && prev !== applied.current.estimates) return prev
-      applied.current.estimates = nextEstimates
-      return nextEstimates
-    })
+    const expectedEstimates = applied.current.estimates
+    applied.current.estimates = nextEstimates
+    setEstimates(prev => (keep && prev !== expectedEstimates ? prev : nextEstimates))
     if (jd) {
       const nextJobs = ((jd.albums ?? []) as JobAlbum[]).filter(a => a.album_type === "job")
-      setJobs(prev => {
-        if (keep && prev !== applied.current.jobs) return prev
-        applied.current.jobs = nextJobs
-        return nextJobs
-      })
+      const expectedJobs = applied.current.jobs
+      applied.current.jobs = nextJobs
+      setJobs(prev => (keep && prev !== expectedJobs ? prev : nextJobs))
     }
     if (rd) {
       const nextRates: RateSheetItem[] = rd.items ?? []
-      setRateSheet(prev => {
-        if (keep && prev !== applied.current.rateSheet) return prev
-        applied.current.rateSheet = nextRates
-        return nextRates
-      })
+      const expectedRates = applied.current.rateSheet
+      applied.current.rateSheet = nextRates
+      setRateSheet(prev => (keep && prev !== expectedRates ? prev : nextRates))
     }
     loadedOk.current = true
     setCompanySlug(sd.slug ?? sd.name?.toLowerCase().replace(/\s+/g, "-") ?? "")
