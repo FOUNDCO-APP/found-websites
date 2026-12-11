@@ -2,7 +2,11 @@
 
 This is a Capacitor iOS project for `app.foundco`, the FoundCo app registered in Apple Developer. It bundles a local launch check. The first build can open without a connection and never connects to a customer site or service.
 
-## Run on a Mac
+## Build in Codemagic
+
+In Codemagic, start **FoundCo iPhone build check** manually on the `mobile/foundco-ios` branch. The workflow compiles the offline starter for an iPhone simulator without Apple credentials. This check does not install on a phone or upload to TestFlight.
+
+## Run on a Mac (optional)
 
 Use Node.js 24 or newer and Xcode 27 or newer. In a terminal opened to this `mobile` folder, run:
 
