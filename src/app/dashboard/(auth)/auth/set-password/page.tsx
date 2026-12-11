@@ -1,8 +1,8 @@
 "use client"
 
-import React, { useState, useEffect, Suspense } from "react"
+import React, { useState, useEffect, useRef, Suspense } from "react"
 import { createClient } from "@/lib/supabase/client"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import FoundWordmark from "@/components/FoundWordmark"
 
 const GREEN = "#32D074"
@@ -56,11 +56,26 @@ function SetPasswordForm() {
   const [email, setEmail] = useState("")
   const [verified, setVerified] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const router = useRouter()
   const isReset = useSearchParams().get("reset") === "1"
+  const passwordInput = useRef<HTMLInputElement>(null)
+  const confirmInput = useRef<HTMLInputElement>(null)
   const longEnough = password.length >= 8
   const matches = confirm.length > 0 && password === confirm
-  const ready = longEnough && matches
+  const canSubmit = !loading && password.length > 0 && confirm.length > 0
+
+  // iPhone AutoFill / Passwords can put text in a box without telling the
+  // page, so the checklist can lag behind what is on screen. Re-read the
+  // boxes on focus/blur and always trust the boxes themselves on submit.
+  function syncFromBoxes() {
+    if (passwordInput.current) setPassword(passwordInput.current.value)
+    if (confirmInput.current) setConfirm(confirmInput.current.value)
+  }
+
+  // Full page load, not an in-app jump: /select bounces through
+  // /api/select-company to set the business, which only works on a real load.
+  function goTo(path: string) {
+    window.location.assign(path)
+  }
 
   useEffect(() => {
     async function check() {
@@ -68,7 +83,7 @@ function SetPasswordForm() {
         const supabase = createClient()
         const { data: { user }, error: checkError } = await withTimeout(supabase.auth.getUser())
         if (checkError) throw checkError
-        if (!user) { router.replace("/login"); return }
+        if (!user) { goTo("/login"); return }
 
         setEmail(user.email ?? "")
         setVerified(true)
@@ -79,21 +94,26 @@ function SetPasswordForm() {
       }
     }
     check()
-  }, [router])
+  }, [])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!verified) return
-    if (password.length < 8) { setError("Password must be at least 8 characters"); return }
-    if (password !== confirm) { setError("Passwords don't match"); return }
+    const typed = passwordInput.current?.value ?? password
+    const again = confirmInput.current?.value ?? confirm
+    setPassword(typed)
+    setConfirm(again)
+    if (typed.length < 8) { setError("Use at least 8 characters."); return }
+    if (typed !== again) { setError("These don't match yet. Check capital letters and spaces."); return }
     setLoading(true)
     setError("")
     try {
       const supabase = createClient()
-      const { error: updateError } = await withTimeout(supabase.auth.updateUser({ password }))
+      const { error: updateError } = await withTimeout(supabase.auth.updateUser({ password: typed }))
       if (updateError) { setError(updateError.message); return }
       await new Promise(r => setTimeout(r, 500))
-      router.replace("/select")
+      goTo("/select")
+      return
     } catch {
       setError("Couldn't save your password. Please try again, or return to login.")
     } finally {
@@ -119,7 +139,7 @@ function SetPasswordForm() {
         <p style={{ margin: "0 0 36px", fontSize: 15, color: "rgba(255,255,255,0.4)", lineHeight: 1.7 }}>
           {error || "Return to login to set your password."}
         </p>
-        <button onClick={() => router.replace("/login")} style={{
+        <button onClick={() => goTo("/login")} style={{
           width: "100%", padding: "17px 0", borderRadius: 100, border: "none",
           backgroundColor: GREEN, color: BLACK,
           fontSize: 11, fontWeight: 900, letterSpacing: "0.18em", textTransform: "uppercase",
@@ -155,7 +175,7 @@ function SetPasswordForm() {
         <div style={{ marginBottom: 12 }}>
           <div style={{ fontSize: 10, fontWeight: 900, color: "rgba(255,255,255,0.3)", letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 8 }}>New password</div>
           <div style={{ position: "relative" }}>
-            <input type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" autoFocus autoComplete="new-password"
+            <input type={showPassword ? "text" : "password"} ref={passwordInput} value={password} onChange={e => setPassword(e.target.value)} onInput={e => setPassword(e.currentTarget.value)} placeholder="At least 8 characters" autoFocus autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} onFocus={syncFromBoxes} onBlur={syncFromBoxes}
               style={{ width: "100%", padding: "16px 48px 16px 18px", borderRadius: 16, backgroundColor: "rgba(255,255,255,0.06)", border: `1px solid ${password.length >= 8 ? GREEN + "44" : "rgba(255,255,255,0.1)"}`, color: "white", fontSize: 16, outline: "none", boxSizing: "border-box" as const }} />
             <button type="button" onClick={() => setShowPassword(v => !v)} style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,0.25)", padding: 4 }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -165,7 +185,7 @@ function SetPasswordForm() {
 
         <div style={{ marginBottom: 16 }}>
           <div style={{ fontSize: 10, fontWeight: 900, color: "rgba(255,255,255,0.3)", letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 8 }}>Confirm password</div>
-          <input type={showPassword ? "text" : "password"} value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Same password again" autoComplete="new-password"
+          <input type={showPassword ? "text" : "password"} ref={confirmInput} value={confirm} onChange={e => setConfirm(e.target.value)} onInput={e => setConfirm(e.currentTarget.value)} placeholder="Same password again" autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} onFocus={syncFromBoxes} onBlur={syncFromBoxes}
             style={{ width: "100%", padding: "16px 18px", borderRadius: 16, backgroundColor: "rgba(255,255,255,0.06)", border: `1px solid ${confirm && confirm === password ? GREEN + "44" : "rgba(255,255,255,0.1)"}`, color: "white", fontSize: 16, outline: "none", boxSizing: "border-box" as const }} />
         </div>
 
@@ -180,22 +200,22 @@ function SetPasswordForm() {
           </div>
         )}
 
-        <button type="submit" disabled={loading || !ready} style={{
+        <button type="submit" disabled={!canSubmit} style={{
           width: "100%", padding: "17px 0", borderRadius: 100, border: "none",
-          backgroundColor: ready ? GREEN : "rgba(255,255,255,0.08)",
-          color: ready ? BLACK : "rgba(255,255,255,0.2)",
+          backgroundColor: canSubmit ? GREEN : "rgba(255,255,255,0.08)",
+          color: canSubmit ? BLACK : "rgba(255,255,255,0.2)",
           fontSize: 11, fontWeight: 900, letterSpacing: "0.18em", textTransform: "uppercase",
-          cursor: loading ? "default" : "pointer",
-          boxShadow: ready ? `0 0 28px rgba(50,208,116,0.22)` : "none",
+          cursor: canSubmit ? "pointer" : "default",
+          boxShadow: canSubmit ? `0 0 28px rgba(50,208,116,0.22)` : "none",
         }}>
           {loading ? "Saving…" : isReset ? "Save New Password" : "Set My Password"}
         </button>
       </form>
 
-      <button onClick={() => router.replace("/select")} style={{ marginTop: 20, background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "rgba(255,255,255,0.2)", width: "100%", textAlign: "center" }}>
+      <button onClick={() => goTo("/select")} style={{ marginTop: 20, background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "rgba(255,255,255,0.2)", width: "100%", textAlign: "center" }}>
         {isReset ? "Keep my old password" : "Skip for now"}
       </button>
-      {error && <button onClick={() => router.replace("/login")} style={{ marginTop: 20, background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "rgba(255,255,255,0.2)", width: "100%", textAlign: "center" }}>Back to login</button>}
+      {error && <button onClick={() => goTo("/login")} style={{ marginTop: 20, background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "rgba(255,255,255,0.2)", width: "100%", textAlign: "center" }}>Back to login</button>}
     </div>
   )
 }
