@@ -21,14 +21,17 @@ type FoundCameraPlugin = {
   addListener(event: "photoCaptured", listener: (photo: NativeCapturedPhoto) => void): Promise<PluginListenerHandle>
 }
 
+// The plugin is a Capacitor proxy that answers to ANY property name, including "then".
+// Returning it from an async function (or resolving a promise with it) makes JavaScript
+// treat it as a promise and wait forever. So it is always handed back inside a box.
 let plugin: FoundCameraPlugin | null = null
 
-async function camera(): Promise<FoundCameraPlugin> {
+async function camera(): Promise<{ cam: FoundCameraPlugin }> {
   if (!plugin) {
     const { registerPlugin } = await import("@capacitor/core")
     plugin = registerPlugin<FoundCameraPlugin>("FoundCamera")
   }
-  return plugin
+  return { cam: plugin }
 }
 
 /** True only inside a FoundCo app build that includes the native camera. */
@@ -44,7 +47,7 @@ export async function openNativeCamera(
   onPhoto: (photo: NativeCapturedPhoto) => void,
   onStep?: (step: string) => void,
 ): Promise<NativeCameraResult> {
-  const cam = await camera()
+  const { cam } = await camera()
   onStep?.("plugin ready")
   const handle = await cam.addListener("photoCaptured", onPhoto)
   onStep?.("listener ready")
@@ -58,7 +61,7 @@ export async function openNativeCamera(
 
 /** Temporary diagnostic: a harmless round trip to the native camera plugin. */
 export async function pingNativeCamera(): Promise<void> {
-  await (await camera()).deleteFile({ path: "" })
+  await (await camera()).cam.deleteFile({ path: "" })
 }
 
 /** Reads a native capture as a Blob: direct file URL first, base64 through the bridge as a fallback. */
@@ -73,7 +76,7 @@ export async function readNativePhoto(photo: NativeCapturedPhoto): Promise<Blob>
       }
     } catch { /* Fall back to the bridge below. */ }
   }
-  const { data } = await (await camera()).readFile({ path: photo.path })
+  const { data } = await (await camera()).cam.readFile({ path: photo.path })
   const binary = atob(data)
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
@@ -82,5 +85,5 @@ export async function readNativePhoto(photo: NativeCapturedPhoto): Promise<Blob>
 
 /** Removes the temporary iPhone copy once FoundCo has its own saved copy. */
 export async function deleteNativePhoto(photo: NativeCapturedPhoto): Promise<void> {
-  try { await (await camera()).deleteFile({ path: photo.path }) } catch { /* Temporary files are also cleared by iOS. */ }
+  try { await (await camera()).cam.deleteFile({ path: photo.path }) } catch { /* Temporary files are also cleared by iOS. */ }
 }
