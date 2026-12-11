@@ -10,6 +10,8 @@
 - PWA/website clients were never affected: every change here only runs when the app's own FoundCamera exists.
 - Next app build bundle (one build): native video (1080p, 4K option), the top-label change, a "camera is open" signal to the website, email links that open the app; then Face ID sign-in.
 - Shawn's test now: close and reopen FoundCo, tap Camera: only the native camera, no box, no old camera underneath after Done.
+- Shawn's next test showed the web camera's screen (with its thin white frame) flashing before the native camera and after Done. Fixed: inside the app, a plain black cover hides the web camera screen while the native camera is open or saving.
+- Shawn is frustrated by the old web camera's look and no sideways support: Video still uses the web camera, and the app is portrait-locked. Native video with sideways handling is the next build.
 
 ## December 11 — Camera diagnostic in the iPhone app (temporary)
 
