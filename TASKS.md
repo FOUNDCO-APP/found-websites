@@ -30,7 +30,7 @@
 - [ ] New-lead push notifications (needs a native build and Apple push setup).
 - [x] Build 100 (native video) built on Xcode Cloud and installed via TestFlight (added to FoundCo Testing by hand).
 - [ ] Xcode Cloud: add the "TestFlight Internal Testing → FoundCo Testing" post-action to the Default workflow so builds reach the phone without a manual add.
-- [ ] Camera polish (approved Dec 11): iPhone-style layout + mode-switch curtain fix (needs build 101 + iPhone test); Done "Uploads not finished" false alarm fixed on the website (live on merge, app-only).
+- [ ] Camera polish (approved Dec 11): iPhone-style layout live in build 101 (Shawn: "so much better"). Done dialog second fix on the website (app-only): only this session's captures block Done, and real failures name their cause. Needs Shawn's iPhone retest.
 
 ## Vision — Capture to Quote (recorded December 11, not approved for build)
 

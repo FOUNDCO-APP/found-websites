@@ -1,5 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 11 — "Uploads not finished" after Done: second fix (website, app only)
+
+- Shawn's build 101 test: layout much better, but the dialog still appeared after Done or the thumbnail.
+- Live data couldn't be checked from this session (no database/log access), so the fix covers both likely causes from the code:
+  1. One earlier capture that failed to save stayed in the camera's list for the whole app session, so every later Done showed the dialog. Now Done only checks captures from this camera session; earlier ones stay with the upload banner, which keeps retrying them.
+  2. If a capture from this session really fails, the dialog now says why: "Couldn't be saved" plus the real reason (FoundCo's waiting space full because earlier uploads haven't finished, iPhone out of storage, or a general retry message). The old title "Uploads not finished" stays for the PWA.
+- "Keep camera open" after the iPhone camera now shows the captures so they can be retried.
+- PWA unchanged: the new code only runs after the iPhone camera closes.
+- Shawn's test: close and reopen FoundCo, take a photo and a short video, tap Done. Expect no dialog. If one appears, send the screenshot: the wording now names the cause.
+
 ## December 11 — Native video in the iPhone camera (built on a branch; not in the app yet)
 
 - Tapping VIDEO now stays in FoundCo's own camera (no more jump to the old web camera). Record button turns red with a timer; tap again to stop. Same zoom stops, flip and the light (flash becomes the flashlight in video).
