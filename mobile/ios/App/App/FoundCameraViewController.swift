@@ -50,6 +50,11 @@ final class FoundCameraViewController: UIViewController {
     private let motion = CMMotionManager()
     private var deviceOrientation: UIDeviceOrientation = .portrait
     private var iconAngle: CGFloat = 0
+    /// Photo shape, long side : short side. Opens at 16:9 every time (Shawn's default).
+    private var aspect: CameraAspect = .wide
+    private var previewHeight: NSLayoutConstraint?
+    private var previewTopBelowBar: NSLayoutConstraint?
+    private var previewTopFull: NSLayoutConstraint?
     private let haptic = UIImpactFeedbackGenerator(style: .light)
     private let selectionHaptic = UISelectionFeedbackGenerator()
 
@@ -59,6 +64,7 @@ final class FoundCameraViewController: UIViewController {
     private let topBar = UIView()
     private let bottomBar = UIView()
     private let flashButton = UIButton(type: .system)
+    private let aspectButton = UIButton(type: .system)
     private let doneButton = UIButton(type: .system)
     private let destinationPill = PaddedLabel()
     private let zoomStack = UIStackView()
@@ -246,7 +252,10 @@ final class FoundCameraViewController: UIViewController {
             showMessage("That photo didn't save. Try again.")
         case .success(let data):
             // Write and make the thumbnail off the main thread so the shutter stays instant.
+            let shape = aspect
             fileQueue.async { [weak self] in
+                // The sensor captures 4:3; other shapes are a centered crop, like the iPhone Camera.
+                let data = shape == .standard ? data : (Self.crop(data, longOverShort: shape.longOverShort) ?? data)
                 let name = "photo-\(UUID().uuidString.lowercased()).jpg"
                 let url = Self.captureDirectory.appendingPathComponent(name)
                 var file: [String: Any]?
@@ -489,6 +498,30 @@ final class FoundCameraViewController: UIViewController {
         }
     }
 
+    // MARK: Aspect (16:9 / 4:3 / 1:1)
+
+    @objc private func aspectPressed() {
+        selectionHaptic.selectionChanged()
+        aspect = aspect.next
+        applyAspect(animated: true)
+    }
+
+    private func applyAspect(animated: Bool) {
+        aspectButton.setTitle(aspect.title, for: .normal)
+        aspectButton.accessibilityLabel = "Photo shape \(aspect.spokenTitle)"
+        previewHeight?.isActive = false
+        // Portrait viewfinder: height / width = long / short (1 for square).
+        previewHeight = previewView.heightAnchor.constraint(equalTo: previewView.widthAnchor, multiplier: aspect.longOverShort)
+        previewHeight?.priority = .defaultHigh
+        previewHeight?.isActive = true
+        let full = aspect == .wide
+        previewTopBelowBar?.isActive = !full
+        previewTopFull?.isActive = full
+        if animated {
+            UIView.animate(withDuration: 0.25) { self.view.layoutIfNeeded() }
+        }
+    }
+
     // MARK: Layout
 
     private func buildInterface() {
@@ -500,7 +533,7 @@ final class FoundCameraViewController: UIViewController {
         previewView.backgroundColor = .black
 
         // Top bar: flash, "Saving to", Done.
-        [flashButton, destinationPill, doneButton].forEach {
+        [flashButton, aspectButton, destinationPill, doneButton].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             topBar.addSubview($0)
         }
@@ -508,6 +541,14 @@ final class FoundCameraViewController: UIViewController {
         flashButton.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold), forImageIn: .normal)
         flashButton.addTarget(self, action: #selector(flashPressed), for: .touchUpInside)
         updateFlashButton()
+
+        aspectButton.titleLabel?.font = .systemFont(ofSize: 13, weight: .bold)
+        aspectButton.tintColor = .white
+        aspectButton.layer.borderColor = UIColor.white.cgColor
+        aspectButton.layer.borderWidth = 1.5
+        aspectButton.layer.cornerRadius = 6
+        aspectButton.contentEdgeInsets = UIEdgeInsets(top: 3, left: 7, bottom: 3, right: 7)
+        aspectButton.addTarget(self, action: #selector(aspectPressed), for: .touchUpInside)
 
         destinationPill.text = "Saving to \(destinationLabel ?? "Photos")"
         destinationPill.font = .systemFont(ofSize: 14, weight: .semibold)
@@ -606,11 +647,19 @@ final class FoundCameraViewController: UIViewController {
         messageLabel.alpha = 0
 
         let safe = view.safeAreaLayoutGuide
-        // 4:3 viewfinder where it fits; on small iPhones it gives way to the controls.
-        let previewAspect = previewView.heightAnchor.constraint(equalTo: previewView.widthAnchor, multiplier: 4.0 / 3.0)
-        previewAspect.priority = .defaultHigh
+        // The viewfinder takes the photo's shape, like the iPhone Camera; 16:9 runs
+        // under the top bar and controls, which float over it.
+        previewTopBelowBar = previewView.topAnchor.constraint(equalTo: topBar.bottomAnchor)
+        previewTopFull = previewView.topAnchor.constraint(equalTo: safe.topAnchor)
+        let zoomPreferred = zoomStack.bottomAnchor.constraint(equalTo: previewView.bottomAnchor, constant: -14)
+        zoomPreferred.priority = .defaultLow
         NSLayoutConstraint.activate([
-            previewAspect,
+            zoomPreferred,
+            zoomStack.bottomAnchor.constraint(lessThanOrEqualTo: previewView.bottomAnchor, constant: -14),
+            zoomStack.bottomAnchor.constraint(lessThanOrEqualTo: photoModeButton.topAnchor, constant: -8),
+            previewView.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor),
+            aspectButton.leadingAnchor.constraint(equalTo: flashButton.trailingAnchor, constant: 4),
+            aspectButton.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
             topBar.topAnchor.constraint(equalTo: safe.topAnchor),
             topBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             topBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -625,10 +674,9 @@ final class FoundCameraViewController: UIViewController {
             destinationPill.centerXAnchor.constraint(equalTo: topBar.centerXAnchor),
             destinationPill.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
             destinationPill.heightAnchor.constraint(equalToConstant: 30),
-            destinationPill.leadingAnchor.constraint(greaterThanOrEqualTo: flashButton.trailingAnchor, constant: 8),
+            destinationPill.leadingAnchor.constraint(greaterThanOrEqualTo: aspectButton.trailingAnchor, constant: 8),
             destinationPill.trailingAnchor.constraint(lessThanOrEqualTo: doneButton.leadingAnchor, constant: -8),
 
-            previewView.topAnchor.constraint(equalTo: topBar.bottomAnchor),
             previewView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             previewView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 
@@ -636,15 +684,13 @@ final class FoundCameraViewController: UIViewController {
             lockBadge.centerXAnchor.constraint(equalTo: previewView.centerXAnchor),
 
             zoomStack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            zoomStack.bottomAnchor.constraint(equalTo: previewView.bottomAnchor, constant: -14),
             zoomStack.heightAnchor.constraint(equalToConstant: 40),
 
-            photoModeButton.topAnchor.constraint(equalTo: previewView.bottomAnchor, constant: 10),
+            photoModeButton.bottomAnchor.constraint(equalTo: bottomBar.topAnchor, constant: -2),
             photoModeButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             videoModeButton.centerYAnchor.constraint(equalTo: photoModeButton.centerYAnchor),
             videoModeButton.leadingAnchor.constraint(equalTo: photoModeButton.trailingAnchor, constant: 24),
 
-            bottomBar.topAnchor.constraint(greaterThanOrEqualTo: photoModeButton.bottomAnchor, constant: 4),
             bottomBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             bottomBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             bottomBar.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -8),
@@ -672,6 +718,16 @@ final class FoundCameraViewController: UIViewController {
             messageLabel.centerYAnchor.constraint(equalTo: previewView.centerYAnchor),
             messageLabel.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -64)
         ])
+        // Floating controls stay readable over a tall 16:9 viewfinder.
+        [photoModeButton, videoModeButton].forEach {
+            $0.layer.shadowColor = UIColor.black.cgColor
+            $0.layer.shadowOpacity = 0.6
+            $0.layer.shadowRadius = 3
+            $0.layer.shadowOffset = .zero
+        }
+        topBar.backgroundColor = UIColor(white: 0, alpha: 0.25)
+        bottomBar.backgroundColor = .clear
+        applyAspect(animated: false)
     }
 
     private func rebuildZoomButtons() {
@@ -719,6 +775,70 @@ final class FoundCameraViewController: UIViewController {
         UIView.animate(withDuration: 0.2, animations: { self.messageLabel.alpha = 1 }, completion: { _ in
             UIView.animate(withDuration: 0.3, delay: 2.5, options: [], animations: { self.messageLabel.alpha = 0 })
         })
+    }
+}
+
+extension FoundCameraViewController {
+    /// Centered crop to a long:short ratio, keeping the photo's orientation and metadata.
+    static func crop(_ data: Data, longOverShort ratio: CGFloat) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        let width = CGFloat(image.width), height = CGFloat(image.height)
+        let long = max(width, height), short = min(width, height)
+        var newLong = long, newShort = short
+        if long / short > ratio { newLong = (short * ratio).rounded() } else { newShort = (long / ratio).rounded() }
+        let cropWidth = width >= height ? newLong : newShort
+        let cropHeight = width >= height ? newShort : newLong
+        let rect = CGRect(x: ((width - cropWidth) / 2).rounded(), y: ((height - cropHeight) / 2).rounded(),
+                          width: cropWidth, height: cropHeight)
+        guard let cropped = image.cropping(to: rect) else { return nil }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil) else { return nil }
+        var properties = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]) ?? [:]
+        properties[kCGImageDestinationLossyCompressionQuality] = 0.93
+        properties[kCGImagePropertyPixelWidth] = Int(cropWidth)
+        properties[kCGImagePropertyPixelHeight] = Int(cropHeight)
+        if var exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+            exif[kCGImagePropertyExifPixelXDimension] = Int(cropWidth)
+            exif[kCGImagePropertyExifPixelYDimension] = Int(cropHeight)
+            properties[kCGImagePropertyExifDictionary] = exif
+        }
+        CGImageDestinationAddImage(destination, cropped, properties as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return output as Data
+    }
+}
+
+private enum CameraAspect {
+    case wide, standard, square   // 16:9, 4:3, 1:1
+
+    var longOverShort: CGFloat {
+        switch self {
+        case .wide: return 16.0 / 9.0
+        case .standard: return 4.0 / 3.0
+        case .square: return 1
+        }
+    }
+    var title: String {
+        switch self {
+        case .wide: return "16:9"
+        case .standard: return "4:3"
+        case .square: return "1:1"
+        }
+    }
+    var spokenTitle: String {
+        switch self {
+        case .wide: return "16 by 9"
+        case .standard: return "4 by 3"
+        case .square: return "square"
+        }
+    }
+    var next: CameraAspect {
+        switch self {
+        case .wide: return .standard
+        case .standard: return .square
+        case .square: return .wide
+        }
     }
 }
 
