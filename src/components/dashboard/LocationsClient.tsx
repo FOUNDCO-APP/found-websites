@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
 import { GREEN, BLACK, TYPE, TEXT_OPACITY } from "@/lib/dashboard/typography"
 
 export type LocationRow = {
@@ -97,6 +98,7 @@ export default function LocationsClient({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [saving, setSaving]       = useState(false)
   const [toast, setToast]         = useState<string | null>(null)
+  const { confirm: foundConfirm, confirmElement } = useFoundConfirm()
 
   function showToast(msg: string) {
     setToast(msg)
@@ -138,7 +140,7 @@ export default function LocationsClient({
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Remove this location?")) return
+    if (!(await foundConfirm({ title: "Remove this location?", message: "It will no longer show on your website.", confirmLabel: "Remove location", cancelLabel: "Keep it", destructive: true }))) return
     setSaving(true)
     try {
       await fetch(`/api/locations?id=${id}`, { method: "DELETE" })
@@ -159,6 +161,7 @@ export default function LocationsClient({
 
   return (
     <main style={{ padding: "28px 20px 60px" }}>
+      {confirmElement}
       <h1 style={{ margin: "0 0 6px", ...TYPE.largeTitle, color: "white" }}>Locations</h1>
       <p style={{ margin: "0 0 28px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
         Both locations will appear in a "Find Us" section on your website.
