@@ -8,7 +8,8 @@
 - [x] Upload build 2 with Face ID and an on-device notification test.
 - [x] Create FoundCo Testing with automatic distribution and add Shawn.
 - [x] Rebuild the app to open the live dashboard with automatic Codemagic builds (approved; replaces the offline test screen).
-- [ ] Verify the automatic build (build 3) reaches Shawn in TestFlight with no manual step or compliance prompt.
+- [ ] Automatic Codemagic builds did NOT start on the camera merge (Dec 11): Shawn started build 4 (main, fce0cfb) by hand. Connect the GitHub webhook in Codemagic (app settings > Webhooks) so pushes to main build on their own.
+- [ ] Confirm build 1.0 (4), the native camera, installs from TestFlight with no compliance prompt.
 - [ ] On Shawn's iPhone: password login, business switcher, camera photo + video, library upload, offline screen.
 - [ ] Face ID / Touch ID / password sign-in (team review first).
 - [ ] Native iPhone camera (approved December 11), in this order:
@@ -18,7 +19,12 @@
   - [ ] 4. Portrait photos and Cinematic video in Website mode (check Apple's requirements first).
   - [ ] 5. Quote markup (Capture to Quote below) and the client live gallery for Job mode.
   - Keep the "Use iPhone Camera / Choose from library" fallback.
-- [ ] Fix email-link login so it returns to the app instead of Safari.
+- [ ] Set up Shawn's MacBook Air M1 for local builds (Xcode installed): Claude desktop Remote Control + project folder, check Node, run the app straight to his iPhone over USB. Lets us compile-check native code before spending a Codemagic build.
+- [ ] Make Codemagic number builds from the latest TestFlight build + 1 (Apple rejects duplicate numbers), so Xcode Cloud (25 free hours/month) or Xcode on the MacBook can upload too. Bundle into the next native build; until then, only Codemagic uploads to TestFlight.
+- [ ] Keep only one automatic builder (Codemagic for now); Xcode Cloud as backup when Codemagic queues are long.
+- [ ] Official sign-in, Step 1 (approved Dec 11, website only): 6-digit email code typed in the app, forgot password fully in the app, live checklist on the new-password screen. Built on PR; Shawn tests on his phone after it goes live.
+- [ ] Official sign-in, Step 2 (approved Dec 11, next native build): email links open the app (Universal Links: apple-app-site-association on my.foundco.app + Associated Domains in the app), iPhone Passwords save/fill inside the app, then Face ID sign-in.
+- [ ] Later, separate decision: Sign in with Apple, passkeys.
 - [ ] New-lead push notifications (needs a native build and Apple push setup).
 
 ## Vision — Capture to Quote (recorded December 11, not approved for build)

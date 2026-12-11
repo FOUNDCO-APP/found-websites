@@ -1,5 +1,19 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 11 — Official in-app sign-in, Step 1 (built, not yet live)
+
+- Shawn couldn't sign in to the app: his password didn't work, the email link and "Forgot password" opened Safari, and the new-password button stayed gray with no reason given (it needs both boxes to match and be 8+ characters).
+- Team plan approved: Step 1 (website only) now, Step 2 (email links open the app, iPhone Passwords, then Face ID) in the next native build. Sign in with Apple and passkeys later.
+- Built in Step 1:
+  - Login emails now lead with a 6-digit code; the link stays as a backup.
+  - New `POST /api/auth/verify-code` checks the code and signs the owner in with a rate limit (8 tries per email per 15 minutes).
+  - "Forgot password?" sends a reset code and goes straight to "Choose a new password."
+  - The new-password screen shows a live checklist and tells iPhone Passwords which account the password belongs to.
+  - The send-login route no longer reveals whether an email has an account.
+  - Password login and email links keep working unchanged for the four paying clients.
+- Verified: TypeScript. NOT verified: the real code email and in-app sign-in on an iPhone (Vercel previews don't run the my.foundco.app dashboard), so the first real test is after publishing.
+- Shawn's test after it's live: in the app, tap "Forgot password?", enter your email, type the code from Mail, choose a new password, then sign out and sign in with it.
+
 ## December 11 — Native iPhone photo camera merged (TestFlight build pending)
 
 - Shawn approved merging PR #3: a native photo camera laid out like the iPhone Camera (zoom stops, pinch, tap to focus, hold for AE/AF lock, flash, flip, volume-button shutter, haptics, "Saving to <job>" label) with a 16:9 / 4:3 / 1:1 shape switch that opens at 16:9 every time. Photos go through the existing save-on-device and upload queue. Video, the website and the PWA keep the web camera until step 2.
