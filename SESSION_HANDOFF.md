@@ -12,6 +12,12 @@
 - Email links opening the app: checked, not built. It needs the Apple Team ID, the Associated Domains setting turned on for app.foundco at Apple, a refreshed signing profile and a small file on my.foundco.app. Doing it blind could break the app build, so it waits for its own step.
 - Shawn's test after the build: open the camera from a job, tap VIDEO, record a short clip upright and one sideways, stop, tap Done, then check both play the right way up in Photos and the job.
 
+## December 11 — Moving iPhone builds to Xcode Cloud (in progress)
+
+- Native video build merged (PR #12). Codemagic doesn't start builds by itself for FoundCo (likely because found-websites is public, so Codemagic's GitHub app was never given access), and the free tier queues for a Mac mini. Shawn started it by hand and can't babysit it.
+- Shawn chose Xcode Cloud. Added mobile/ios/App/ci_scripts/ci_post_clone.sh (Node 24, npm ci, cap sync) and setup steps in mobile/README.md. Builds run on Apple's Macs; Shawn's MacBook is only needed for the one-time setup.
+- Flagged to Shawn: found-websites is public (project notes include client business names). Making it private is his call.
+
 ## December 11 — Native camera working; test box and safety net removed (live after merge)
 
 - Shawn's test after the fix: FoundCo's own iPhone camera opened (.5/1x/2/4, 16:9) and took a photo that uploaded.

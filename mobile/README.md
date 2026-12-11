@@ -34,3 +34,17 @@ npm run open:ios
 Run the **App** scheme. Keep the bundle identifier `app.foundco`.
 
 See the [store readiness audit](../docs/foundco-store-readiness.md) and the [current handoff](../SESSION_HANDOFF.md).
+
+## Xcode Cloud (Apple's builder)
+
+`ios/App/ci_scripts/ci_post_clone.sh` installs Node 24 and runs `npm ci` + `cap sync ios`
+so Xcode Cloud can build the app. One-time setup on a Mac with Xcode (about 15 minutes):
+
+1. Open `mobile/ios/App/App.xcodeproj` in Xcode (after `npm ci` and `npx cap sync ios` in `mobile/`).
+2. Report navigator (the speech-bubble tab) > Cloud > Create Workflow > choose the App target.
+3. Grant Xcode Cloud access to the `FOUNDCO-APP/found-websites` GitHub repository when asked.
+4. Start condition: branch changes on `main`, only when files in `mobile/` change.
+5. Action: Archive for iOS, distribution: TestFlight (internal testing only). Post-action: TestFlight internal, group "FoundCo Testing".
+6. Signing: let Xcode Cloud manage it automatically.
+
+Codemagic stays as a backup until Xcode Cloud has built successfully a few times.
