@@ -743,7 +743,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     }
     ;(async () => {
       try {
-        const result = await openNativeCamera({ destinationLabel }, {
+        const result = await openNativeCamera({ destinationLabel, videoCodec: "h264" }, {
           onPhoto: photo => takeNativeCapture(photo, "A photo couldn’t be saved. Try again."),
           onVideo: video => takeNativeCapture(video, "A video couldn’t be saved. Try again."),
         })
