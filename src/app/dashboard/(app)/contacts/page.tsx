@@ -1,6 +1,7 @@
 "use client"
 
-import React, { useState, useEffect, useTransition } from "react"
+import React, { useState, useEffect, useLayoutEffect, useTransition } from "react"
+import { loadTabData, loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
 import { getContacts, addContact, deleteContact, updateContact } from "./actions"
 import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, avatarColorFor, contactCategoriesFor } from "@/lib/dashboard/typography"
 import DashboardLaunchLoader from "@/components/dashboard/DashboardLaunchLoader"
@@ -40,17 +41,32 @@ export default function ContactsPage() {
     ...customTags.filter(t => !defaultCats.includes(t)),
   ]
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function applyLoaded(data: unknown, sd: any) {
+    setContacts(data as Contact[])
+    setIndustry(sd.industry ?? null)
+    setCompanySlug(sd.slug ?? "")
+    setLoading(false)
+  }
+
+  // Remembered data shows before the first paint; a fresh copy follows.
+  useLayoutEffect(() => {
+    const data = readTabCache("contacts")
+    const sd = readTabCache("/api/company-slug")
+    if (data && sd) applyLoaded(data, sd)
+  }, [])
+
   useEffect(() => {
     Promise.all([
-      getContacts(),
-      fetch("/api/company-slug").then(r => r.json()).catch(() => ({ industry: null, slug: "" })),
-    ]).then(([data, sd]) => {
-      setContacts(data as Contact[])
-      setIndustry(sd.industry ?? null)
-      setCompanySlug(sd.slug ?? "")
-      setLoading(false)
-    }).catch(() => setLoading(false))
+      loadTabData("contacts", () => getContacts()),
+      loadTabJson("/api/company-slug").catch(() => ({ industry: null, slug: "" })),
+    ]).then(([data, sd]) => applyLoaded(data, sd)).catch(() => setLoading(false))
   }, [])
+
+  // Keep the remembered list in step with changes made on this page.
+  useEffect(() => {
+    if (!loading) writeTabCache("contacts", contacts)
+  }, [contacts, loading])
 
   useEffect(() => {
     if (!companySlug) return

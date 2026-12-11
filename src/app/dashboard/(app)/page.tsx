@@ -10,6 +10,7 @@ import { getCompanyActiveAddonSlugs } from "@/lib/dashboard/entitlements"
 import { getEffectiveAddons, getFeatureAccess } from "@/lib/featureAccess"
 import { smartNextStepFor } from "@/lib/dashboard/smartNextStep"
 import SignOutButton from "@/components/dashboard/SignOutButton"
+import RefreshOnRevisit from "@/components/dashboard/RefreshOnRevisit"
 import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, albumLabelFor } from "@/lib/dashboard/typography"
 
 export default async function HomePage() {
@@ -39,6 +40,7 @@ export default async function HomePage() {
 
     return (
       <main style={{ minHeight: "100dvh", padding: "30px 22px 120px", display: "flex", flexDirection: "column", gap: 22 }}>
+        <RefreshOnRevisit />
         <div>
           <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
             {company.name}
@@ -179,6 +181,8 @@ export default async function HomePage() {
   }) : null
 
   return (
+    <>
+    <RefreshOnRevisit />
     <HomeClient
       businessName={businessName}
       greeting={greeting}
@@ -204,5 +208,6 @@ export default async function HomePage() {
         />
       ) : null}
     />
+    </>
   )
 }

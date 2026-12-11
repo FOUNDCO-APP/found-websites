@@ -1,6 +1,7 @@
 "use client"
 
-import React, { useState, useEffect, useRef, Suspense } from "react"
+import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "react"
+import { loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
 import { useSearchParams, useRouter } from "next/navigation"
 import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, albumLabelFor } from "@/lib/dashboard/typography"
 import CameraSheet, { type UploadedPhoto } from "@/components/dashboard/CameraSheet"
@@ -336,6 +337,7 @@ async function fetchEstimateSnapshot(): Promise<{ estimates: JobEstimate[] | nul
         error: data.error || "Estimate access did not load for this account.",
       }
     }
+    writeTabCache("/api/estimates", { estimates: data.estimates ?? [] })
     return { estimates: data.estimates ?? [], error: null }
   } catch {
     return { estimates: null, error: "Estimate access could not be checked. Refresh and try again." }
@@ -440,47 +442,53 @@ function PhotosPageInner() {
   useEffect(() => {
     function onNavUpload(e: Event) {
       const photo = (e as CustomEvent).detail?.photo
-      if (photo) setPhotos(prev => [photo, ...prev.filter(existing => existing.id !== photo.id)])
+      if (photo) {
+        addedPhotoIds.current.add(photo.id)
+        setPhotos(prev => [photo, ...prev.filter(existing => existing.id !== photo.id)])
+      }
     }
     window.addEventListener("found:photo-uploaded", onNavUpload)
     return () => window.removeEventListener("found:photo-uploaded", onNavUpload)
   }, [])
 
-  useEffect(() => {
-    async function load() {
-      const sd = await fetch("/api/company-slug").then(r => r.json()).catch(() => ({ slug: "", industry: null, isPro: false, role: null }))
-      const worker = sd.role === "worker"
-      const [pd, ad, ed] = await Promise.all([
-        fetch("/api/photos").then(r => r.json()),
-        fetch("/api/albums").then(r => r.json()),
-        worker ? Promise.resolve({ estimates: null, error: null }) : fetchEstimateSnapshot(),
-      ])
-      // A recovered capture can arrive while this initial request is in flight.
-      // Keep that confirmed event instead of replacing it with an older snapshot.
-      setPhotos(previous => {
-        const known = new Set(previous.map(photo => photo.id))
-        return [...previous, ...((pd.photos ?? []) as Photo[]).filter(photo => !known.has(photo.id))]
-      })
-      setAlbums(ad.albums ?? [])
-      setSiteSlug(sd.slug ?? "")
-      setIndustry(sd.industry ?? null)
-      setSubIndustry(sd.subIndustry ?? null)
-      setCustomDomain(sd.customDomain ?? null)
-      setMemberRole(worker ? "worker" : "owner")
-      setIsPro(sd.isPro ?? false)
-      setEstimatesAccess(ed.estimates !== null)
-      setEstimatesAccessError(ed.error ?? null)
-      setEstimates(ed.estimates ?? [])
-      if (worker) {
-        setView("albums")
-        setPhotoFilter("all")
-        setSelectMode(false)
-      }
+  // Photos added or removed on this page since it opened. A background
+  // refresh that started earlier must not undo them.
+  const addedPhotoIds = useRef(new Set<string>())
+  const removedPhotoIds = useRef(new Set<string>())
+  const deepLinkHandled = useRef(false)
 
-      // Deep link straight into a specific Job's detail view (e.g. from the
-      // "Linked to Job" card on an Estimate) - a plain ?album=<id> with no
-      // camera/upload/tab intent, handled separately above. Checked here,
-      // after albums have actually loaded, so the target can be found.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function applyLoaded(sd: any, pd: any, ad: any, ed: { estimates: JobEstimate[] | null; error: string | null }) {
+    const worker = sd.role === "worker"
+    const fresh = ((pd.photos ?? []) as Photo[]).filter(photo => !removedPhotoIds.current.has(photo.id))
+    setPhotos(previous => {
+      // Keep captures confirmed on this page that this copy doesn't have yet.
+      const freshIds = new Set(fresh.map(photo => photo.id))
+      const keep = previous.filter(photo => addedPhotoIds.current.has(photo.id) && !freshIds.has(photo.id))
+      return [...keep, ...fresh]
+    })
+    setAlbums(ad.albums ?? [])
+    setSiteSlug(sd.slug ?? "")
+    setIndustry(sd.industry ?? null)
+    setSubIndustry(sd.subIndustry ?? null)
+    setCustomDomain(sd.customDomain ?? null)
+    setMemberRole(worker ? "worker" : "owner")
+    setIsPro(sd.isPro ?? false)
+    setEstimatesAccess(ed.estimates !== null)
+    setEstimatesAccessError(ed.error ?? null)
+    setEstimates(ed.estimates ?? [])
+    if (worker) {
+      setView("albums")
+      setPhotoFilter("all")
+      setSelectMode(false)
+    }
+
+    // Deep link straight into a specific Job's detail view (e.g. from the
+    // "Linked to Job" card on an Estimate) - a plain ?album=<id> with no
+    // camera/upload/tab intent, handled separately above. Checked here,
+    // after albums have actually loaded, so the target can be found.
+    if (!deepLinkHandled.current) {
+      deepLinkHandled.current = true
       const params = new URLSearchParams(window.location.search)
       const deepAlbumId = params.get("album")
       const hasOtherIntent = params.get("camera") || params.get("upload") || params.get("tab") || params.get("view")
@@ -492,12 +500,45 @@ function PhotosPageInner() {
         }
         router.replace("/photos")
       }
+    }
 
-      setLoading(false)
+    setLoading(false)
+  }
+
+  // Remembered data shows before the first paint; a fresh copy follows.
+  useLayoutEffect(() => {
+    const sd = readTabCache<Record<string, unknown>>("/api/company-slug")
+    const pd = readTabCache("/api/photos")
+    const ad = readTabCache("/api/albums")
+    if (!sd || !pd || !ad) return
+    const worker = sd.role === "worker"
+    const cachedEstimates = worker ? undefined : readTabCache<{ estimates?: JobEstimate[] }>("/api/estimates")
+    if (!worker && !cachedEstimates) return
+    applyLoaded(sd, pd, ad, worker ? { estimates: null, error: null } : { estimates: cachedEstimates?.estimates ?? [], error: null })
+  }, [])
+
+  useEffect(() => {
+    async function load() {
+      const sd = await loadTabJson<Record<string, unknown>>("/api/company-slug").catch(() => ({ slug: "", industry: null, isPro: false, role: null }))
+      const worker = sd.role === "worker"
+      const [pd, ad, ed] = await Promise.all([
+        loadTabJson("/api/photos"),
+        loadTabJson("/api/albums"),
+        worker ? Promise.resolve({ estimates: null, error: null }) : fetchEstimateSnapshot(),
+      ])
+      applyLoaded(sd, pd, ad, ed)
     }
 
     load().catch(() => setLoading(false))
   }, [])
+
+  // Keep the remembered photos and jobs in step with changes made here.
+  useEffect(() => {
+    if (!loading) writeTabCache("/api/photos", { photos })
+  }, [photos, loading])
+  useEffect(() => {
+    if (!loading) writeTabCache("/api/albums", { albums })
+  }, [albums, loading])
 
   useEffect(() => {
     return () => {
@@ -551,6 +592,7 @@ function PhotosPageInner() {
           try {
             const newPhoto = await uploadDashboardMedia(file, { albumId })
             uploadedCount++
+            addedPhotoIds.current.add(newPhoto.id)
             setPhotos(prev => [{ ...newPhoto, album_id: albumId ?? null }, ...prev])
             uploadStatus.complete(true)
           } catch (uploadError) {
@@ -605,6 +647,7 @@ function PhotosPageInner() {
       showPhotoNotice({ text: photoDeleteErrorText(errors), tone: "delete", persistent: true })
       return
     }
+    removedPhotoIds.current.add(photo.id)
     setPhotos(prev => prev.filter(p => p.id !== photo.id))
     showPhotoNotice({ text: "Photo deleted", tone: "delete" })
   }
@@ -751,6 +794,7 @@ function PhotosPageInner() {
     try {
       const { deletedIds, failedIds, errors } = await deletePhotosConfirmed(ids)
       const confirmed = new Set(deletedIds)
+      confirmed.forEach(id => removedPhotoIds.current.add(id))
       setPhotos(prev => prev.filter(p => !confirmed.has(p.id)))
       if (failedIds.length) {
         setSelectedIds(new Set(failedIds))
@@ -939,6 +983,7 @@ function PhotosPageInner() {
   function handleCameraUploaded(photo: UploadedPhoto) {
     const albumId = pendingAlbumIdRef.current
     const newPhoto = { ...photo, album_id: albumId ?? null }
+    addedPhotoIds.current.add(newPhoto.id)
     setPhotos(prev => [newPhoto, ...prev])
     if (albumId) {
       fetch("/api/photos", {

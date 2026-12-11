@@ -1,5 +1,18 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 11 — Tabs open without a spinner (website, Pass 2)
+
+- Shawn confirmed Pass 1 on his iPhone: the spinner is dead center. He then asked for no spinner and smooth, fast pages (Pass 2, already approved).
+- Cause: each tab (Leads, Estimates, Photos, Contacts) only fetched its data after it opened, every time.
+- Fix (website only):
+  - Tabs remember their content while the app is open, so they show immediately and quietly fetch a fresh copy behind it.
+  - Right after the dashboard opens, the data behind the main tabs is loaded in the background, so even the first tap shows content.
+  - Home also fetches a fresh copy quietly when you tap back to it.
+- Privacy: the remembered data lives only in memory (nothing saved on the phone). It belongs to one account and one business, and it is cleared when either changes. Signing out and switching business also reload the page.
+- Changes made on a page update the remembered copy too. On Photos, a refresh that started earlier cannot bring back a deleted photo or hide a just-uploaded one.
+- Verified: TypeScript and the production build pass. Independent review in progress. Not yet tested on an iPhone.
+- Shawn's test after merge: close and reopen FoundCo, wait 2 seconds, then tap each dock tab. Content should appear right away with no spinner. Make a change (a lead status, a photo) and switch tabs: the change should stick.
+
 ## December 11 — One centered loading spinner, dock tabs pre-loaded (website, Pass 1)
 
 - Shawn confirmed the camera fix: 2 photos and a video all saved and appeared in Photos; upload resumed after closing and reopening the app.

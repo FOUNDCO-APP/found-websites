@@ -1,6 +1,7 @@
 "use client"
 
-import React, { Suspense, useState, useEffect, useRef } from "react"
+import React, { Suspense, useState, useEffect, useLayoutEffect, useRef } from "react"
+import { forgetTabCache, loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
 import { useRouter, useSearchParams } from "next/navigation"
 import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK } from "@/lib/dashboard/typography"
 import PaymentSetupButton from "@/components/dashboard/PaymentSetupButton"
@@ -276,7 +277,7 @@ function EstimatesPageInner() {
   const [showRateSheet, setShowRateSheet] = useState(false)
 
   function refreshEstimates() {
-    fetch("/api/estimates").then(r => r.json()).then(ed => {
+    fetch("/api/estimates", { cache: "no-store" }).then(r => r.json()).then(ed => {
       if (ed.estimates) setEstimates(ed.estimates)
     }).catch(() => {})
   }
@@ -292,29 +293,27 @@ function EstimatesPageInner() {
     }
   }
 
-  useEffect(() => {
-    Promise.all([
-      fetch("/api/estimates").then(r => r.json()),
-      fetch("/api/rate-sheet").then(r => r.json()),
-      fetch("/api/company-slug").then(r => r.json()).catch(() => ({})),
-      fetch("/api/leads").then(r => r.json()).catch(() => ({ leads: [] })),
-      fetch("/api/albums").then(r => r.json()).catch(() => ({ albums: [] })),
-    ]).then(([ed, rd, sd, ld, jd]) => {
-      setEstimates(ed.estimates ?? [])
-      setJobs(((jd.albums ?? []) as JobAlbum[]).filter(a => a.album_type === "job"))
+  const deepLinksHandled = useRef(false)
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function applyLoaded(ed: any, rd: any, sd: any, ld: any, jd: any) {
+    setEstimates(ed.estimates ?? [])
+    setJobs(((jd.albums ?? []) as JobAlbum[]).filter(a => a.album_type === "job"))
+    setRateSheet(rd.items ?? [])
+    setCompanySlug(sd.slug ?? sd.name?.toLowerCase().replace(/\s+/g, "-") ?? "")
+    setCompanyCustomDomain(sd.customDomain ?? null)
+    setCompanyName(sd.name ?? "")
+    setCompanyStripeReady(Boolean(sd.stripe_connect_ready))
+    setDefaultTaxRate(Number(sd.default_tax_rate ?? 0))
+    setLocationBias([sd.city, sd.state].filter(Boolean).join(", "))
+    const mappedLeads: LeadSuggestion[] = (ld.leads ?? []).map((l: LeadSuggestion) => ({ id: l.id, name: l.name || "Unknown", phone: l.phone, email: l.email, message: l.message ?? null, partial_answers: l.partial_answers ?? null }))
+    setLeads(mappedLeads)
+    if (!deepLinksHandled.current) {
+      deepLinksHandled.current = true
       const deepLinkedEstimate = new URLSearchParams(window.location.search).get("estimate")
       if (deepLinkedEstimate && (ed.estimates ?? []).some((e: Estimate) => e.id === deepLinkedEstimate)) {
         setSelectedId(deepLinkedEstimate)
       }
-      setRateSheet(rd.items ?? [])
-      setCompanySlug(sd.slug ?? sd.name?.toLowerCase().replace(/\s+/g, "-") ?? "")
-      setCompanyCustomDomain(sd.customDomain ?? null)
-      setCompanyName(sd.name ?? "")
-      setCompanyStripeReady(Boolean(sd.stripe_connect_ready))
-      setDefaultTaxRate(Number(sd.default_tax_rate ?? 0))
-      setLocationBias([sd.city, sd.state].filter(Boolean).join(", "))
-      const mappedLeads: LeadSuggestion[] = (ld.leads ?? []).map((l: LeadSuggestion) => ({ id: l.id, name: l.name || "Unknown", phone: l.phone, email: l.email, message: l.message ?? null, partial_answers: l.partial_answers ?? null }))
-      setLeads(mappedLeads)
       const fromLead = new URLSearchParams(window.location.search).get("fromLead")
       if (fromLead) {
         const match = mappedLeads.find(l => l.id === fromLead)
@@ -324,9 +323,36 @@ function EstimatesPageInner() {
           window.history.replaceState(null, "", "/estimates")
         }
       }
-      setLoading(false)
-    }).catch(() => setLoading(false))
+    }
+    setLoading(false)
+  }
+
+  // Remembered data shows before the first paint; a fresh copy follows.
+  useLayoutEffect(() => {
+    const cached = ["/api/estimates", "/api/rate-sheet", "/api/company-slug", "/api/leads", "/api/albums"].map(url => readTabCache(url))
+    if (cached.every(Boolean)) {
+      const [ed, rd, sd, ld, jd] = cached
+      applyLoaded(ed, rd, sd, ld, jd)
+    }
   }, [])
+
+  useEffect(() => {
+    Promise.all([
+      loadTabJson("/api/estimates"),
+      loadTabJson("/api/rate-sheet"),
+      loadTabJson("/api/company-slug").catch(() => ({})),
+      loadTabJson("/api/leads").catch(() => ({ leads: [] })),
+      loadTabJson("/api/albums").catch(() => ({ albums: [] })),
+    ]).then(([ed, rd, sd, ld, jd]) => applyLoaded(ed, rd, sd, ld, jd)).catch(() => setLoading(false))
+  }, [])
+
+  // Keep remembered data in step with changes made on this page.
+  useEffect(() => {
+    if (!loading) writeTabCache("/api/estimates", { estimates })
+  }, [estimates, loading])
+  useEffect(() => {
+    if (!loading) writeTabCache("/api/rate-sheet", { items: rateSheet })
+  }, [rateSheet, loading])
 
   // Re-fetch when tab becomes visible (e.g. user accepted in another tab)
   useEffect(() => {
@@ -537,10 +563,12 @@ function EstimatesPageInner() {
           defaultTaxRate={defaultTaxRate}
           locationBias={locationBias}
           jobs={jobs}
-          onJobCreated={(job) => setJobs(prev => [job, ...prev])}
+          onJobCreated={(job) => { setJobs(prev => [job, ...prev]); forgetTabCache("/api/albums") }}
           onSave={handleCreate}
           onSaveDefaultTax={(rate) => {
             setDefaultTaxRate(rate)
+            const remembered = readTabCache<Record<string, unknown>>("/api/company-slug")
+            if (remembered) writeTabCache("/api/company-slug", { ...remembered, default_tax_rate: rate })
             fetch("/api/company-slug", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ default_tax_rate: rate }) }).catch(() => {})
           }}
           onClose={() => { setShowBuilder(false); setBuilderLead(null) }}
@@ -559,7 +587,7 @@ function EstimatesPageInner() {
           rateSheet={rateSheet}
           jobs={jobs}
           returnToJob={Boolean(searchParams.get("fromJob"))}
-          onJobCreated={(job) => setJobs(prev => [job, ...prev])}
+          onJobCreated={(job) => { setJobs(prev => [job, ...prev]); forgetTabCache("/api/albums") }}
           onClose={closeSelectedEstimate}
           onUpdate={(patch) => handleUpdate(selected.id, patch)}
           onSend={(method) => handleSend(selected, method)}
