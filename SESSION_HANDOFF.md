@@ -1,5 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 11 — Camera saves wait until the iPhone camera closes (website, app only)
+
+- Shawn's retest (11:44): the new dialog said "Some captures couldn't be saved", generic reason. So the new code ran, and his captures really were not saving on the phone (not capacity, not out of storage).
+- Likely cause (not proven on device): while the full-screen iPhone camera is open, the web page behind it is hidden and iOS can pause or cut off its storage work, so the save into on-phone storage failed or never finished.
+- Fix: while the camera is open, photos and videos stay as iPhone files. Once it closes, each one is read and saved, one at a time, then the iPhone copy is deleted. Captures that arrive late are handled the same way.
+- The generic message now ends with a short "Code: ..." so the next screenshot names the exact failure.
+- Not fixed: the dialog box sits at the top, under the status bar. Small layout follow-up.
+- Shawn's test: close and reopen FoundCo, take a photo and a short video, Done. Expect a short "Saving…" and then no dialog. If it still appears, send the screenshot with the code.
+
 ## December 11 — "Uploads not finished" after Done: second fix (website, app only)
 
 - Shawn's build 101 test: layout much better, but the dialog still appeared after Done or the thumbnail.

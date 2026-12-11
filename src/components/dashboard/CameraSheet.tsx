@@ -277,14 +277,16 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       if (!uploadStatus.accountId || !uploadStatus.companyId || uploadStatus.queueError) { saveFailure.current = "unavailable"; updateCaptures(list => list.map(c => c.id === id ? { ...c, state: "save_failed", uploading: false } : c)) }
       return
     }
-    if (!uploadStatus.queueReady && !uploadStatus.queueError) return
+    if (!uploadStatus.queueReady && !uploadStatus.queueError) { saveFailure.current = saveFailure.current ?? "queue-not-ready"; return }
     entry.saving = true
     updateCaptures(list => list.map(c => c.id === id ? { ...c, state: "saving", uploading: false } : c))
     try {
       const row = await queue.enqueue(entry.blob, { id, fileName: entry.fileName, albumId: entry.albumId })
       if (mounted.current) applyQueueRow(row)
     } catch (caught) {
-      saveFailure.current = (caught as { diagnostic?: { category?: string } } | null)?.diagnostic?.category ?? "unknown"
+      const diagnostic = (caught as { diagnostic?: { category?: string; operation?: string; errorName?: string } } | null)?.diagnostic
+      saveFailure.current = diagnostic?.category === "capacity" || diagnostic?.category === "quota" ? diagnostic.category
+        : [diagnostic?.category ?? "unknown", diagnostic?.operation, diagnostic?.errorName].filter(Boolean).join("/")
       if (mounted.current) updateCaptures(list => list.map(c => c.id === id ? { ...c, state: "save_failed", uploading: false, localSaved: false } : c))
     } finally {
       entry.saving = false
@@ -736,9 +738,12 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   useEffect(() => {
     if (nativeSession !== "open" || nativeStarted.current) return
     nativeStarted.current = true
+    // While the iPhone camera is on screen the web page is hidden and iOS can pause or cut off its
+    // storage work, so captures wait (still safe as iPhone files) until the camera closes.
+    const waiting: { file: NativeCapturedFile; failure: string }[] = []
     function takeNativeCapture(file: NativeCapturedFile, failure: string) {
       nativeReads.current++
-      readNativeCapture(file)
+      return readNativeCapture(file)
         .then(blob => {
           if (!mounted.current) return
           retainCapture(blob, file.fileName)
@@ -749,12 +754,25 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
         .catch(() => { if (mounted.current) setCaptureError(failure) })
         .finally(() => { nativeReads.current-- })
     }
+    let cameraClosed = false
+    function holdNativeCapture(file: NativeCapturedFile, failure: string) {
+      if (cameraClosed) { void takeNativeCapture(file, failure); return }
+      nativeReads.current++
+      waiting.push({ file, failure })
+    }
     ;(async () => {
       try {
         const result = await openNativeCamera({ destinationLabel, videoCodec: "h264" }, {
-          onPhoto: photo => takeNativeCapture(photo, "A photo couldn’t be saved. Try again."),
-          onVideo: video => takeNativeCapture(video, "A video couldn’t be saved. Try again."),
+          onPhoto: photo => holdNativeCapture(photo, "A photo couldn’t be saved. Try again."),
+          onVideo: video => holdNativeCapture(video, "A video couldn’t be saved. Try again."),
         })
+        // The camera is closed and the page is visible again: hand each capture over, one at a time.
+        cameraClosed = true
+        while (waiting.length) {
+          const next = waiting.shift()!
+          nativeReads.current--
+          if (mounted.current) await takeNativeCapture(next.file, next.failure)
+        }
         if (!mounted.current) return
         // Older app builds hand video back to the web camera; newer builds record it natively.
         if (result.switchTo === "video") {
@@ -766,6 +784,12 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       } catch (nativeError) {
         // Permission off: say how to fix it. Either way, fall back to the web camera.
         const code = (nativeError as { code?: string } | null)?.code
+        cameraClosed = true
+        while (waiting.length) {
+          const next = waiting.shift()!
+          nativeReads.current--
+          if (mounted.current) await takeNativeCapture(next.file, next.failure)
+        }
         if (mounted.current) {
           if (code === "PERMISSION_DENIED") setCaptureError(nativeError instanceof Error ? nativeError.message : "Camera access is off. Turn it on in Settings > FoundCo > Camera.")
           setNativeSession("idle")
@@ -805,7 +829,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       ? "FoundCo is still holding earlier photos and videos that haven’t uploaded yet, and its space on this phone is full. Keep FoundCo open on Wi-Fi so they upload, then try again."
       : reason === "quota"
         ? "This iPhone is out of storage. Free up some space, then try again."
-        : "This phone couldn’t save it. Tap Keep camera open, then tap the capture to try again.")
+        : `This phone couldn’t save it. Tap Keep camera open, then tap the capture to try again. (Code: ${reason ?? "still-saving"})`)
   }
 
   function handleClose() {

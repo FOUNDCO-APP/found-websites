@@ -3,6 +3,12 @@
 - Website (app-only path): the native camera's Done no longer shows "Uploads not finished" while a capture is waiting for the save queue; a quiet "Saving…" shows instead. PWA camera unchanged.
 - iPhone app: camera rebuilt like the iPhone Camera (shape-true viewfinder above a black dock, floating top icons that no longer block focus taps, zoom stops above the shutter, VIDEO | PHOTO pill, thumbnail and flip in the dock). The mode-switch black curtain no longer covers the controls. Needs build 101.
 
+## December 11, 2026 - Camera: save after the iPhone camera closes
+
+- Native captures now save after the camera is dismissed, not while the hidden web page may be paused by iOS.
+- The generic save-failure message shows a reason code.
+- App-only; PWA unchanged. TypeScript passes; not yet tested on iPhone.
+
 ## December 11, 2026 - Camera: Done dialog second fix
 
 - After the iPhone camera, Done only checks this session's captures; earlier failed ones no longer trigger the dialog every time.
