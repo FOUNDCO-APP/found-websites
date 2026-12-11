@@ -75,9 +75,8 @@ final class FoundCameraViewController: UIViewController {
     private var iconAngle: CGFloat = 0
     /// Photo shape, long side : short side. Opens at 16:9 every time (Shawn's default).
     private var aspect: CameraAspect = .wide
-    private var previewHeight: NSLayoutConstraint?
-    private var previewTopBelowBar: NSLayoutConstraint?
-    private var previewTopFull: NSLayoutConstraint?
+    /// The viewfinder takes the saved shape, centered above the dock, like the iPhone Camera.
+    private var previewShapeConstraints: [NSLayoutConstraint] = []
     private let haptic = UIImpactFeedbackGenerator(style: .light)
     // Video state (main thread).
     private var mode: CaptureMode = .photo
@@ -95,7 +94,7 @@ final class FoundCameraViewController: UIViewController {
     // MARK: Views
 
     private let previewView = PreviewView()
-    private let topBar = UIView()
+    private let topBar = PassthroughView()
     private let bottomBar = UIView()
     private let flashButton = UIButton(type: .system)
     private let aspectButton = UIButton(type: .system)
@@ -105,6 +104,7 @@ final class FoundCameraViewController: UIViewController {
     private var zoomButtons: [UIButton] = []
     private let photoModeButton = UIButton(type: .system)
     private let videoModeButton = UIButton(type: .system)
+    private let modePill = UIStackView()
     private let shutterButton = ShutterButton()
     private let thumbnailButton = UIButton(type: .custom)
     private let flipButton = UIButton(type: .system)
@@ -116,6 +116,7 @@ final class FoundCameraViewController: UIViewController {
 
     private static let accent = UIColor(red: 0x32 / 255, green: 0xD0 / 255, blue: 0x74 / 255, alpha: 1)
     private static let cameraYellow = UIColor(red: 1, green: 0.8, blue: 0, alpha: 1)
+    private static let selectedSegment = UIColor(white: 1, alpha: 0.16)
 
     init(destinationLabel: String?, preferHEVC: Bool = true) {
         let trimmed = destinationLabel?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -629,8 +630,10 @@ final class FoundCameraViewController: UIViewController {
         let locked: [UIControl] = [photoModeButton, videoModeButton, aspectButton, doneButton, thumbnailButton, flipButton]
         locked.forEach { $0.isEnabled = !recording }
         UIView.animate(withDuration: 0.2) {
-            [self.photoModeButton, self.videoModeButton, self.aspectButton, self.doneButton].forEach { $0.alpha = recording ? 0 : 1 }
+            // The torch stays reachable while recording, like the iPhone Camera.
+            [self.modePill, self.aspectButton, self.doneButton].forEach { $0.alpha = recording ? 0 : 1 }
             self.thumbnailButton.alpha = recording ? 0.35 : 1
+            self.flipButton.alpha = recording ? 0.35 : 1
         }
         destinationPill.isHidden = recording || destinationLabel == nil
         if !recording { timerLabel.isHidden = true }
@@ -681,6 +684,10 @@ final class FoundCameraViewController: UIViewController {
         let video = mode == .video
         photoModeButton.tintColor = video ? .white : Self.cameraYellow
         videoModeButton.tintColor = video ? Self.cameraYellow : .white
+        UIView.animate(withDuration: 0.2) {
+            self.photoModeButton.backgroundColor = video ? .clear : Self.selectedSegment
+            self.videoModeButton.backgroundColor = video ? Self.selectedSegment : .clear
+        }
         photoModeButton.accessibilityTraits = video ? [.button] : [.button, .selected]
         videoModeButton.accessibilityTraits = video ? [.button, .selected] : [.button]
         shutterButton.isVideoStyle = video
@@ -949,25 +956,29 @@ final class FoundCameraViewController: UIViewController {
 
     private func applyAspect(animated: Bool) {
         updateAspectButton()
-        // Video is always 16:9.
+        // Video is always 16:9 and fills the viewfinder.
         let shape: CameraAspect = mode == .video ? .wide : aspect
-        previewHeight?.isActive = false
-        // Portrait viewfinder: height / width = long / short (1 for square).
-        previewHeight = previewView.heightAnchor.constraint(equalTo: previewView.widthAnchor, multiplier: shape.longOverShort)
-        previewHeight?.priority = .defaultHigh
-        previewHeight?.isActive = true
-        let full = shape == .wide
-        previewTopBelowBar?.isActive = !full
-        previewTopFull?.isActive = full
+        // The viewfinder takes the saved shape, centered above the dock. On phones where
+        // 16:9 is taller than the space, it fills the space instead.
+        NSLayoutConstraint.deactivate(previewShapeConstraints)
+        let height = previewView.heightAnchor.constraint(equalTo: previewView.widthAnchor, multiplier: shape.longOverShort)
+        // The shape wins over full width, so short phones letterbox at the sides instead of
+        // hiding part of the saved frame.
+        height.priority = UILayoutPriority(751)
+        previewShapeConstraints = [height] + previewShapeBase
+        NSLayoutConstraint.activate(previewShapeConstraints)
         if animated {
             UIView.animate(withDuration: 0.25) { self.view.layoutIfNeeded() }
         }
     }
 
+    private var previewShapeBase: [NSLayoutConstraint] = []
+
     // MARK: Layout
 
     private func buildInterface() {
-        [previewView, topBar, bottomBar, zoomStack, photoModeButton, videoModeButton, blackout, messageLabel].forEach {
+        // Back to front: viewfinder, the mode-change curtain (viewfinder only), then every control.
+        [previewView, blackout, topBar, bottomBar, zoomStack, shutterButton, messageLabel].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview($0)
         }
@@ -1021,10 +1032,10 @@ final class FoundCameraViewController: UIViewController {
         previewView.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:))))
         previewView.addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:))))
         let swipe = UISwipeGestureRecognizer(target: self, action: #selector(videoPressed))
-        swipe.direction = .left
+        swipe.direction = .right
         previewView.addGestureRecognizer(swipe)
         let swipeBack = UISwipeGestureRecognizer(target: self, action: #selector(photoPressed))
-        swipeBack.direction = .right
+        swipeBack.direction = .left
         previewView.addGestureRecognizer(swipeBack)
 
         focusSquare.frame = CGRect(x: 0, y: 0, width: 76, height: 76)
@@ -1044,34 +1055,41 @@ final class FoundCameraViewController: UIViewController {
         lockBadge.translatesAutoresizingMaskIntoConstraints = false
         previewView.addSubview(lockBadge)
 
-        // Zoom stops.
+        // Zoom stops float above the shutter; only the selected stop gets a dark circle.
         zoomStack.axis = .horizontal
-        zoomStack.spacing = 6
+        zoomStack.spacing = 2
         zoomStack.alignment = .center
-        zoomStack.backgroundColor = UIColor(white: 0, alpha: 0.35)
-        zoomStack.layer.cornerRadius = 20
-        zoomStack.isLayoutMarginsRelativeArrangement = true
-        zoomStack.layoutMargins = UIEdgeInsets(top: 3, left: 4, bottom: 3, right: 4)
 
-        // PHOTO / VIDEO.
-        for (button, title) in [(photoModeButton, "PHOTO"), (videoModeButton, "VIDEO")] {
+        // VIDEO / PHOTO in a rounded pill on the dock, in the iPhone Camera's order.
+        for (button, title) in [(videoModeButton, "VIDEO"), (photoModeButton, "PHOTO")] {
             button.setTitle(title, for: .normal)
-            button.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+            button.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
+            button.contentEdgeInsets = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+            button.layer.cornerRadius = 17
+            modePill.addArrangedSubview(button)
         }
+        modePill.axis = .horizontal
+        modePill.spacing = 2
+        modePill.alignment = .fill
+        modePill.backgroundColor = UIColor(white: 1, alpha: 0.1)
+        modePill.layer.cornerRadius = 20
+        modePill.isLayoutMarginsRelativeArrangement = true
+        modePill.layoutMargins = UIEdgeInsets(top: 3, left: 3, bottom: 3, right: 3)
         photoModeButton.tintColor = Self.cameraYellow
         photoModeButton.accessibilityTraits.insert(.selected)
         photoModeButton.addTarget(self, action: #selector(photoPressed), for: .touchUpInside)
         videoModeButton.tintColor = .white
         videoModeButton.addTarget(self, action: #selector(videoPressed), for: .touchUpInside)
 
-        // Bottom bar: thumbnail, shutter, flip.
-        [thumbnailButton, shutterButton, flipButton].forEach {
+        // Dock: thumbnail, VIDEO / PHOTO, flip. The shutter floats just above it.
+        [thumbnailButton, modePill, flipButton].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             bottomBar.addSubview($0)
         }
+        shutterButton.translatesAutoresizingMaskIntoConstraints = false
         thumbnailButton.imageView?.contentMode = .scaleAspectFill
         thumbnailButton.clipsToBounds = true
-        thumbnailButton.layer.cornerRadius = 8
+        thumbnailButton.layer.cornerRadius = 24
         thumbnailButton.layer.borderColor = UIColor(white: 1, alpha: 0.8).cgColor
         thumbnailButton.layer.borderWidth = 1.5
         thumbnailButton.isHidden = true
@@ -1102,31 +1120,40 @@ final class FoundCameraViewController: UIViewController {
         messageLabel.alpha = 0
 
         let safe = view.safeAreaLayoutGuide
-        // The viewfinder takes the photo's shape, like the iPhone Camera; 16:9 runs
-        // under the top bar and controls, which float over it.
-        previewTopBelowBar = previewView.topAnchor.constraint(equalTo: topBar.bottomAnchor)
-        previewTopFull = previewView.topAnchor.constraint(equalTo: safe.topAnchor)
+        // The viewfinder area runs from the top of the screen's safe area to the dock.
+        let area = UILayoutGuide()
+        view.addLayoutGuide(area)
+        previewShapeBase = [
+            previewView.centerYAnchor.constraint(equalTo: area.centerYAnchor),
+            previewView.topAnchor.constraint(greaterThanOrEqualTo: area.topAnchor),
+            previewView.bottomAnchor.constraint(lessThanOrEqualTo: area.bottomAnchor)
+        ]
+        let fullWidth = previewView.widthAnchor.constraint(equalTo: view.widthAnchor)
+        fullWidth.priority = .defaultHigh
+        fullWidth.isActive = true
         let lockPreferred = lockBadge.topAnchor.constraint(equalTo: previewView.topAnchor, constant: 12)
         lockPreferred.priority = .defaultLow
         lockPreferred.isActive = true
-        let zoomPreferred = zoomStack.bottomAnchor.constraint(equalTo: previewView.bottomAnchor, constant: -14)
-        zoomPreferred.priority = .defaultLow
         NSLayoutConstraint.activate([
-            zoomPreferred,
-            zoomStack.bottomAnchor.constraint(lessThanOrEqualTo: previewView.bottomAnchor, constant: -14),
-            zoomStack.bottomAnchor.constraint(lessThanOrEqualTo: photoModeButton.topAnchor, constant: -8),
-            previewView.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor),
-            aspectButton.leadingAnchor.constraint(equalTo: flashButton.trailingAnchor, constant: 4),
-            aspectButton.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
-            topBar.topAnchor.constraint(equalTo: safe.topAnchor),
+            area.topAnchor.constraint(equalTo: safe.topAnchor),
+            area.bottomAnchor.constraint(equalTo: bottomBar.topAnchor),
+            area.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            area.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            previewView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            previewView.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor),
+
+            // Top controls float over the viewfinder with no band behind them.
+            topBar.topAnchor.constraint(equalTo: safe.topAnchor, constant: 4),
             topBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             topBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            topBar.heightAnchor.constraint(equalToConstant: 52),
+            topBar.heightAnchor.constraint(equalToConstant: 48),
 
             flashButton.leadingAnchor.constraint(equalTo: topBar.leadingAnchor, constant: 12),
             flashButton.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
             flashButton.widthAnchor.constraint(equalToConstant: 44),
             flashButton.heightAnchor.constraint(equalToConstant: 44),
+            aspectButton.leadingAnchor.constraint(equalTo: flashButton.trailingAnchor, constant: 4),
+            aspectButton.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
             doneButton.trailingAnchor.constraint(equalTo: topBar.trailingAnchor, constant: -16),
             doneButton.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
             destinationPill.centerXAnchor.constraint(equalTo: topBar.centerXAnchor),
@@ -1138,38 +1165,36 @@ final class FoundCameraViewController: UIViewController {
             timerLabel.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
             timerLabel.heightAnchor.constraint(equalToConstant: 28),
 
-            previewView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            previewView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-
             lockBadge.topAnchor.constraint(greaterThanOrEqualTo: previewView.topAnchor, constant: 12),
             lockBadge.topAnchor.constraint(greaterThanOrEqualTo: topBar.bottomAnchor, constant: 8),
             lockBadge.centerXAnchor.constraint(equalTo: previewView.centerXAnchor),
 
-            zoomStack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            zoomStack.heightAnchor.constraint(equalToConstant: 40),
-
-            photoModeButton.bottomAnchor.constraint(equalTo: bottomBar.topAnchor, constant: -2),
-            photoModeButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            videoModeButton.centerYAnchor.constraint(equalTo: photoModeButton.centerYAnchor),
-            videoModeButton.leadingAnchor.constraint(equalTo: photoModeButton.trailingAnchor, constant: 24),
-
+            // Dock: solid black, the same in Photo and Video.
             bottomBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             bottomBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            bottomBar.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -8),
-            bottomBar.heightAnchor.constraint(equalToConstant: 96),
+            bottomBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            bottomBar.topAnchor.constraint(equalTo: safe.bottomAnchor, constant: -76),
 
-            shutterButton.centerXAnchor.constraint(equalTo: bottomBar.centerXAnchor),
-            shutterButton.centerYAnchor.constraint(equalTo: bottomBar.centerYAnchor),
-            shutterButton.widthAnchor.constraint(equalToConstant: 78),
-            shutterButton.heightAnchor.constraint(equalToConstant: 78),
-            thumbnailButton.leadingAnchor.constraint(equalTo: bottomBar.leadingAnchor, constant: 28),
-            thumbnailButton.centerYAnchor.constraint(equalTo: bottomBar.centerYAnchor),
-            thumbnailButton.widthAnchor.constraint(equalToConstant: 52),
-            thumbnailButton.heightAnchor.constraint(equalToConstant: 52),
-            flipButton.trailingAnchor.constraint(equalTo: bottomBar.trailingAnchor, constant: -28),
-            flipButton.centerYAnchor.constraint(equalTo: bottomBar.centerYAnchor),
+            modePill.centerXAnchor.constraint(equalTo: bottomBar.centerXAnchor),
+            modePill.centerYAnchor.constraint(equalTo: safe.bottomAnchor, constant: -38),
+            modePill.heightAnchor.constraint(equalToConstant: 40),
+            thumbnailButton.leadingAnchor.constraint(equalTo: bottomBar.leadingAnchor, constant: 24),
+            thumbnailButton.centerYAnchor.constraint(equalTo: modePill.centerYAnchor),
+            thumbnailButton.widthAnchor.constraint(equalToConstant: 48),
+            thumbnailButton.heightAnchor.constraint(equalToConstant: 48),
+            flipButton.trailingAnchor.constraint(equalTo: bottomBar.trailingAnchor, constant: -24),
+            flipButton.centerYAnchor.constraint(equalTo: modePill.centerYAnchor),
             flipButton.widthAnchor.constraint(equalToConstant: 48),
             flipButton.heightAnchor.constraint(equalToConstant: 48),
+
+            // Shutter floats just above the dock; zoom stops sit above the shutter.
+            shutterButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            shutterButton.bottomAnchor.constraint(equalTo: bottomBar.topAnchor, constant: -14),
+            shutterButton.widthAnchor.constraint(equalToConstant: 78),
+            shutterButton.heightAnchor.constraint(equalToConstant: 78),
+            zoomStack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            zoomStack.bottomAnchor.constraint(equalTo: shutterButton.topAnchor, constant: -14),
+            zoomStack.heightAnchor.constraint(equalToConstant: 44),
 
             blackout.topAnchor.constraint(equalTo: previewView.topAnchor),
             blackout.leadingAnchor.constraint(equalTo: previewView.leadingAnchor),
@@ -1180,15 +1205,16 @@ final class FoundCameraViewController: UIViewController {
             messageLabel.centerYAnchor.constraint(equalTo: previewView.centerYAnchor),
             messageLabel.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -64)
         ])
-        // Floating controls stay readable over a tall 16:9 viewfinder.
-        [photoModeButton, videoModeButton].forEach {
+        // Floating controls stay readable over any picture.
+        [flashButton, aspectButton, doneButton, shutterButton, zoomStack].forEach {
             $0.layer.shadowColor = UIColor.black.cgColor
-            $0.layer.shadowOpacity = 0.6
-            $0.layer.shadowRadius = 3
+            $0.layer.shadowOpacity = 0.45
+            $0.layer.shadowRadius = 4
             $0.layer.shadowOffset = .zero
         }
-        topBar.backgroundColor = UIColor(white: 0, alpha: 0.25)
-        bottomBar.backgroundColor = .clear
+        topBar.backgroundColor = .clear
+        bottomBar.backgroundColor = .black
+        updateModeControls()
         applyAspect(animated: false)
     }
 
@@ -1197,12 +1223,11 @@ final class FoundCameraViewController: UIViewController {
         zoomButtons = zoomStops.enumerated().map { index, value in
             let button = UIButton(type: .custom)
             button.tag = index
-            button.titleLabel?.font = .systemFont(ofSize: 13, weight: .bold)
-            button.backgroundColor = UIColor(white: 0, alpha: 0.45)
-            button.layer.cornerRadius = 17
+            button.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+            button.layer.cornerRadius = 22
             button.translatesAutoresizingMaskIntoConstraints = false
-            button.widthAnchor.constraint(equalToConstant: 34).isActive = true
-            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+            button.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 44).isActive = true
             button.accessibilityLabel = "\(Self.zoomText(value))x zoom"
             button.addTarget(self, action: #selector(zoomButtonPressed(_:)), for: .touchUpInside)
             button.transform = CGAffineTransform(rotationAngle: iconAngle)
@@ -1221,6 +1246,7 @@ final class FoundCameraViewController: UIViewController {
             let text = Self.zoomText(value)
             button.setTitle(active ? "\(text)×" : text, for: .normal)
             button.setTitleColor(active ? Self.cameraYellow : .white, for: .normal)
+            button.backgroundColor = active ? UIColor(white: 0, alpha: 0.55) : .clear
             button.accessibilityTraits = active ? [.button, .selected] : [.button]
         }
     }
@@ -1315,6 +1341,14 @@ private final class PreviewView: UIView {
     var previewLayer: AVCaptureVideoPreviewLayer {
         // swiftlint:disable:next force_cast
         layer as! AVCaptureVideoPreviewLayer
+    }
+}
+
+/// A container whose empty space lets touches reach the viewfinder underneath.
+private final class PassthroughView: UIView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
     }
 }
 

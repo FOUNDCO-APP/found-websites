@@ -12,6 +12,23 @@
 - Email links opening the app: checked, not built. It needs the Apple Team ID, the Associated Domains setting turned on for app.foundco at Apple, a refreshed signing profile and a small file on my.foundco.app. Doing it blind could break the app build, so it waits for its own step.
 - Shawn's test after the build: open the camera from a job, tap VIDEO, record a short clip upright and one sideways, stop, tap Done, then check both play the right way up in Photos and the job.
 
+## December 11 — Camera polish: iPhone layout + Done false alarm (approved; build 101 pending)
+
+- Build 100 reached TestFlight only after Shawn added it to FoundCo Testing by hand (Xcode Cloud builds are not auto-added; add the "TestFlight Internal Testing → FoundCo Testing" post-action in Xcode later). Native camera, video and recording worked.
+- Shawn's test found three problems; team round held (Jony design, Steve engineering; role views written by one assistant). Shawn approved both fixes and the push.
+  1. "Uploads not finished" dialog after Done: false alarm. A capture waiting for the save queue was treated as failed after 250 ms. Website fix (app-only code path): waiting counts as saving (up to 60 s), and a quiet "Saving…" shows on the black cover instead of a dialog. PWA/client camera unchanged (the code only runs when the app's FoundCamera plugin exists).
+  2. Shutter, thumbnail and flip cut off when switching to Video: the mode-change black curtain sat on top of the controls. Fixed (curtain now covers only the picture).
+  3. Crop line under the buttons / layout differs Photo vs Video: rebuilt like the iPhone Camera. Picture sized to the saved shape above a solid black dock; top icons float with no band (and no longer block tap-to-focus); zoom stops (44 pt) float above the shutter with a dark circle on the selected one; dock holds thumbnail, a VIDEO | PHOTO pill and flip.
+- Independent read of the Swift found no compile or constraint problems; its three suggestions were applied. NOT verified: Swift compile (Xcode Cloud build 101) and on-iPhone look.
+- Shawn's test after build 101: add the build to FoundCo Testing if it doesn't appear, then Photo (16:9, 4:3, 1:1), switch to Video and back, record, Done; confirm no dialog and the clips appear in the job.
+
+## December 11 — Xcode Cloud set up; first build (100) running
+
+- Shawn set up Xcode Cloud from his MacBook (code cloned to ~/foundco-app). Workflow "Default": branch main, only when files in mobile/ change; action Archive – iOS, TestFlight (Internal Testing Only). The TestFlight post-action was skipped: the FoundCo Testing group already distributes automatically.
+- Repo now sets the Apple team (Found Co Apps LLC, H6XV9LM6D7) and has a shared App scheme (PR #14). Next build number set to 100 in App Store Connect so it doesn't collide with Codemagic numbers.
+- Build 100 (native video bundle) started manually at 8:36 AM Arizona. Not yet verified: compile success, TestFlight delivery, on-iPhone video/sideways behavior.
+- Codemagic stays as backup; its queued manual build may also land in TestFlight.
+
 ## December 11 — Moving iPhone builds to Xcode Cloud (in progress)
 
 - Native video build merged (PR #12). Codemagic doesn't start builds by itself for FoundCo (likely because found-websites is public, so Codemagic's GitHub app was never given access), and the free tier queues for a Mac mini. Shawn started it by hand and can't babysit it.

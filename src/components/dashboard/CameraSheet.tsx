@@ -14,6 +14,9 @@ type AspectRatio = "16:9" | "4:3" | "1:1"
 type CameraMode = "photo" | "video"
 type ZoomLevel = CameraZoomLevel
 
+// How long to wait for the iPhone camera's photos and videos to finish saving before showing the retry notice.
+const NATIVE_SAVE_WAIT_MS = 60_000
+
 const RATIOS = [
   { label: "16:9", value: "16:9" as AspectRatio, w: 16, h: 9 },
   { label: "4:3", value: "4:3" as AspectRatio, w: 4, h: 3 },
@@ -57,7 +60,6 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   const [nativeSession, setNativeSession] = useState<"idle" | "open" | "finishing">(() => (!initialReviewCaptureId && isNativeCameraAvailable()) ? "open" : "idle")
   const nativeStarted = useRef(false)
   const nativeReads = useRef(0)
-  const nativeSaveSettled = useRef(false)
   const initialReviewResolved = useRef(false)
   const [reviewUnavailable, setReviewUnavailable] = useState(false)
   const uploadStatus    = useUploadStatus()
@@ -753,7 +755,6 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
           applyMode("video")
           setNativeSession("idle")
         } else {
-          setCloseNotice("Saving your photos and videos…")
           setNativeSession("finishing")
         }
       } catch (nativeError) {
@@ -767,16 +768,18 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     })()
   }, [nativeSession])
 
-  // After the native camera closes, wait until every photo is safely saved on the device, then close.
+  // After the native camera closes, wait until every photo and video is safely saved on the device, then close.
+  // A capture still waiting its turn to save counts as saving; only a save that really failed
+  // (or one that never finishes) stops the wait, so the owner sees the retry notice.
   useEffect(() => {
     if (nativeSession !== "finishing") return
+    const started = Date.now()
     const timer = setInterval(() => {
-      if (nativeReads.current || encoding.current) return
-      // Still saving: keep waiting. A save that failed stops waiting so the owner sees the retry notice.
-      if ([...unsaved.current.values()].some(entry => entry.saving)) return
-      if (unsaved.current.size && !nativeSaveSettled.current) { nativeSaveSettled.current = true; return }
+      const stillSaving = nativeReads.current > 0 || encoding.current > 0
+        || [...unsaved.current.entries()].some(([id, entry]) => entry.saving || capturesRef.current.find(c => c.id === id)?.state === "saving")
+      if (stillSaving && Date.now() - started < NATIVE_SAVE_WAIT_MS) return
       clearInterval(timer)
-      if (mounted.current) { setCloseNotice(null); handleClose() }
+      if (mounted.current) handleClose()
     }, 250)
     return () => clearInterval(timer)
   }, [nativeSession])
@@ -856,7 +859,9 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       <canvas ref={canvasRef} style={{ display: "none" }} />
       {/* While FoundCo's own iPhone camera is open or saving, show plain black behind it,
           never the web camera's controls or frame. */}
-      {nativeSession !== "idle" && <div aria-hidden="true" data-native-camera-cover style={{ position: "absolute", inset: 0, zIndex: 100, backgroundColor: "#000" }} />}
+      {nativeSession !== "idle" && <div data-native-camera-cover role={nativeSession === "finishing" ? "status" : undefined} aria-hidden={nativeSession === "finishing" ? undefined : true} style={{ position: "absolute", inset: 0, zIndex: 100, backgroundColor: "#000", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, color: "white" }}>
+        {nativeSession === "finishing" && !closeNotice && <>{spinner}<span style={{ fontSize: "1rem", fontWeight: 600 }}>Saving…</span></>}
+      </div>}
 
       {/* Presentation maps the existing capture crop; the live source is unchanged. */}
       <div ref={previewHost} className="camera-preview" data-camera-preview>
