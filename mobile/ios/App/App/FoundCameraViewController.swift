@@ -1,0 +1,763 @@
+import UIKit
+import AVFoundation
+import AVKit
+import CoreMotion
+
+/// Full-screen photo camera laid out like the iPhone Camera app: flash and
+/// "Saving to" at the top, the 4:3 viewfinder, zoom stops, PHOTO / VIDEO,
+/// then thumbnail, shutter and flip. Photos are full-quality JPEGs (up to
+/// ~12 MP, the iPhone Camera default) with Apple's quality processing.
+final class FoundCameraViewController: UIViewController {
+    var onCapture: (([String: Any]) -> Void)?
+    var onFinish: (([String: Any]) -> Void)?
+
+    static var captureDirectory: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("FoundCamera", isDirectory: true)
+    }
+
+    static func requestAccess(_ completion: @escaping (Bool) -> Void) {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            completion(true)
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                DispatchQueue.main.async { completion(granted) }
+            }
+        default:
+            completion(false)
+        }
+    }
+
+    // MARK: State
+
+    private let destinationLabel: String?
+    private let session = AVCaptureSession()
+    private let sessionQueue = DispatchQueue(label: "app.foundco.camera.session")
+    private let photoOutput = AVCapturePhotoOutput()
+    private var videoInput: AVCaptureDeviceInput?
+    private var position: AVCaptureDevice.Position = .back
+    private var flashMode: AVCaptureDevice.FlashMode = .auto
+    /// Device zoom factor that the owner sees as "1x" (the main wide lens).
+    private var wideZoomFactor: CGFloat = 1
+    private var zoomStops: [CGFloat] = [1]
+    private var pinchStartFactor: CGFloat = 1
+    private var captureCount = 0
+    private var processors: [Int64: PhotoProcessor] = [:]
+    private var finished = false
+    private let motion = CMMotionManager()
+    private var deviceOrientation: UIDeviceOrientation = .portrait
+    private let haptic = UIImpactFeedbackGenerator(style: .light)
+    private let selectionHaptic = UISelectionFeedbackGenerator()
+
+    // MARK: Views
+
+    private let previewView = PreviewView()
+    private let topBar = UIView()
+    private let bottomBar = UIView()
+    private let flashButton = UIButton(type: .system)
+    private let doneButton = UIButton(type: .system)
+    private let destinationPill = PaddedLabel()
+    private let zoomStack = UIStackView()
+    private var zoomButtons: [UIButton] = []
+    private let photoModeButton = UIButton(type: .system)
+    private let videoModeButton = UIButton(type: .system)
+    private let shutterButton = ShutterButton()
+    private let thumbnailButton = UIButton(type: .custom)
+    private let flipButton = UIButton(type: .system)
+    private let focusSquare = UIView()
+    private let lockBadge = PaddedLabel()
+    private let blackout = UIView()
+    private let messageLabel = UILabel()
+
+    private static let accent = UIColor(red: 0x32 / 255, green: 0xD0 / 255, blue: 0x74 / 255, alpha: 1)
+    private static let cameraYellow = UIColor(red: 1, green: 0.8, blue: 0, alpha: 1)
+
+    init(destinationLabel: String?) {
+        let trimmed = destinationLabel?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.destinationLabel = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var prefersStatusBarHidden: Bool { true }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .portrait }
+
+    // MARK: Lifecycle
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        buildInterface()
+        try? FileManager.default.createDirectory(at: Self.captureDirectory, withIntermediateDirectories: true)
+        previewView.previewLayer.session = session
+        previewView.previewLayer.videoGravity = .resizeAspectFill
+        sessionQueue.async { [weak self] in self?.configureSession(position: .back) }
+        addVolumeShutter()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        startOrientationUpdates()
+        sessionQueue.async { [weak self] in
+            guard let self = self, !self.session.isRunning else { return }
+            self.session.startRunning()
+        }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        motion.stopDeviceMotionUpdates()
+        sessionQueue.async { [weak self] in
+            guard let self = self, self.session.isRunning else { return }
+            self.session.stopRunning()
+        }
+    }
+
+    // MARK: Session
+
+    private func bestDevice(for position: AVCaptureDevice.Position) -> AVCaptureDevice? {
+        let types: [AVCaptureDevice.DeviceType] = position == .back
+            ? [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
+            : [.builtInTrueDepthCamera, .builtInWideAngleCamera]
+        let discovery = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: position)
+        for type in types {
+            if let device = discovery.devices.first(where: { $0.deviceType == type }) { return device }
+        }
+        return nil
+    }
+
+    /// Runs on sessionQueue.
+    private func configureSession(position: AVCaptureDevice.Position) {
+        guard let device = bestDevice(for: position),
+              let input = try? AVCaptureDeviceInput(device: device) else {
+            DispatchQueue.main.async { self.showMessage("This iPhone's camera isn't available right now.") }
+            return
+        }
+
+        session.beginConfiguration()
+        session.sessionPreset = .photo
+        if let current = videoInput { session.removeInput(current) }
+        if session.canAddInput(input) {
+            session.addInput(input)
+            videoInput = input
+        }
+        if !session.outputs.contains(photoOutput), session.canAddOutput(photoOutput) {
+            session.addOutput(photoOutput)
+        }
+        photoOutput.maxPhotoQualityPrioritization = .quality
+        if #available(iOS 16.0, *) {
+            let sizes = device.activeFormat.supportedMaxPhotoDimensions
+            let twelveMegapixel = sizes
+                .filter { Int($0.width) * Int($0.height) <= 12_600_000 }
+                .max { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }
+            if let size = twelveMegapixel ?? sizes.first { photoOutput.maxPhotoDimensions = size }
+        }
+        session.commitConfiguration()
+
+        // Zoom stops the way the iPhone Camera shows them.
+        let switchOvers = device.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat(truncating: $0) }
+        let hasUltraWide = device.deviceType == .builtInTripleCamera || device.deviceType == .builtInDualWideCamera
+        let wide: CGFloat = hasUltraWide ? (switchOvers.first ?? 1) : 1
+        var stops: [CGFloat] = []
+        if hasUltraWide { stops.append((1 / wide * 10).rounded() / 10) } // 0.5x
+        stops.append(1)
+        let maxDisplay = min(device.maxAvailableVideoZoomFactor, device.activeFormat.videoMaxZoomFactor) / wide
+        if maxDisplay >= 2 { stops.append(2) }
+        let hasTelephoto = device.deviceType == .builtInTripleCamera || device.deviceType == .builtInDualCamera
+        if hasTelephoto, let tele = switchOvers.last {
+            let display = (tele / wide * 10).rounded() / 10
+            if display > 2.05 && display <= maxDisplay { stops.append(display) }
+        }
+
+        do {
+            try device.lockForConfiguration()
+            device.videoZoomFactor = max(device.minAvailableVideoZoomFactor, min(wide, device.maxAvailableVideoZoomFactor))
+            if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
+            if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
+            device.isSubjectAreaChangeMonitoringEnabled = true
+            device.unlockForConfiguration()
+        } catch { }
+
+        let flashAvailable = !photoOutput.supportedFlashModes.isEmpty
+        DispatchQueue.main.async {
+            self.position = position
+            self.wideZoomFactor = wide
+            self.zoomStops = stops
+            self.rebuildZoomButtons()
+            self.updateZoomSelection(displayZoom: 1)
+            self.flashButton.isHidden = !flashAvailable
+            self.unlockFocusBadge()
+            UIView.animate(withDuration: 0.25) { self.blackout.alpha = 0 }
+        }
+    }
+
+    private var currentDevice: AVCaptureDevice? { videoInput?.device }
+
+    // MARK: Capture
+
+    @objc private func capturePhoto() {
+        guard !finished, shutterButton.isEnabled else { return }
+        haptic.impactOccurred()
+        let orientation = videoOrientation(for: deviceOrientation)
+        let flash = flashMode
+        sessionQueue.async { [weak self] in
+            guard let self = self, self.session.isRunning else { return }
+            let settings: AVCapturePhotoSettings
+            if self.photoOutput.availablePhotoCodecTypes.contains(.jpeg) {
+                settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
+            } else {
+                settings = AVCapturePhotoSettings()
+            }
+            settings.photoQualityPrioritization = .quality
+            if #available(iOS 16.0, *) { settings.maxPhotoDimensions = self.photoOutput.maxPhotoDimensions }
+            if self.photoOutput.supportedFlashModes.contains(flash) { settings.flashMode = flash }
+            if let connection = self.photoOutput.connection(with: .video), connection.isVideoOrientationSupported {
+                connection.videoOrientation = orientation
+            }
+
+            let id = settings.uniqueID
+            let processor = PhotoProcessor(
+                willCapture: { [weak self] in DispatchQueue.main.async { self?.flashShutter() } },
+                completion: { [weak self] result in
+                    DispatchQueue.main.async { self?.handleCaptured(result, id: id) }
+                })
+            self.processors[id] = processor
+            self.photoOutput.capturePhoto(with: settings, delegate: processor)
+        }
+    }
+
+    private func handleCaptured(_ result: Result<Data, Error>, id: Int64) {
+        sessionQueue.async { [weak self] in self?.processors[id] = nil }
+        switch result {
+        case .failure:
+            showMessage("That photo didn't save. Try again.")
+        case .success(let data):
+            let name = "photo-\(UUID().uuidString.lowercased()).jpg"
+            let url = Self.captureDirectory.appendingPathComponent(name)
+            do {
+                try data.write(to: url, options: .completeFileProtectionUntilFirstUserAuthentication)
+            } catch {
+                showMessage("That photo didn't save. Check your iPhone storage and try again.")
+                return
+            }
+            captureCount += 1
+            let image = UIImage(data: data)
+            var file: [String: Any] = ["path": url.path, "fileName": name, "mimeType": "image/jpeg", "size": data.count]
+            if let image = image {
+                file["width"] = Int(image.size.width * image.scale)
+                file["height"] = Int(image.size.height * image.scale)
+                let thumb = image.preparingThumbnail(of: CGSize(width: 120, height: 120)) ?? image
+                thumbnailButton.setImage(thumb, for: .normal)
+                thumbnailButton.isHidden = false
+            }
+            onCapture?(file)
+        }
+    }
+
+    private func flashShutter() {
+        let flash = UIView(frame: previewView.bounds)
+        flash.backgroundColor = .black
+        previewView.addSubview(flash)
+        UIView.animate(withDuration: 0.18, animations: { flash.alpha = 0 }, completion: { _ in flash.removeFromSuperview() })
+    }
+
+    // MARK: Finish
+
+    @objc private func donePressed() { finish(switchTo: nil) }
+    @objc private func videoPressed() { finish(switchTo: "video") }
+
+    private func finish(switchTo: String?) {
+        guard !finished else { return }
+        finished = true
+        var result: [String: Any] = ["count": captureCount]
+        if let switchTo = switchTo { result["switchTo"] = switchTo }
+        // Let photos still being processed land before closing.
+        waitForProcessors { [weak self] in
+            guard let self = self else { return }
+            self.dismiss(animated: true) { self.onFinish?(result) }
+        }
+    }
+
+    private func waitForProcessors(attempt: Int = 0, _ done: @escaping () -> Void) {
+        sessionQueue.async { [weak self] in
+            let pending = !(self?.processors.isEmpty ?? true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + (pending ? 0.15 : 0)) {
+                if pending && attempt < 40 { self?.waitForProcessors(attempt: attempt + 1, done) } else { done() }
+            }
+        }
+    }
+
+    // MARK: Controls
+
+    @objc private func flipPressed() {
+        selectionHaptic.selectionChanged()
+        let next: AVCaptureDevice.Position = position == .back ? .front : .back
+        UIView.animate(withDuration: 0.15) { self.blackout.alpha = 1 }
+        sessionQueue.async { [weak self] in self?.configureSession(position: next) }
+    }
+
+    @objc private func flashPressed() {
+        selectionHaptic.selectionChanged()
+        switch flashMode {
+        case .auto: flashMode = .on
+        case .on: flashMode = .off
+        default: flashMode = .auto
+        }
+        updateFlashButton()
+    }
+
+    private func updateFlashButton() {
+        let symbol: String
+        let label: String
+        switch flashMode {
+        case .on: symbol = "bolt.fill"; label = "Flash on"
+        case .off: symbol = "bolt.slash.fill"; label = "Flash off"
+        default: symbol = "bolt.badge.automatic.fill"; label = "Flash auto"
+        }
+        flashButton.setImage(UIImage(systemName: symbol), for: .normal)
+        flashButton.tintColor = flashMode == .on ? Self.cameraYellow : .white
+        flashButton.accessibilityLabel = label
+    }
+
+    @objc private func zoomButtonPressed(_ sender: UIButton) {
+        guard zoomStops.indices.contains(sender.tag) else { return }
+        selectionHaptic.selectionChanged()
+        setZoom(displayZoom: zoomStops[sender.tag], animated: true)
+    }
+
+    private func setZoom(displayZoom: CGFloat, animated: Bool) {
+        let wide = wideZoomFactor
+        sessionQueue.async { [weak self] in
+            guard let device = self?.currentDevice else { return }
+            let factor = max(device.minAvailableVideoZoomFactor, min(displayZoom * wide, device.maxAvailableVideoZoomFactor, wide * 15))
+            do {
+                try device.lockForConfiguration()
+                if animated { device.ramp(toVideoZoomFactor: factor, withRate: 12) } else { device.videoZoomFactor = factor }
+                device.unlockForConfiguration()
+            } catch { }
+        }
+        updateZoomSelection(displayZoom: displayZoom)
+    }
+
+    @objc private func handlePinch(_ pinch: UIPinchGestureRecognizer) {
+        guard let device = currentDevice else { return }
+        if pinch.state == .began { pinchStartFactor = device.videoZoomFactor }
+        guard pinch.state == .changed || pinch.state == .ended else { return }
+        let display = pinchStartFactor * pinch.scale / wideZoomFactor
+        let minDisplay = device.minAvailableVideoZoomFactor / wideZoomFactor
+        setZoom(displayZoom: max(minDisplay, display), animated: false)
+    }
+
+    @objc private func handleTap(_ tap: UITapGestureRecognizer) {
+        let point = tap.location(in: previewView)
+        let devicePoint = previewView.previewLayer.captureDevicePointConverted(fromLayerPoint: point)
+        focus(at: devicePoint, lock: false)
+        showFocusSquare(at: point, locked: false)
+    }
+
+    @objc private func handleLongPress(_ press: UILongPressGestureRecognizer) {
+        guard press.state == .began else { return }
+        let point = press.location(in: previewView)
+        let devicePoint = previewView.previewLayer.captureDevicePointConverted(fromLayerPoint: point)
+        focus(at: devicePoint, lock: true)
+        showFocusSquare(at: point, locked: true)
+        haptic.impactOccurred()
+    }
+
+    private func focus(at devicePoint: CGPoint, lock: Bool) {
+        sessionQueue.async { [weak self] in
+            guard let device = self?.currentDevice else { return }
+            do {
+                try device.lockForConfiguration()
+                if device.isFocusPointOfInterestSupported { device.focusPointOfInterest = devicePoint }
+                let focusMode: AVCaptureDevice.FocusMode = lock ? .autoFocus : .continuousAutoFocus
+                if device.isFocusModeSupported(focusMode) { device.focusMode = focusMode }
+                if device.isExposurePointOfInterestSupported { device.exposurePointOfInterest = devicePoint }
+                let exposureMode: AVCaptureDevice.ExposureMode = lock ? .autoExpose : .continuousAutoExposure
+                if device.isExposureModeSupported(exposureMode) { device.exposureMode = exposureMode }
+                // When locked, stop following the scene; otherwise resume when the subject changes.
+                device.isSubjectAreaChangeMonitoringEnabled = !lock
+                device.unlockForConfiguration()
+            } catch { }
+        }
+    }
+
+    private func showFocusSquare(at point: CGPoint, locked: Bool) {
+        focusSquare.layer.removeAllAnimations()
+        focusSquare.center = point
+        focusSquare.transform = CGAffineTransform(scaleX: 1.35, y: 1.35)
+        focusSquare.alpha = 1
+        UIView.animate(withDuration: 0.25, animations: { self.focusSquare.transform = .identity }, completion: { _ in
+            if !locked {
+                UIView.animate(withDuration: 0.4, delay: 0.8, options: [], animations: { self.focusSquare.alpha = 0 })
+            }
+        })
+        lockBadge.isHidden = !locked
+    }
+
+    private func unlockFocusBadge() {
+        lockBadge.isHidden = true
+        focusSquare.alpha = 0
+    }
+
+    private func addVolumeShutter() {
+        if #available(iOS 17.2, *) {
+            let interaction = AVCaptureEventInteraction { [weak self] event in
+                if event.phase == .ended { self?.capturePhoto() }
+            }
+            view.addInteraction(interaction)
+        }
+    }
+
+    // MARK: Orientation (the app stays portrait; icons turn like the iPhone Camera)
+
+    private func startOrientationUpdates() {
+        guard motion.isDeviceMotionAvailable else { return }
+        motion.deviceMotionUpdateInterval = 0.2
+        motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+            guard let self = self, let gravity = data?.gravity else { return }
+            let next: UIDeviceOrientation
+            if abs(gravity.y) >= abs(gravity.x) {
+                next = gravity.y <= 0 ? .portrait : .portraitUpsideDown
+            } else {
+                next = gravity.x > 0 ? .landscapeLeft : .landscapeRight
+            }
+            guard next != self.deviceOrientation, abs(gravity.z) < 0.85 else { return }
+            self.deviceOrientation = next
+            self.rotateIcons(for: next)
+        }
+    }
+
+    private func videoOrientation(for orientation: UIDeviceOrientation) -> AVCaptureVideoOrientation {
+        switch orientation {
+        case .landscapeLeft: return .landscapeRight
+        case .landscapeRight: return .landscapeLeft
+        case .portraitUpsideDown: return .portraitUpsideDown
+        default: return .portrait
+        }
+    }
+
+    private func rotateIcons(for orientation: UIDeviceOrientation) {
+        let angle: CGFloat
+        switch orientation {
+        case .landscapeLeft: angle = .pi / 2
+        case .landscapeRight: angle = -.pi / 2
+        case .portraitUpsideDown: angle = .pi
+        default: angle = 0
+        }
+        let turned = [flashButton, flipButton, thumbnailButton] + zoomButtons
+        UIView.animate(withDuration: 0.3) {
+            turned.forEach { $0.transform = CGAffineTransform(rotationAngle: angle) }
+        }
+    }
+
+    // MARK: Layout
+
+    private func buildInterface() {
+        [previewView, topBar, bottomBar, zoomStack, photoModeButton, videoModeButton, blackout, messageLabel].forEach {
+            $0.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview($0)
+        }
+        previewView.clipsToBounds = true
+        previewView.backgroundColor = .black
+
+        // Top bar: flash, "Saving to", Done.
+        [flashButton, destinationPill, doneButton].forEach {
+            $0.translatesAutoresizingMaskIntoConstraints = false
+            topBar.addSubview($0)
+        }
+        flashButton.tintColor = .white
+        flashButton.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold), forImageIn: .normal)
+        flashButton.addTarget(self, action: #selector(flashPressed), for: .touchUpInside)
+        updateFlashButton()
+
+        destinationPill.text = "Saving to \(destinationLabel ?? "Photos")"
+        destinationPill.font = .systemFont(ofSize: 14, weight: .semibold)
+        destinationPill.textColor = .white
+        destinationPill.backgroundColor = UIColor(white: 1, alpha: 0.14)
+        destinationPill.layer.cornerRadius = 15
+        destinationPill.clipsToBounds = true
+        destinationPill.lineBreakMode = .byTruncatingTail
+        destinationPill.accessibilityLabel = destinationPill.text
+
+        doneButton.setTitle("Done", for: .normal)
+        doneButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+        doneButton.tintColor = Self.cameraYellow
+        doneButton.addTarget(self, action: #selector(donePressed), for: .touchUpInside)
+
+        // Viewfinder gestures.
+        previewView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTap(_:))))
+        previewView.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:))))
+        previewView.addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:))))
+        let swipe = UISwipeGestureRecognizer(target: self, action: #selector(videoPressed))
+        swipe.direction = .left
+        previewView.addGestureRecognizer(swipe)
+
+        focusSquare.frame = CGRect(x: 0, y: 0, width: 76, height: 76)
+        focusSquare.layer.borderColor = Self.cameraYellow.cgColor
+        focusSquare.layer.borderWidth = 1.5
+        focusSquare.alpha = 0
+        focusSquare.isUserInteractionEnabled = false
+        previewView.addSubview(focusSquare)
+
+        lockBadge.text = "AE/AF LOCK"
+        lockBadge.font = .systemFont(ofSize: 12, weight: .semibold)
+        lockBadge.textColor = .black
+        lockBadge.backgroundColor = Self.cameraYellow
+        lockBadge.layer.cornerRadius = 4
+        lockBadge.clipsToBounds = true
+        lockBadge.isHidden = true
+        lockBadge.translatesAutoresizingMaskIntoConstraints = false
+        previewView.addSubview(lockBadge)
+
+        // Zoom stops.
+        zoomStack.axis = .horizontal
+        zoomStack.spacing = 6
+        zoomStack.alignment = .center
+        zoomStack.backgroundColor = UIColor(white: 0, alpha: 0.35)
+        zoomStack.layer.cornerRadius = 20
+        zoomStack.isLayoutMarginsRelativeArrangement = true
+        zoomStack.layoutMargins = UIEdgeInsets(top: 3, left: 4, bottom: 3, right: 4)
+
+        // PHOTO / VIDEO.
+        for (button, title) in [(photoModeButton, "PHOTO"), (videoModeButton, "VIDEO")] {
+            button.setTitle(title, for: .normal)
+            button.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        }
+        photoModeButton.tintColor = Self.cameraYellow
+        photoModeButton.isUserInteractionEnabled = false
+        photoModeButton.accessibilityTraits.insert(.selected)
+        videoModeButton.tintColor = .white
+        videoModeButton.addTarget(self, action: #selector(videoPressed), for: .touchUpInside)
+
+        // Bottom bar: thumbnail, shutter, flip.
+        [thumbnailButton, shutterButton, flipButton].forEach {
+            $0.translatesAutoresizingMaskIntoConstraints = false
+            bottomBar.addSubview($0)
+        }
+        thumbnailButton.imageView?.contentMode = .scaleAspectFill
+        thumbnailButton.clipsToBounds = true
+        thumbnailButton.layer.cornerRadius = 8
+        thumbnailButton.layer.borderColor = UIColor(white: 1, alpha: 0.8).cgColor
+        thumbnailButton.layer.borderWidth = 1.5
+        thumbnailButton.isHidden = true
+        thumbnailButton.accessibilityLabel = "Finish and review photos"
+        thumbnailButton.addTarget(self, action: #selector(donePressed), for: .touchUpInside)
+
+        shutterButton.accessibilityLabel = "Take photo"
+        shutterButton.addTarget(self, action: #selector(capturePhoto), for: .touchUpInside)
+
+        flipButton.setImage(UIImage(systemName: "arrow.triangle.2.circlepath"), for: .normal)
+        flipButton.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold), forImageIn: .normal)
+        flipButton.tintColor = .white
+        flipButton.backgroundColor = UIColor(white: 1, alpha: 0.14)
+        flipButton.layer.cornerRadius = 24
+        flipButton.accessibilityLabel = "Switch camera"
+        flipButton.addTarget(self, action: #selector(flipPressed), for: .touchUpInside)
+
+        blackout.backgroundColor = .black
+        blackout.isUserInteractionEnabled = false
+
+        messageLabel.textColor = .white
+        messageLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        messageLabel.textAlignment = .center
+        messageLabel.numberOfLines = 0
+        messageLabel.backgroundColor = UIColor(white: 0, alpha: 0.7)
+        messageLabel.layer.cornerRadius = 10
+        messageLabel.clipsToBounds = true
+        messageLabel.alpha = 0
+
+        let safe = view.safeAreaLayoutGuide
+        // 4:3 viewfinder where it fits; on small iPhones it gives way to the controls.
+        let previewAspect = previewView.heightAnchor.constraint(equalTo: previewView.widthAnchor, multiplier: 4.0 / 3.0)
+        previewAspect.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            previewAspect,
+            topBar.topAnchor.constraint(equalTo: safe.topAnchor),
+            topBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            topBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            topBar.heightAnchor.constraint(equalToConstant: 52),
+
+            flashButton.leadingAnchor.constraint(equalTo: topBar.leadingAnchor, constant: 12),
+            flashButton.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
+            flashButton.widthAnchor.constraint(equalToConstant: 44),
+            flashButton.heightAnchor.constraint(equalToConstant: 44),
+            doneButton.trailingAnchor.constraint(equalTo: topBar.trailingAnchor, constant: -16),
+            doneButton.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
+            destinationPill.centerXAnchor.constraint(equalTo: topBar.centerXAnchor),
+            destinationPill.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
+            destinationPill.heightAnchor.constraint(equalToConstant: 30),
+            destinationPill.leadingAnchor.constraint(greaterThanOrEqualTo: flashButton.trailingAnchor, constant: 8),
+            destinationPill.trailingAnchor.constraint(lessThanOrEqualTo: doneButton.leadingAnchor, constant: -8),
+
+            previewView.topAnchor.constraint(equalTo: topBar.bottomAnchor),
+            previewView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            previewView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+
+            lockBadge.topAnchor.constraint(equalTo: previewView.topAnchor, constant: 12),
+            lockBadge.centerXAnchor.constraint(equalTo: previewView.centerXAnchor),
+
+            zoomStack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            zoomStack.bottomAnchor.constraint(equalTo: previewView.bottomAnchor, constant: -14),
+            zoomStack.heightAnchor.constraint(equalToConstant: 40),
+
+            photoModeButton.topAnchor.constraint(equalTo: previewView.bottomAnchor, constant: 10),
+            photoModeButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            videoModeButton.centerYAnchor.constraint(equalTo: photoModeButton.centerYAnchor),
+            videoModeButton.leadingAnchor.constraint(equalTo: photoModeButton.trailingAnchor, constant: 24),
+
+            bottomBar.topAnchor.constraint(greaterThanOrEqualTo: photoModeButton.bottomAnchor, constant: 4),
+            bottomBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bottomBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            bottomBar.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -8),
+            bottomBar.heightAnchor.constraint(equalToConstant: 96),
+
+            shutterButton.centerXAnchor.constraint(equalTo: bottomBar.centerXAnchor),
+            shutterButton.centerYAnchor.constraint(equalTo: bottomBar.centerYAnchor),
+            shutterButton.widthAnchor.constraint(equalToConstant: 78),
+            shutterButton.heightAnchor.constraint(equalToConstant: 78),
+            thumbnailButton.leadingAnchor.constraint(equalTo: bottomBar.leadingAnchor, constant: 28),
+            thumbnailButton.centerYAnchor.constraint(equalTo: bottomBar.centerYAnchor),
+            thumbnailButton.widthAnchor.constraint(equalToConstant: 52),
+            thumbnailButton.heightAnchor.constraint(equalToConstant: 52),
+            flipButton.trailingAnchor.constraint(equalTo: bottomBar.trailingAnchor, constant: -28),
+            flipButton.centerYAnchor.constraint(equalTo: bottomBar.centerYAnchor),
+            flipButton.widthAnchor.constraint(equalToConstant: 48),
+            flipButton.heightAnchor.constraint(equalToConstant: 48),
+
+            blackout.topAnchor.constraint(equalTo: previewView.topAnchor),
+            blackout.leadingAnchor.constraint(equalTo: previewView.leadingAnchor),
+            blackout.trailingAnchor.constraint(equalTo: previewView.trailingAnchor),
+            blackout.bottomAnchor.constraint(equalTo: previewView.bottomAnchor),
+
+            messageLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            messageLabel.centerYAnchor.constraint(equalTo: previewView.centerYAnchor),
+            messageLabel.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -64)
+        ])
+    }
+
+    private func rebuildZoomButtons() {
+        zoomButtons.forEach { $0.removeFromSuperview() }
+        zoomButtons = zoomStops.enumerated().map { index, value in
+            let button = UIButton(type: .custom)
+            button.tag = index
+            button.titleLabel?.font = .systemFont(ofSize: 13, weight: .bold)
+            button.backgroundColor = UIColor(white: 0, alpha: 0.45)
+            button.layer.cornerRadius = 17
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.widthAnchor.constraint(equalToConstant: 34).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+            button.accessibilityLabel = "\(Self.zoomText(value))x zoom"
+            button.addTarget(self, action: #selector(zoomButtonPressed(_:)), for: .touchUpInside)
+            zoomStack.addArrangedSubview(button)
+            return button
+        }
+        zoomStack.isHidden = zoomStops.count < 2
+    }
+
+    private func updateZoomSelection(displayZoom: CGFloat) {
+        // The stop at or just below the current zoom shows the live value, like the iPhone Camera.
+        let activeIndex = zoomStops.lastIndex(where: { $0 <= displayZoom + 0.01 }) ?? 0
+        for (index, button) in zoomButtons.enumerated() {
+            let active = index == activeIndex
+            let value = active ? displayZoom : zoomStops[index]
+            let text = Self.zoomText(value)
+            button.setTitle(active ? "\(text)×" : text, for: .normal)
+            button.setTitleColor(active ? Self.cameraYellow : .white, for: .normal)
+            button.accessibilityTraits = active ? [.button, .selected] : [.button]
+        }
+    }
+
+    private static func zoomText(_ value: CGFloat) -> String {
+        let rounded = (value * 10).rounded() / 10
+        if rounded < 1 { return String(format: ".%d", Int((rounded * 10).rounded())) }
+        return rounded == rounded.rounded() ? String(Int(rounded)) : String(format: "%.1f", rounded)
+    }
+
+    private func showMessage(_ text: String) {
+        messageLabel.text = "  \(text)  "
+        messageLabel.layer.removeAllAnimations()
+        UIView.animate(withDuration: 0.2, animations: { self.messageLabel.alpha = 1 }, completion: { _ in
+            UIView.animate(withDuration: 0.3, delay: 2.5, options: [], animations: { self.messageLabel.alpha = 0 })
+        })
+    }
+}
+
+// MARK: - Supporting views
+
+private final class PreviewView: UIView {
+    override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+    var previewLayer: AVCaptureVideoPreviewLayer {
+        // swiftlint:disable:next force_cast
+        layer as! AVCaptureVideoPreviewLayer
+    }
+}
+
+private final class PaddedLabel: UILabel {
+    var insets = UIEdgeInsets(top: 4, left: 12, bottom: 4, right: 12)
+    override func drawText(in rect: CGRect) { super.drawText(in: rect.inset(by: insets)) }
+    override var intrinsicContentSize: CGSize {
+        let size = super.intrinsicContentSize
+        return CGSize(width: size.width + insets.left + insets.right, height: size.height + insets.top + insets.bottom)
+    }
+}
+
+/// The white iPhone-style shutter: a ring with a disc that dips when pressed.
+private final class ShutterButton: UIControl {
+    private let disc = UIView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        layer.borderColor = UIColor.white.cgColor
+        layer.borderWidth = 4
+        disc.backgroundColor = .white
+        disc.isUserInteractionEnabled = false
+        addSubview(disc)
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.width / 2
+        let inset: CGFloat = 8
+        disc.frame = bounds.insetBy(dx: inset, dy: inset)
+        disc.layer.cornerRadius = disc.bounds.width / 2
+    }
+
+    override var isHighlighted: Bool {
+        didSet {
+            UIView.animate(withDuration: 0.1) {
+                self.disc.transform = self.isHighlighted ? CGAffineTransform(scaleX: 0.88, y: 0.88) : .identity
+            }
+        }
+    }
+}
+
+/// One delegate per photo, kept alive until the photo is processed.
+private final class PhotoProcessor: NSObject, AVCapturePhotoCaptureDelegate {
+    private let willCapture: () -> Void
+    private let completion: (Result<Data, Error>) -> Void
+
+    init(willCapture: @escaping () -> Void, completion: @escaping (Result<Data, Error>) -> Void) {
+        self.willCapture = willCapture
+        self.completion = completion
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, willCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings) {
+        willCapture()
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        if let error = error {
+            completion(.failure(error))
+        } else if let data = photo.fileDataRepresentation() {
+            completion(.success(data))
+        } else {
+            completion(.failure(NSError(domain: "FoundCamera", code: 1)))
+        }
+    }
+}

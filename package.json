@@ -16,6 +16,7 @@
     "test:industry-mobile-layout": "node scripts/check-industry-mobile-layout.mjs"
   },
   "dependencies": {
+    "@capacitor/core": "9.1.1",
     "@sentry/nextjs": "^10.69.0",
     "@stripe/react-stripe-js": "^6.6.0",
     "@stripe/stripe-js": "^9.8.0",

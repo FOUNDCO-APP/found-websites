@@ -1505,6 +1505,7 @@ function PhotosPageInner() {
           onClose={handleCameraClose}
           onUploaded={handleCameraUploaded}
           pendingAlbumId={pendingAlbumIdRef.current}
+          destinationLabel={activeAlbum && activeAlbum.id === pendingAlbumIdRef.current ? albumDisplayName(activeAlbum) : undefined}
         />
       )}
 
