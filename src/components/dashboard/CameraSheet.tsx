@@ -8,7 +8,7 @@ import { createCameraProfileGuard, createProfiledRecorder, recordingMime, record
 import { verifyCameraOrientation, verifyRecordedOrientation, type OrientationResult } from "@/lib/cameraOrientation"
 import { CAMERA_ZOOM_LEVELS, supportsHardwareZoom, appliedZoomMatches, readZoomState, type CameraZoomLevel } from "@/lib/cameraZoom"
 import { useUploadStatus, getUploadAttentionLabel, getQueueErrorLabel } from "@/components/dashboard/UploadStatusProvider"
-import { isNativeCameraAvailable, openNativeCamera, readNativePhoto, deleteNativePhoto } from "@/lib/nativeCamera"
+import { isNativeCameraAvailable, openNativeCamera, readNativeCapture, deleteNativeCapture, type NativeCapturedFile } from "@/lib/nativeCamera"
 
 type AspectRatio = "16:9" | "4:3" | "1:1"
 type CameraMode = "photo" | "video"
@@ -49,11 +49,11 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   onUploaded: (photo: UploadedPhoto) => void
   pendingAlbumId?: string | null
   initialReviewCaptureId?: string
-  /** Job or album name shown as "Saving to …" in the native iPhone camera. */
+  /** Job or album name shown at the top of the native iPhone camera (nothing is shown without one). */
   destinationLabel?: string
 }) {
   const reviewOnly = !!initialReviewCaptureId
-  // Inside the FoundCo iPhone app, photos use the native camera; video and the web/PWA keep the web camera.
+  // Inside the FoundCo iPhone app, photos and video use the native camera; the website/PWA keep the web camera.
   const [nativeSession, setNativeSession] = useState<"idle" | "open" | "finishing">(() => (!initialReviewCaptureId && isNativeCameraAvailable()) ? "open" : "idle")
   const nativeStarted = useRef(false)
   const nativeReads = useRef(0)
@@ -724,31 +724,36 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     else startRecording()
   }
 
-  // Native iPhone camera: each photo goes through the same save-and-upload path as web captures.
+  // Native iPhone camera: each photo and video goes through the same save-and-upload path as web captures.
   useEffect(() => {
     if (nativeSession !== "open" || nativeStarted.current) return
     nativeStarted.current = true
+    function takeNativeCapture(file: NativeCapturedFile, failure: string) {
+      nativeReads.current++
+      readNativeCapture(file)
+        .then(blob => {
+          if (!mounted.current) return
+          retainCapture(blob, file.fileName)
+          // FoundCo now holds its own copy; remove the temporary iPhone file.
+          void deleteNativeCapture(file)
+        })
+        // A capture that couldn't be handed over keeps its iPhone copy.
+        .catch(() => { if (mounted.current) setCaptureError(failure) })
+        .finally(() => { nativeReads.current-- })
+    }
     ;(async () => {
       try {
-        const result = await openNativeCamera({ destinationLabel }, photo => {
-          nativeReads.current++
-          readNativePhoto(photo)
-            .then(blob => {
-              if (!mounted.current) return
-              retainCapture(blob, photo.fileName)
-              // FoundCo now holds its own copy; remove the temporary iPhone file.
-              void deleteNativePhoto(photo)
-            })
-            // A photo that couldn't be handed over keeps its iPhone copy.
-            .catch(() => { if (mounted.current) setCaptureError("A photo couldn’t be saved. Try again.") })
-            .finally(() => { nativeReads.current-- })
+        const result = await openNativeCamera({ destinationLabel, videoCodec: "h264" }, {
+          onPhoto: photo => takeNativeCapture(photo, "A photo couldn’t be saved. Try again."),
+          onVideo: video => takeNativeCapture(video, "A video couldn’t be saved. Try again."),
         })
         if (!mounted.current) return
+        // Older app builds hand video back to the web camera; newer builds record it natively.
         if (result.switchTo === "video") {
           applyMode("video")
           setNativeSession("idle")
         } else {
-          setCloseNotice("Saving your photos…")
+          setCloseNotice("Saving your photos and videos…")
           setNativeSession("finishing")
         }
       } catch (nativeError) {

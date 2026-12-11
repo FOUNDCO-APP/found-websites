@@ -1,3 +1,15 @@
+## December 11 — Native video in the iPhone camera (built on a branch; not in the app yet)
+
+- Tapping VIDEO now stays in FoundCo's own camera (no more jump to the old web camera). Record button turns red with a timer; tap again to stop. Same zoom stops, flip and the light (flash becomes the flashlight in video).
+- 1080p at 30 frames by default, with an HD/4K switch that only shows on iPhones that can do 4K. Sound is recorded when the microphone is allowed; if it's off, the camera says so and records without sound.
+- The screen stays upright like the iPhone Camera, and videos (and photos) save the right way up for how the phone was held.
+- Each video stops just under 48 MB because Found storage takes 50 MB per file (about a minute in HD, about 25 seconds in 4K). It saves and uploads through the same safe path as before.
+- The top label now shows only the job name, or nothing. "Saving to Photos" is gone.
+- The app tells the website when the camera is on screen (for later use).
+- Needs one new app build after merge to main. Not tested on an iPhone yet; the iPhone code has not been compiled yet (first compile happens in Codemagic).
+- Email links opening the app: checked, not built. It needs the Apple Team ID, the Associated Domains setting turned on for app.foundco at Apple, a refreshed signing profile and a small file on my.foundco.app. Doing it blind could break the app build, so it waits for its own step.
+- Shawn's test after the build: open the camera from a job, tap VIDEO, record a short clip upright and one sideways, stop, tap Done, then check both play the right way up in Photos and the job.
+
 ## December 11 — Native camera fixed; test box removed
 
 - Root cause: the Capacitor plugin proxy was returned from an async function, so JavaScript treated it as a promise and waited forever. Fixed in src/lib/nativeCamera.ts.

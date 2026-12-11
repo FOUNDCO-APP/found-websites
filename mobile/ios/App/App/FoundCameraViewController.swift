@@ -1,16 +1,22 @@
 import UIKit
 import AVFoundation
 import AVKit
+import CoreMedia
 import CoreMotion
 import ImageIO
 
-/// Full-screen photo camera laid out like the iPhone Camera app: flash and
-/// "Saving to" at the top, the 4:3 viewfinder, zoom stops, PHOTO / VIDEO,
-/// then thumbnail, shutter and flip. Photos are full-quality JPEGs (up to
-/// ~12 MP, the iPhone Camera default) with Apple's quality processing.
+/// Full-screen camera laid out like the iPhone Camera app: flash and the job
+/// name at the top, the viewfinder, zoom stops, PHOTO / VIDEO, then thumbnail,
+/// shutter and flip. Photos are full-quality JPEGs (up to ~12 MP, the iPhone
+/// Camera default). Videos are 1080p30 (4K30 when chosen and supported) .mov
+/// files with sound when the microphone is allowed.
 final class FoundCameraViewController: UIViewController {
     var onCapture: (([String: Any]) -> Void)?
+    var onVideoCapture: (([String: Any]) -> Void)?
     var onFinish: (([String: Any]) -> Void)?
+
+    /// Videos stop just under the upload limit (Found storage takes 50 MB per file).
+    static let maxVideoBytes: Int64 = 48 * 1024 * 1024
 
     static var captureDirectory: URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("FoundCamera", isDirectory: true)
@@ -29,13 +35,30 @@ final class FoundCameraViewController: UIViewController {
         }
     }
 
+    static func requestMicrophone(_ completion: @escaping (Bool) -> Void) {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            completion(true)
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .audio) { granted in
+                DispatchQueue.main.async { completion(granted) }
+            }
+        default:
+            completion(false)
+        }
+    }
+
     // MARK: State
 
     private let destinationLabel: String?
     private let session = AVCaptureSession()
     private let sessionQueue = DispatchQueue(label: "app.foundco.camera.session")
     private let photoOutput = AVCapturePhotoOutput()
+    private let movieOutput = AVCaptureMovieFileOutput()
     private var videoInput: AVCaptureDeviceInput?   // sessionQueue only
+    private var audioInput: AVCaptureDeviceInput?   // sessionQueue only
+    private var movieRecorder: MovieRecorder?        // sessionQueue only
+    private let preferHEVC: Bool
     private var activeDevice: AVCaptureDevice?        // main-thread copy for gestures
     private let fileQueue = DispatchQueue(label: "app.foundco.camera.files", qos: .userInitiated)
     private var position: AVCaptureDevice.Position = .back
@@ -56,6 +79,17 @@ final class FoundCameraViewController: UIViewController {
     private var previewTopBelowBar: NSLayoutConstraint?
     private var previewTopFull: NSLayoutConstraint?
     private let haptic = UIImpactFeedbackGenerator(style: .light)
+    // Video state (main thread).
+    private var mode: CaptureMode = .photo
+    private var want4K = false
+    private var supports4K = false
+    private var torchOn = false
+    private var isRecording = false
+    private var recordingBusy = false
+    private var recordingStart: Date?
+    private var recordingTimer: Timer?
+    private var pendingVideos = 0
+    private var micMessageShown = false
     private let selectionHaptic = UISelectionFeedbackGenerator()
 
     // MARK: Views
@@ -78,13 +112,15 @@ final class FoundCameraViewController: UIViewController {
     private let lockBadge = PaddedLabel()
     private let blackout = UIView()
     private let messageLabel = UILabel()
+    private let timerLabel = PaddedLabel()
 
     private static let accent = UIColor(red: 0x32 / 255, green: 0xD0 / 255, blue: 0x74 / 255, alpha: 1)
     private static let cameraYellow = UIColor(red: 1, green: 0.8, blue: 0, alpha: 1)
 
-    init(destinationLabel: String?) {
+    init(destinationLabel: String?, preferHEVC: Bool = true) {
         let trimmed = destinationLabel?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.destinationLabel = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        self.preferHEVC = preferHEVC
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -102,7 +138,7 @@ final class FoundCameraViewController: UIViewController {
         try? FileManager.default.createDirectory(at: Self.captureDirectory, withIntermediateDirectories: true)
         previewView.previewLayer.session = session
         previewView.previewLayer.videoGravity = .resizeAspectFill
-        sessionQueue.async { [weak self] in self?.configureSession(position: .back) }
+        sessionQueue.async { [weak self] in self?.configureSession(position: .back, mode: .photo, want4K: false) }
         addVolumeShutter()
     }
 
@@ -118,6 +154,7 @@ final class FoundCameraViewController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         motion.stopDeviceMotionUpdates()
+        stopTimer()
         sessionQueue.async { [weak self] in
             guard let self = self, self.session.isRunning else { return }
             self.session.stopRunning()
@@ -137,33 +174,92 @@ final class FoundCameraViewController: UIViewController {
         return nil
     }
 
-    /// Runs on sessionQueue.
-    private func configureSession(position: AVCaptureDevice.Position) {
-        guard let device = bestDevice(for: position),
-              let input = try? AVCaptureDeviceInput(device: device) else {
-            DispatchQueue.main.async { self.showMessage("This iPhone's camera isn't available right now.") }
+    /// Runs on sessionQueue. Sets up the camera for photos or for video
+    /// (movie output, 1080p or 4K, microphone when allowed).
+    private func configureSession(position: AVCaptureDevice.Position, mode: CaptureMode, want4K: Bool) {
+        let device: AVCaptureDevice
+        if let current = videoInput?.device, current.position == position {
+            device = current
+        } else if let found = bestDevice(for: position) {
+            device = found
+        } else {
+            configurationFailed()
             return
         }
 
         session.beginConfiguration()
-        session.sessionPreset = .photo
-        if let current = videoInput { session.removeInput(current) }
-        if session.canAddInput(input) {
-            session.addInput(input)
-            videoInput = input
+        if videoInput?.device != device {
+            guard let input = try? AVCaptureDeviceInput(device: device) else {
+                session.commitConfiguration()
+                configurationFailed()
+                return
+            }
+            let previous = videoInput
+            if let current = previous { session.removeInput(current) }
+            if session.canAddInput(input) {
+                session.addInput(input)
+                videoInput = input
+            } else {
+                // Keep the camera that was working rather than leaving none.
+                if let current = previous, session.canAddInput(current) { session.addInput(current) }
+                session.commitConfiguration()
+                configurationFailed()
+                return
+            }
         }
-        if !session.outputs.contains(photoOutput), session.canAddOutput(photoOutput) {
-            session.addOutput(photoOutput)
+
+        let has4K = device.formats.contains { format in
+            let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+            return size.width == 3840 && size.height == 2160
+                && format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 29.9 }
+        }
+        var using4K = false
+        if mode == .video {
+            // A photo still being processed keeps its output until it lands.
+            if processors.isEmpty, session.outputs.contains(photoOutput) { session.removeOutput(photoOutput) }
+            if !session.outputs.contains(movieOutput), session.canAddOutput(movieOutput) {
+                session.addOutput(movieOutput)
+            }
+            if audioInput == nil,
+               AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
+               let microphone = AVCaptureDevice.default(for: .audio),
+               let input = try? AVCaptureDeviceInput(device: microphone),
+               session.canAddInput(input) {
+                session.addInput(input)
+                audioInput = input
+            }
+            if want4K && has4K && session.canSetSessionPreset(.hd4K3840x2160) {
+                session.sessionPreset = .hd4K3840x2160
+                using4K = true
+            } else if session.canSetSessionPreset(.hd1920x1080) {
+                session.sessionPreset = .hd1920x1080
+            } else if session.canSetSessionPreset(.high) {
+                session.sessionPreset = .high
+            }
+        } else {
+            if session.outputs.contains(movieOutput) { session.removeOutput(movieOutput) }
+            if let microphone = audioInput {
+                session.removeInput(microphone)
+                audioInput = nil
+            }
+            if !session.outputs.contains(photoOutput), session.canAddOutput(photoOutput) {
+                session.addOutput(photoOutput)
+            }
+            if session.canSetSessionPreset(.photo) { session.sessionPreset = .photo }
         }
         session.commitConfiguration()
 
-        // Set after commit so the new camera's format is final (important after a flip).
-        photoOutput.maxPhotoQualityPrioritization = .quality
-        let sizes = device.activeFormat.supportedMaxPhotoDimensions
-        let twelveMegapixel = sizes
-            .filter { Int($0.width) * Int($0.height) <= 12_600_000 }
-            .max { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }
-        if let size = twelveMegapixel ?? sizes.first { photoOutput.maxPhotoDimensions = size }
+        if mode == .photo, session.outputs.contains(photoOutput) {
+            // Set after commit so the new camera's format is final (important after a flip).
+            photoOutput.maxPhotoQualityPrioritization = .quality
+            let sizes = device.activeFormat.supportedMaxPhotoDimensions
+            let twelveMegapixel = sizes
+                .filter { Int($0.width) * Int($0.height) <= 12_600_000 }
+                .max { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }
+            if let size = twelveMegapixel ?? sizes.first { photoOutput.maxPhotoDimensions = size }
+        } else if mode == .video {
+            configureMovieOutput(using4K: using4K)
+        }
 
         // Zoom stops the way the iPhone Camera shows them.
         let switchOvers = device.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat(truncating: $0) }
@@ -180,37 +276,100 @@ final class FoundCameraViewController: UIViewController {
             if display > 2.05 && display <= maxDisplay { stops.append(display) }
         }
 
+        let torchAvailable = device.hasTorch && device.isTorchModeSupported(.on)
+        // A camera without a light (the front one) clears the choice, so flipping back doesn't relight it.
+        if !torchAvailable { torchOnForSession = false }
+        let torchWanted = mode == .video && torchOnForSession
         do {
             try device.lockForConfiguration()
             device.videoZoomFactor = max(device.minAvailableVideoZoomFactor, min(wide, device.maxAvailableVideoZoomFactor))
+            if torchAvailable {
+                let torch: AVCaptureDevice.TorchMode = torchWanted ? .on : .off
+                if device.isTorchModeSupported(torch) { device.torchMode = torch }
+            }
             if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
             if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
             device.isSubjectAreaChangeMonitoringEnabled = true
             device.unlockForConfiguration()
         } catch { }
 
-        let flashAvailable = !photoOutput.supportedFlashModes.isEmpty
+        let flashAvailable = mode == .video ? torchAvailable : !photoOutput.supportedFlashModes.isEmpty
         DispatchQueue.main.async {
             self.position = position
             self.activeDevice = device
-            self.flipButton.isEnabled = true
+            self.flipButton.isEnabled = !self.isRecording && !self.recordingBusy
             self.wideZoomFactor = wide
             self.zoomStops = stops
+            self.supports4K = has4K
+            if mode == .video { self.want4K = using4K }
             self.rebuildZoomButtons()
             self.updateZoomSelection(displayZoom: 1)
             self.flashButton.isHidden = !flashAvailable
+            if mode == .video && !torchAvailable { self.torchOn = false }
+            self.updateModeControls()
             self.unlockFocusBadge()
             UIView.animate(withDuration: 0.25) { self.blackout.alpha = 0 }
+        }
+    }
+
+    /// sessionQueue only. Undoes a failed camera change: shows the camera that is still
+    /// in use (if any) and lets the owner try again instead of leaving a black screen.
+    private func configurationFailed() {
+        let stillPosition = videoInput?.device.position
+        DispatchQueue.main.async {
+            if let stillPosition = stillPosition { self.position = stillPosition }
+            self.flipButton.isEnabled = !self.isRecording && !self.recordingBusy
+            UIView.animate(withDuration: 0.25) { self.blackout.alpha = 0 }
+            self.showMessage("This iPhone's camera isn't available right now.")
+        }
+    }
+
+    /// sessionQueue only. The torch setting the owner chose, copied when a configuration is requested.
+    private var torchOnForSession = false
+
+    /// sessionQueue only. HEVC when available (unless the website asked for H.264), a bitrate
+    /// that keeps a minute-ish of 1080p under the upload limit, and stabilization.
+    private func configureMovieOutput(using4K: Bool) {
+        movieOutput.maxRecordedFileSize = Self.maxVideoBytes
+        guard let connection = movieOutput.connection(with: .video) else { return }
+        let codecs = movieOutput.availableVideoCodecTypes
+        let codec: AVVideoCodecType = (preferHEVC && codecs.contains(.hevc)) ? .hevc : .h264
+        if codecs.contains(codec) {
+            var settings: [String: Any] = [AVVideoCodecKey: codec]
+            if movieOutput.supportedOutputSettingsKeys(for: connection).contains(AVVideoCompressionPropertiesKey) {
+                let bitRate: Int
+                switch (using4K, codec == .hevc) {
+                case (true, true): bitRate = 16_000_000
+                case (true, false): bitRate = 24_000_000
+                case (false, true): bitRate = 6_000_000
+                case (false, false): bitRate = 8_000_000
+                }
+                settings[AVVideoCompressionPropertiesKey] = [AVVideoAverageBitRateKey: bitRate]
+            }
+            movieOutput.setOutputSettings(settings, for: connection)
+        }
+        if connection.isVideoStabilizationSupported {
+            connection.preferredVideoStabilizationMode = .auto
         }
     }
 
     /// sessionQueue only.
     private var currentDevice: AVCaptureDevice? { videoInput?.device }
 
+    /// Turns the device's camera output the way the phone is held. Uses the same
+    /// mapping for photos and video, and AVFoundation handles front vs back.
+    private static func apply(_ orientation: AVCaptureVideoOrientation, to connection: AVCaptureConnection) {
+        if connection.isVideoOrientationSupported { connection.videoOrientation = orientation }
+    }
+
     // MARK: Capture
 
-    @objc private func capturePhoto() {
-        guard !finished, shutterButton.isEnabled else { return }
+    @objc private func shutterPressed() {
+        if mode == .video { toggleRecording() } else { capturePhoto() }
+    }
+
+    private func capturePhoto() {
+        guard !finished, mode == .photo, shutterButton.isEnabled else { return }
         haptic.impactOccurred()
         let orientation = videoOrientation(for: deviceOrientation)
         let flash = flashMode
@@ -225,8 +384,9 @@ final class FoundCameraViewController: UIViewController {
             settings.photoQualityPrioritization = .quality
             settings.maxPhotoDimensions = self.photoOutput.maxPhotoDimensions
             if self.photoOutput.supportedFlashModes.contains(flash) { settings.flashMode = flash }
+            guard self.session.outputs.contains(self.photoOutput) else { return }
             if let connection = self.photoOutput.connection(with: .video) {
-                if connection.isVideoOrientationSupported { connection.videoOrientation = orientation }
+                Self.apply(orientation, to: connection)
                 // Save selfies unmirrored, like the iPhone Camera's default.
                 if connection.isVideoMirroringSupported {
                     connection.automaticallyAdjustsVideoMirroring = false
@@ -305,28 +465,261 @@ final class FoundCameraViewController: UIViewController {
         UIView.animate(withDuration: 0.18, animations: { flash.alpha = 0 }, completion: { _ in flash.removeFromSuperview() })
     }
 
+    // MARK: Video recording
+
+    private func toggleRecording() {
+        guard !finished, mode == .video, !recordingBusy else { return }
+        if isRecording { stopRecording() } else { startRecording() }
+    }
+
+    private func startRecording() {
+        recordingBusy = true
+        haptic.impactOccurred()
+        setRecordingUI(true)
+        let orientation = videoOrientation(for: deviceOrientation)
+        let url = Self.captureDirectory.appendingPathComponent("video-\(UUID().uuidString.lowercased()).mov")
+        sessionQueue.async { [weak self] in
+            guard let self = self else { return }
+            guard self.session.isRunning,
+                  self.session.outputs.contains(self.movieOutput),
+                  !self.movieOutput.isRecording,
+                  let connection = self.movieOutput.connection(with: .video) else {
+                DispatchQueue.main.async {
+                    self.recordingBusy = false
+                    self.setRecordingUI(false)
+                    self.showMessage("The video camera isn't ready yet. Try again.")
+                }
+                return
+            }
+            Self.apply(orientation, to: connection)
+            // Save selfie videos unmirrored, like photos.
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = false
+            }
+            let recorder = MovieRecorder(
+                didStart: { [weak self] in DispatchQueue.main.async { self?.recordingDidStart() } },
+                completion: { [weak self] fileURL, error in
+                    DispatchQueue.main.async { self?.recordingDidFinish(url: fileURL, error: error) }
+                })
+            self.movieRecorder = recorder
+            self.movieOutput.startRecording(to: url, recordingDelegate: recorder)
+        }
+    }
+
+    private func recordingDidStart() {
+        guard !isRecording else { return }
+        isRecording = true
+        recordingBusy = false
+        recordingStart = Date()
+        updateTimerLabel()
+        timerLabel.isHidden = false
+        recordingTimer?.invalidate()
+        recordingTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            self?.updateTimerLabel()
+        }
+        // Closing was requested while the recording was still starting: stop it now.
+        if finished { stopRecording() }
+    }
+
+    private func stopRecording() {
+        guard isRecording, !recordingBusy else { return }
+        recordingBusy = true
+        haptic.impactOccurred()
+        shutterButton.isEnabled = false
+        sessionQueue.async { [weak self] in
+            guard let self = self else { return }
+            if self.movieOutput.isRecording {
+                self.movieOutput.stopRecording()
+            } else {
+                DispatchQueue.main.async {
+                    self.isRecording = false
+                    self.recordingBusy = false
+                    self.stopTimer()
+                    self.setRecordingUI(false)
+                }
+            }
+        }
+    }
+
+    private func recordingDidFinish(url: URL, error: Error?) {
+        isRecording = false
+        recordingBusy = false
+        stopTimer()
+        setRecordingUI(false)
+        sessionQueue.async { [weak self] in self?.movieRecorder = nil }
+
+        var saved = error == nil
+        var hitLimit = false
+        if let error = error as NSError? {
+            // Stopped by the size limit, a phone call or leaving the app still leaves a good file.
+            saved = (error.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool) == true
+            hitLimit = error.domain == AVFoundationErrorDomain
+                && error.code == AVError.Code.maximumFileSizeReached.rawValue
+        }
+        guard saved, FileManager.default.fileExists(atPath: url.path) else {
+            try? FileManager.default.removeItem(at: url)
+            showMessage("That video didn't save. Try again.")
+            return
+        }
+        if hitLimit { showMessage("Videos stop at the upload size limit. This one was saved.") }
+        pendingVideos += 1
+        handOffVideo(url)
+    }
+
+    /// Reads the finished video's details and thumbnail, then hands it to the website.
+    private func handOffVideo(_ url: URL) {
+        let asset: AVAsset = AVURLAsset(url: url)
+        Task { [weak self] in
+            var info: [String: Any] = [
+                "path": url.path,
+                "fileName": url.lastPathComponent,
+                "mimeType": "video/quicktime"
+            ]
+            if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+               let size = attributes[.size] as? NSNumber {
+                info["size"] = size.intValue
+            }
+            if let duration = try? await asset.load(.duration) {
+                let seconds = CMTimeGetSeconds(duration)
+                if seconds.isFinite { info["duration"] = seconds }
+            }
+            if let tracks = try? await asset.loadTracks(withMediaType: .video),
+               let track = tracks.first,
+               let details = try? await track.load(.naturalSize, .preferredTransform) {
+                let shown = CGRect(origin: .zero, size: details.0).applying(details.1)
+                info["width"] = Int(abs(shown.width).rounded())
+                info["height"] = Int(abs(shown.height).rounded())
+            }
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 160, height: 160)
+            var thumbnail: UIImage?
+            if let frame = try? await generator.image(at: .zero) {
+                thumbnail = UIImage(cgImage: frame.image)
+            }
+            guard let self = self else { return }
+            self.pendingVideos -= 1
+            self.captureCount += 1
+            if let thumbnail = thumbnail {
+                self.thumbnailButton.setImage(thumbnail, for: .normal)
+                self.thumbnailButton.isHidden = false
+            }
+            self.onVideoCapture?(info)
+        }
+    }
+
+    private func updateTimerLabel() {
+        let elapsed = Int(Date().timeIntervalSince(recordingStart ?? Date()))
+        timerLabel.text = String(format: "%02d:%02d", elapsed / 60, elapsed % 60)
+    }
+
+    private func stopTimer() {
+        recordingTimer?.invalidate()
+        recordingTimer = nil
+        recordingStart = nil
+        timerLabel.isHidden = true
+    }
+
+    /// While recording only the shutter, zoom and torch stay active, like the iPhone Camera.
+    private func setRecordingUI(_ recording: Bool) {
+        shutterButton.setRecording(recording)
+        shutterButton.isEnabled = true
+        shutterButton.accessibilityLabel = mode == .video ? (recording ? "Stop recording" : "Record video") : "Take photo"
+        let locked: [UIControl] = [photoModeButton, videoModeButton, aspectButton, doneButton, thumbnailButton, flipButton]
+        locked.forEach { $0.isEnabled = !recording }
+        UIView.animate(withDuration: 0.2) {
+            [self.photoModeButton, self.videoModeButton, self.aspectButton, self.doneButton].forEach { $0.alpha = recording ? 0 : 1 }
+            self.thumbnailButton.alpha = recording ? 0.35 : 1
+        }
+        destinationPill.isHidden = recording || destinationLabel == nil
+        if !recording { timerLabel.isHidden = true }
+    }
+
+    // MARK: Modes
+
+    @objc private func videoPressed() { setMode(.video) }
+    @objc private func photoPressed() { setMode(.photo) }
+
+    private func setMode(_ next: CaptureMode) {
+        guard next != mode, !finished, !isRecording, !recordingBusy else { return }
+        selectionHaptic.selectionChanged()
+        mode = next
+        if next == .photo { torchOn = false }
+        updateModeControls()
+        applyAspect(animated: true)
+        flipButton.isEnabled = false
+        UIView.animate(withDuration: 0.15) { self.blackout.alpha = 1 }
+        if next == .video {
+            Self.requestMicrophone { [weak self] allowed in
+                guard let self = self else { return }
+                if !allowed && !self.micMessageShown {
+                    self.micMessageShown = true
+                    self.showMessage("The microphone is off, so videos record without sound. Turn it on in Settings > FoundCo.")
+                }
+                self.reconfigure()
+            }
+        } else {
+            reconfigure()
+        }
+    }
+
+    /// Re-applies the current camera, mode, 4K and torch choices on the session.
+    private func reconfigure() {
+        let position = self.position
+        let mode = self.mode
+        let want4K = self.want4K
+        let torch = self.torchOn
+        sessionQueue.async { [weak self] in
+            guard let self = self else { return }
+            self.torchOnForSession = torch
+            self.configureSession(position: position, mode: mode, want4K: want4K)
+        }
+    }
+
+    private func updateModeControls() {
+        let video = mode == .video
+        photoModeButton.tintColor = video ? .white : Self.cameraYellow
+        videoModeButton.tintColor = video ? Self.cameraYellow : .white
+        photoModeButton.accessibilityTraits = video ? [.button] : [.button, .selected]
+        videoModeButton.accessibilityTraits = video ? [.button, .selected] : [.button]
+        shutterButton.isVideoStyle = video
+        shutterButton.accessibilityLabel = video ? (isRecording ? "Stop recording" : "Record video") : "Take photo"
+        updateAspectButton()
+        updateFlashButton()
+    }
+
     // MARK: Finish
 
-    @objc private func donePressed() { finish(switchTo: nil) }
-    @objc private func videoPressed() { finish(switchTo: "video") }
+    @objc private func donePressed() { finish() }
 
-    private func finish(switchTo: String?) {
+    private func finish() {
         guard !finished else { return }
         finished = true
-        var result: [String: Any] = ["count": captureCount]
-        if let switchTo = switchTo { result["switchTo"] = switchTo }
-        // Let photos still being processed land before closing.
+        if isRecording { stopRecording() }
+        // Let photos and videos still being processed land before closing.
         waitForProcessors { [weak self] in
             guard let self = self else { return }
+            let result: [String: Any] = ["count": self.captureCount]
             self.dismiss(animated: true) { self.onFinish?(result) }
         }
     }
 
     private func waitForProcessors(attempt: Int = 0, _ done: @escaping () -> Void) {
         sessionQueue.async { [weak self] in
-            let pending = !(self?.processors.isEmpty ?? true)
-            DispatchQueue.main.asyncAfter(deadline: .now() + (pending ? 0.15 : 0)) {
-                if pending && attempt < 40 { self?.waitForProcessors(attempt: attempt + 1, done) } else { done() }
+            let photosPending = !(self?.processors.isEmpty ?? true)
+            DispatchQueue.main.async {
+                let pending = photosPending
+                    || (self?.pendingVideos ?? 0) > 0
+                    || (self?.recordingBusy ?? false)
+                    || (self?.isRecording ?? false)
+                if pending && attempt < 80 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        self?.waitForProcessors(attempt: attempt + 1, done)
+                    }
+                } else {
+                    done()
+                }
             }
         }
     }
@@ -334,20 +727,38 @@ final class FoundCameraViewController: UIViewController {
     // MARK: Controls
 
     @objc private func flipPressed() {
-        guard flipButton.isEnabled else { return }
+        guard flipButton.isEnabled, !isRecording, !recordingBusy else { return }
         flipButton.isEnabled = false
         selectionHaptic.selectionChanged()
         let next: AVCaptureDevice.Position = position == .back ? .front : .back
         UIView.animate(withDuration: 0.15) { self.blackout.alpha = 1 }
-        sessionQueue.async { [weak self] in self?.configureSession(position: next) }
+        position = next
+        reconfigure()
     }
 
     @objc private func flashPressed() {
         selectionHaptic.selectionChanged()
-        switch flashMode {
-        case .auto: flashMode = .on
-        case .on: flashMode = .off
-        default: flashMode = .auto
+        if mode == .video {
+            torchOn.toggle()
+            let on = torchOn
+            sessionQueue.async { [weak self] in
+                guard let self = self else { return }
+                self.torchOnForSession = on
+                guard let device = self.currentDevice, device.hasTorch else { return }
+                let torch: AVCaptureDevice.TorchMode = on ? .on : .off
+                guard device.isTorchModeSupported(torch) else { return }
+                do {
+                    try device.lockForConfiguration()
+                    device.torchMode = torch
+                    device.unlockForConfiguration()
+                } catch { }
+            }
+        } else {
+            switch flashMode {
+            case .auto: flashMode = .on
+            case .on: flashMode = .off
+            default: flashMode = .auto
+            }
         }
         updateFlashButton()
     }
@@ -355,13 +766,21 @@ final class FoundCameraViewController: UIViewController {
     private func updateFlashButton() {
         let symbol: String
         let label: String
-        switch flashMode {
-        case .on: symbol = "bolt.fill"; label = "Flash on"
-        case .off: symbol = "bolt.slash.fill"; label = "Flash off"
-        default: symbol = "bolt.badge.automatic.fill"; label = "Flash auto"
+        let lit: Bool
+        if mode == .video {
+            symbol = torchOn ? "flashlight.on.fill" : "flashlight.off.fill"
+            label = torchOn ? "Light on" : "Light off"
+            lit = torchOn
+        } else {
+            switch flashMode {
+            case .on: symbol = "bolt.fill"; label = "Flash on"
+            case .off: symbol = "bolt.slash.fill"; label = "Flash off"
+            default: symbol = "bolt.badge.automatic.fill"; label = "Flash auto"
+            }
+            lit = flashMode == .on
         }
         flashButton.setImage(UIImage(systemName: symbol), for: .normal)
-        flashButton.tintColor = flashMode == .on ? Self.cameraYellow : .white
+        flashButton.tintColor = lit ? Self.cameraYellow : .white
         flashButton.accessibilityLabel = label
     }
 
@@ -449,7 +868,7 @@ final class FoundCameraViewController: UIViewController {
     private func addVolumeShutter() {
         if #available(iOS 17.2, *) {
             let interaction = AVCaptureEventInteraction { [weak self] event in
-                if event.phase == .ended { self?.capturePhoto() }
+                if event.phase == .ended { self?.shutterPressed() }
             }
             view.addInteraction(interaction)
         }
@@ -500,21 +919,44 @@ final class FoundCameraViewController: UIViewController {
 
     // MARK: Aspect (16:9 / 4:3 / 1:1)
 
+    /// Photo mode: cycles 16:9 / 4:3 / 1:1. Video mode: switches HD and 4K.
     @objc private func aspectPressed() {
         selectionHaptic.selectionChanged()
+        if mode == .video {
+            guard supports4K, !isRecording, !recordingBusy else { return }
+            want4K.toggle()
+            updateAspectButton()
+            flipButton.isEnabled = false
+            UIView.animate(withDuration: 0.15) { self.blackout.alpha = 1 }
+            reconfigure()
+            return
+        }
         aspect = aspect.next
         applyAspect(animated: true)
     }
 
+    private func updateAspectButton() {
+        if mode == .video {
+            aspectButton.setTitle(want4K ? "4K" : "HD", for: .normal)
+            aspectButton.accessibilityLabel = want4K ? "Video quality 4K" : "Video quality HD"
+            aspectButton.isHidden = !supports4K
+        } else {
+            aspectButton.setTitle(aspect.title, for: .normal)
+            aspectButton.accessibilityLabel = "Photo shape \(aspect.spokenTitle)"
+            aspectButton.isHidden = false
+        }
+    }
+
     private func applyAspect(animated: Bool) {
-        aspectButton.setTitle(aspect.title, for: .normal)
-        aspectButton.accessibilityLabel = "Photo shape \(aspect.spokenTitle)"
+        updateAspectButton()
+        // Video is always 16:9.
+        let shape: CameraAspect = mode == .video ? .wide : aspect
         previewHeight?.isActive = false
         // Portrait viewfinder: height / width = long / short (1 for square).
-        previewHeight = previewView.heightAnchor.constraint(equalTo: previewView.widthAnchor, multiplier: aspect.longOverShort)
+        previewHeight = previewView.heightAnchor.constraint(equalTo: previewView.widthAnchor, multiplier: shape.longOverShort)
         previewHeight?.priority = .defaultHigh
         previewHeight?.isActive = true
-        let full = aspect == .wide
+        let full = shape == .wide
         previewTopBelowBar?.isActive = !full
         previewTopFull?.isActive = full
         if animated {
@@ -532,8 +974,8 @@ final class FoundCameraViewController: UIViewController {
         previewView.clipsToBounds = true
         previewView.backgroundColor = .black
 
-        // Top bar: flash, "Saving to", Done.
-        [flashButton, aspectButton, destinationPill, doneButton].forEach {
+        // Top bar: flash, shape (or HD/4K), the job name or the recording timer, Done.
+        [flashButton, aspectButton, destinationPill, timerLabel, doneButton].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             topBar.addSubview($0)
         }
@@ -550,7 +992,9 @@ final class FoundCameraViewController: UIViewController {
         aspectButton.contentEdgeInsets = UIEdgeInsets(top: 3, left: 7, bottom: 3, right: 7)
         aspectButton.addTarget(self, action: #selector(aspectPressed), for: .touchUpInside)
 
-        destinationPill.text = "Saving to \(destinationLabel ?? "Photos")"
+        // Only a job name is shown; with no job there is nothing to say.
+        destinationPill.text = destinationLabel
+        destinationPill.isHidden = destinationLabel == nil
         destinationPill.font = .systemFont(ofSize: 14, weight: .semibold)
         destinationPill.textColor = .white
         destinationPill.backgroundColor = UIColor(white: 1, alpha: 0.14)
@@ -558,6 +1002,14 @@ final class FoundCameraViewController: UIViewController {
         destinationPill.clipsToBounds = true
         destinationPill.lineBreakMode = .byTruncatingTail
         destinationPill.accessibilityLabel = destinationPill.text
+
+        timerLabel.font = .monospacedDigitSystemFont(ofSize: 15, weight: .semibold)
+        timerLabel.textColor = .white
+        timerLabel.backgroundColor = UIColor(red: 1, green: 0.23, blue: 0.19, alpha: 1)
+        timerLabel.layer.cornerRadius = 6
+        timerLabel.clipsToBounds = true
+        timerLabel.text = "00:00"
+        timerLabel.isHidden = true
 
         doneButton.setTitle("Done", for: .normal)
         doneButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
@@ -571,6 +1023,9 @@ final class FoundCameraViewController: UIViewController {
         let swipe = UISwipeGestureRecognizer(target: self, action: #selector(videoPressed))
         swipe.direction = .left
         previewView.addGestureRecognizer(swipe)
+        let swipeBack = UISwipeGestureRecognizer(target: self, action: #selector(photoPressed))
+        swipeBack.direction = .right
+        previewView.addGestureRecognizer(swipeBack)
 
         focusSquare.frame = CGRect(x: 0, y: 0, width: 76, height: 76)
         focusSquare.layer.borderColor = Self.cameraYellow.cgColor
@@ -604,8 +1059,8 @@ final class FoundCameraViewController: UIViewController {
             button.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
         }
         photoModeButton.tintColor = Self.cameraYellow
-        photoModeButton.isUserInteractionEnabled = false
         photoModeButton.accessibilityTraits.insert(.selected)
+        photoModeButton.addTarget(self, action: #selector(photoPressed), for: .touchUpInside)
         videoModeButton.tintColor = .white
         videoModeButton.addTarget(self, action: #selector(videoPressed), for: .touchUpInside)
 
@@ -624,7 +1079,7 @@ final class FoundCameraViewController: UIViewController {
         thumbnailButton.addTarget(self, action: #selector(donePressed), for: .touchUpInside)
 
         shutterButton.accessibilityLabel = "Take photo"
-        shutterButton.addTarget(self, action: #selector(capturePhoto), for: .touchUpInside)
+        shutterButton.addTarget(self, action: #selector(shutterPressed), for: .touchUpInside)
 
         flipButton.setImage(UIImage(systemName: "arrow.triangle.2.circlepath"), for: .normal)
         flipButton.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold), forImageIn: .normal)
@@ -679,6 +1134,9 @@ final class FoundCameraViewController: UIViewController {
             destinationPill.heightAnchor.constraint(equalToConstant: 30),
             destinationPill.leadingAnchor.constraint(greaterThanOrEqualTo: aspectButton.trailingAnchor, constant: 8),
             destinationPill.trailingAnchor.constraint(lessThanOrEqualTo: doneButton.leadingAnchor, constant: -8),
+            timerLabel.centerXAnchor.constraint(equalTo: topBar.centerXAnchor),
+            timerLabel.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
+            timerLabel.heightAnchor.constraint(equalToConstant: 28),
 
             previewView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             previewView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -813,6 +1271,10 @@ extension FoundCameraViewController {
     }
 }
 
+private enum CaptureMode {
+    case photo, video
+}
+
 private enum CameraAspect {
     case wide, standard, square   // 16:9, 4:3, 1:1
 
@@ -866,8 +1328,24 @@ private final class PaddedLabel: UILabel {
 }
 
 /// The white iPhone-style shutter: a ring with a disc that dips when pressed.
+/// In video mode the disc is red and turns into a rounded square while recording.
 private final class ShutterButton: UIControl {
     private let disc = UIView()
+    private var recording = false
+
+    var isVideoStyle = false {
+        didSet {
+            disc.backgroundColor = isVideoStyle ? UIColor(red: 1, green: 0.23, blue: 0.19, alpha: 1) : .white
+            if !isVideoStyle { recording = false }
+            setNeedsLayout()
+        }
+    }
+
+    func setRecording(_ on: Bool) {
+        recording = on && isVideoStyle
+        setNeedsLayout()
+        UIView.animate(withDuration: 0.2) { self.layoutIfNeeded() }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -885,9 +1363,11 @@ private final class ShutterButton: UIControl {
     override func layoutSubviews() {
         super.layoutSubviews()
         layer.cornerRadius = bounds.width / 2
-        let inset: CGFloat = 8
-        disc.frame = bounds.insetBy(dx: inset, dy: inset)
-        disc.layer.cornerRadius = disc.bounds.width / 2
+        // Bounds and center (not frame) so the pressed-down scale transform stays intact.
+        let side = recording ? bounds.width * 0.4 : bounds.width - 16
+        disc.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        disc.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        disc.layer.cornerRadius = recording ? 6 : side / 2
     }
 
     override var isHighlighted: Bool {
@@ -921,5 +1401,24 @@ private final class PhotoProcessor: NSObject, AVCapturePhotoCaptureDelegate {
         } else {
             completion(.failure(NSError(domain: "FoundCamera", code: 1)))
         }
+    }
+}
+
+/// Recording delegate, kept alive by the camera until the file is finished.
+private final class MovieRecorder: NSObject, AVCaptureFileOutputRecordingDelegate {
+    private let didStart: () -> Void
+    private let completion: (URL, Error?) -> Void
+
+    init(didStart: @escaping () -> Void, completion: @escaping (URL, Error?) -> Void) {
+        self.didStart = didStart
+        self.completion = completion
+    }
+
+    func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) {
+        didStart()
+    }
+
+    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
+        completion(outputFileURL, error)
     }
 }
