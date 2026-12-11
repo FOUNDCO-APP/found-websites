@@ -765,7 +765,14 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
         ])
         note(`Bridge check: ${answered}`)
       }
-      const silence = setTimeout(() => note("Open: no answer after 10s"), 10000)
+      // Safety net: if the native camera hasn't answered in 8 seconds, use the web camera instead
+      // so the owner is never left on a black screen. A late native answer is then ignored.
+      let abandoned = false
+      const silence = setTimeout(() => {
+        abandoned = true
+        note("Open: no answer after 8s – using the web camera")
+        if (mounted.current) setNativeSession("idle")
+      }, 8000)
       try {
         const result = await openNativeCamera({ destinationLabel }, photo => {
           nativeReads.current++
@@ -781,7 +788,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
             .finally(() => { nativeReads.current-- })
         }, step => note(`Step: ${step}`))
         clearTimeout(silence)
-        if (!mounted.current) return
+        if (!mounted.current || abandoned) return
         if (result.switchTo === "video") {
           applyMode("video")
           setNativeSession("idle")
@@ -791,6 +798,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
         }
       } catch (nativeError) {
         clearTimeout(silence)
+        if (abandoned) return
         // Permission off or camera unavailable: say why, then fall back to the web camera.
         const message = nativeError instanceof Error ? nativeError.message : String(nativeError)
         const code = (nativeError as { code?: string } | null)?.code
