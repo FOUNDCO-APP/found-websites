@@ -1,18 +1,50 @@
+"use client"
+
+import { useLayoutEffect, useRef } from "react"
 import Spinner from "@/components/Spinner"
 import { BLACK, GREEN } from "@/lib/dashboard/typography"
 
+// Every dashboard loading state uses this one spinner, always in the exact center of the screen,
+// so it never jumps between pages. It fades in only if loading takes longer than a moment,
+// so quick page changes show no spinner at all.
+const SHOW_AFTER_MS = 300
+// When one loading screen hands over to the next (page, then its data), show the next one at once
+// instead of hiding and fading it back in.
+const HANDOFF_MS = 400
+let lastLoaderGoneAt = 0
+let loadersShowing = 0
+
 export default function DashboardLaunchLoader({ compact = false }: { compact?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    if (loadersShowing > 0 || Date.now() - lastLoaderGoneAt < HANDOFF_MS) {
+      const el = ref.current
+      if (el) el.style.animationDelay = "0ms"
+    }
+    loadersShowing++
+    return () => {
+      loadersShowing--
+      lastLoaderGoneAt = Date.now()
+    }
+  }, [])
+
   return (
     <div
+      ref={ref}
       aria-label="Loading"
       role="status"
       style={{
-        minHeight: compact ? "min(56vh, 420px)" : "100dvh",
-        backgroundColor: BLACK,
+        position: "fixed",
+        inset: 0,
+        // The very first app launch covers the screen; in-app loading sits over the page without hiding it.
+        backgroundColor: compact ? "transparent" : BLACK,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: "max(env(safe-area-inset-top), 24px) 24px max(env(safe-area-inset-bottom), 24px)",
+        pointerEvents: "none",
+        zIndex: 30,
+        animation: `found-loader-in 180ms ease-out ${SHOW_AFTER_MS}ms both`,
       }}
     >
       <span

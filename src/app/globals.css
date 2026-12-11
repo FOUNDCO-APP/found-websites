@@ -230,6 +230,12 @@ h1, h2, h3, h4, h5, h6 {
   to { transform: rotate(360deg); }
 }
 
+/* Dashboard loading spinner: invisible for a moment, then fades in (quick loads show nothing). */
+@keyframes found-loader-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
 @keyframes sweep-up {
   from { transform: translateY(100%); }
   to   { transform: translateY(0); }
