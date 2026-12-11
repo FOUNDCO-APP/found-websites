@@ -1,0 +1,20 @@
+{
+  "name": "foundco-ios",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "sync:ios": "cap sync ios",
+    "open:ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.1.1",
+    "@capacitor/ios": "9.1.1",
+    "@capgo/capacitor-native-biometric": "9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.1"
+  }
+}

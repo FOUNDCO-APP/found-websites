@@ -1,0 +1,56 @@
+workflows:
+  foundco-ios-testflight:
+    name: FoundCo iPhone to TestFlight
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    # Builds start by themselves when app code on main changes.
+    # Website-only changes go live through Vercel and need no new app build.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'mobile/'
+          - 'codemagic.yaml'
+        excludes:
+          - '**/*.md'
+    integrations:
+      app_store_connect: Mambo Studio ASC
+    environment:
+      node: '24'
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.foundco
+    scripts:
+      - name: Install and prepare the iPhone project
+        working_directory: mobile
+        script: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          CAP_TELEMETRY_DISABLED=1 npm run sync:ios
+      - name: Apply the FoundCo signing profile
+        working_directory: mobile
+        script: |
+          xcode-project use-profiles --project ios/App/App.xcodeproj \
+            --custom-export-options='{"testFlightInternalTestingOnly":true}'
+      - name: Build the signed iPhone app
+        working_directory: mobile
+        script: |
+          set -euo pipefail
+          xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App \
+            --config Release --archive-xcargs "CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+    artifacts:
+      - mobile/build/ios/ipa/*.ipa
+    publishing:
+      # Uploaded builds reach the "FoundCo Testing" internal group automatically
+      # once Apple finishes processing (automatic distribution is on for that group).
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

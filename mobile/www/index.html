@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <title>FoundCo</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #080A09; }
+      body { display: grid; place-items: center; }
+      .ring { width: 36px; height: 36px; border-radius: 50%; border: 3px solid rgba(50,208,116,.2); border-top-color: #32D074; animation: spin .9s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <div class="ring" role="status" aria-label="Loading FoundCo"></div>
+    <script>location.replace('https://my.foundco.app');</script>
+  </body>
+</html>

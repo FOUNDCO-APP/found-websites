@@ -1,5 +1,9 @@
 # BRIEF.md - Found Co. / found-websites
 
+## December 11 — FoundCo iPhone beta
+
+The iPhone app lives in `mobile/` on `main`. It opens the live `my.foundco.app` dashboard, so website releases reach the app instantly; only changes under `mobile/` start a new TestFlight build (automatically, via Codemagic). Read the current [handoff](SESSION_HANDOFF.md), the [mobile runbook](mobile/README.md) and the [store audit](docs/foundco-store-readiness.md).
+
 ## November 30 — Full-display camera live; iPhone acceptance pending
 
 Shawn approves pushing the tested full-display UI for his iPhone test and requires

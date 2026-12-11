@@ -1,5 +1,27 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 11 — FoundCo iPhone TestFlight progress
+
+- Apple registered `app.foundco` and created the FoundCo iOS listing. Apple displays the organization as **Found Co Apps LLC**. Mambo Studio is a separate app and repo.
+- Codemagic signed and uploaded version 1.0, builds 1 and 2. Shawn confirmed that build 1 installed and showed the offline launch check on his iPhone. Build 2 added Face ID and an on-device test notification. Its upload passed and its export-compliance question was answered. Installation and device results for build 2 are unverified.
+- Shawn replaced the manual internal group with **FoundCo Testing**, with automatic distribution enabled, and added himself. Commit `f437e39` records the export-compliance declaration for the offline beta, and Codemagic reported its TestFlight workflow succeeded. Apple processing, automatic delivery, and the absence of a compliance prompt are unverified.
+- CORRECTION (December 11, later): Shawn did NOT choose an Audio Pro/HVAC-only beta. His instruction was: protect the four paying client accounts and bring everything else (his ~40 test businesses) over. The planned read-only two-business endpoint is cancelled.
+
+## December 11 — FoundCo app rebuilt to open the live dashboard (approved)
+
+Shawn reviewed Codex's offline test build (Face ID / notification test buttons, manual Codemagic builds) and approved the team plan to rebuild it the Mambo Studio way.
+
+- The app now opens `https://my.foundco.app` directly (Capacitor `server.url`). Website releases reach the app instantly with no new build, so version-style updates stay cheap and builds are only for native changes. Same login, same business switcher, same protections as the PWA: all of Shawn's test businesses work automatically; nothing is copied. The four paying clients are untouched and cannot install the internal TestFlight build.
+- Removed the offline test screen and the local-notification test plugin. Kept the biometric plugin (Keychain storage protected by Face ID/Touch ID) so the upcoming biometric login can ship as a website release.
+- Added camera, microphone, photo library (read and save) and Face ID permission text; without them the dashboard camera and uploads would fail in the app. Capacitor grants in-app camera access once the iPhone permission is given and plays camera previews inline.
+- iPhone only, portrait only, arm64. Branded offline screen with Try again when there is no signal.
+- Dashboard detects the app (`FoundCoApp/` user agent, `src/lib/nativeApp.ts`) and hides the Add to Home Screen prompt and button inside it.
+- Codemagic now builds automatically on pushes to `main` that change `mobile/` or `codemagic.yaml`; uploads reach the FoundCo Testing group through its automatic distribution. Markdown-only changes do not build.
+- Verified here: Capacitor sync with Node 24, Info.plist validity, codemagic.yaml validity, website TypeScript. NOT verified: the Xcode build, Codemagic trigger and webhook, TestFlight delivery, and on-iPhone login/camera behavior. Email-link login opens Safari rather than the app; use password login in the app until that is fixed.
+- Next, each with team review first: Face ID / Touch ID / password sign-in; top-notch native-quality camera for photos and video (the number one feature); new-lead push notifications.
+
+See the [TestFlight runbook](mobile/README.md), [store readiness audit](docs/foundco-store-readiness.md), and [task board](TASKS.md).
+
 ## December 5 — P0 suspected automated lead abuse; incident OPEN
 
 HVAC and six other misclassified test profiles corrected; 40/40 Shawn-owned companies verified marked test. HVAC had 27 open leads and 55 provider-accepted email sends (27 notifications, 27 auto replies, one follow-up); delivery not established. Two customer leads classified spam; two open leads not yet reviewed. No confirmed data breach. Emergency commits 9a8fbac, 8a3678d, 79e18b6, 7fa753f, b14db10. Initial Vercel success reported; separate CI font-loading failure. Live denial after classification correction, latest deployment, customer regression tests, durable bot protection and future classification safeguards remain unverified or outstanding. No independent team review ran for emergency patches. No records deleted or paid settings changed.

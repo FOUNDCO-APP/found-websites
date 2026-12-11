@@ -1,5 +1,21 @@
 # Found Task Board
 
+## December 11 — FoundCo iPhone beta
+
+- [x] Register `app.foundco` and create the FoundCo App Store Connect listing.
+- [x] Configure Codemagic signing and upload the offline beta to internal TestFlight.
+- [x] Verify build 1 installs and opens on Shawn's iPhone.
+- [x] Upload build 2 with Face ID and an on-device notification test.
+- [x] Create FoundCo Testing with automatic distribution and add Shawn.
+- [x] Rebuild the app to open the live dashboard with automatic Codemagic builds (approved; replaces the offline test screen).
+- [ ] Verify the automatic build (build 3) reaches Shawn in TestFlight with no manual step or compliance prompt.
+- [ ] On Shawn's iPhone: password login, business switcher, camera photo + video, library upload, offline screen.
+- [ ] Face ID / Touch ID / password sign-in (team review first).
+- [ ] Top-notch native-quality camera for photos and video (team review first).
+- [ ] Fix email-link login so it returns to the app instead of Safari.
+- [ ] New-lead push notifications (needs a native build and Apple push setup).
+- [ ] Complete public release gates and separate Google Play organization enrollment. [Store audit](docs/foundco-store-readiness.md)
+
 ## December 5 — P0 security incident (OPEN)
 
 - [x] Correct seven misclassified test tenants; verify 40/40 owned by Shawn marked test.

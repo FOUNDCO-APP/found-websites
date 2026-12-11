@@ -1,10 +1,16 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import InstallPrompt from "./InstallPrompt"
+import { isFoundNativeApp } from "@/lib/nativeApp"
 
 export default function InstallButton() {
   const [open, setOpen] = useState(false)
+  const [inApp, setInApp] = useState(false)
+
+  // Already inside the FoundCo app: there is nothing to add to the Home Screen.
+  useEffect(() => { setInApp(isFoundNativeApp()) }, [])
+  if (inApp) return null
 
   return (
     <>
