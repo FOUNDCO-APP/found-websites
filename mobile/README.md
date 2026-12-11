@@ -1,0 +1,17 @@
+# FoundCo iPhone starter
+
+This is a Capacitor iOS project for `app.foundco`, the FoundCo app registered in Apple Developer. It bundles a local launch check. The first build can open without a connection and never connects to a customer site or service.
+
+## Run on a Mac
+
+Use Node.js 24 or newer and Xcode 27 or newer. In a terminal opened to this `mobile` folder, run:
+
+```sh
+npm ci
+npm run sync:ios
+npm run open:ios
+```
+
+In Xcode, select an iPhone simulator and run the **App** scheme. The simulation passes when the FoundCo launch check appears, including with the network off. For a real iPhone, select the FoundCo Apple developer team under **Signing & Capabilities**. Retain the bundle identifier `app.foundco`.
+
+Connect the dashboard only when an isolated test environment is agreed. Sign-in, camera, private save, upload recovery, and TestFlight distribution are separate steps.
