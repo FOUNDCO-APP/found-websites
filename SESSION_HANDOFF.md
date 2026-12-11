@@ -1,13 +1,21 @@
 # SESSION_HANDOFF.md - Current Truth
 
-## December 11 — Camera saves wait until the iPhone camera closes (website, app only)
+## December 11 — Camera saves: real cause found by team review (website)
 
-- Shawn's retest (11:44): the new dialog said "Some captures couldn't be saved", generic reason. So the new code ran, and his captures really were not saving on the phone (not capacity, not out of storage).
-- Likely cause (not proven on device): while the full-screen iPhone camera is open, the web page behind it is hidden and iOS can pause or cut off its storage work, so the save into on-phone storage failed or never finished.
-- Fix: while the camera is open, photos and videos stay as iPhone files. Once it closes, each one is read and saved, one at a time, then the iPhone copy is deleted. Captures that arrive late are handled the same way.
-- The generic message now ends with a short "Code: ..." so the next screenshot names the exact failure.
-- Not fixed: the dialog box sits at the top, under the status bar. Small layout follow-up.
-- Shawn's test: close and reopen FoundCo, take a photo and a short video, Done. Expect a short "Saving…" and then no dialog. If it still appears, send the screenshot with the code.
+- Shawn's 11:44 retest: the new dialog said "Some captures couldn't be saved", so photo and video really never saved on the phone.
+- Three independent reviewers ran: iPhone/handoff, save queue, and a review of the first attempted fix. Two of them independently found the same root cause:
+  - The iPhone camera's callbacks kept the first-moment snapshot of "is the save queue ready?". It is often not ready yet when the camera opens right away.
+  - So every save stopped silently and nothing ever retried it. After 60 s the dialog appeared.
+  - This also explains why one photo worked earlier in the day: that time the queue was already ready.
+- The first attempted fix (hold captures until the camera closes) was dropped. The reviewers found it could lose captures if the app crashed and could leave a black screen.
+- Fix: saves now read the live queue state (refs). While "Saving…" shows after Done, any capture still waiting is retried. The failure message ends with a "Code: ..." reason.
+- The shared save function changed slightly. In the website/PWA camera it reads the same values as before, now always the latest.
+- Follow-ups from the reviewers, not done:
+  - The native side can drop a video still being handed over after 12 s.
+  - Heavy memory use for big videos: several copies plus a full re-read and checksum.
+  - App start re-reads every stored capture.
+  - The dialog sits under the status bar.
+- Shawn's test after merge: close and reopen FoundCo, open the camera right away, take a photo and a short video, Done. Expect no dialog.
 
 ## December 11 — "Uploads not finished" after Done: second fix (website, app only)
 
