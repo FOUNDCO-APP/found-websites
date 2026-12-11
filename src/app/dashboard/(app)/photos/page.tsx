@@ -391,7 +391,6 @@ function PhotosPageInner() {
   const [lightroomSource, setLightroomSource] = useState<"current" | "album">("current")
   const [showCamera, setShowCamera] = useState(false)
   const [showAddOptions, setShowAddOptions] = useState(false)
-  const [showExistingPicker, setShowExistingPicker] = useState(false)
   const [placingPhoto, setPlacingPhoto] = useState<Photo | null>(null)
   const [destinations, setDestinations] = useState<PhotoDestination[] | null>(null)
   const [destinationsLoading, setDestinationsLoading] = useState(false)
@@ -1004,10 +1003,10 @@ function PhotosPageInner() {
   }
 
   async function handleUseExistingConfirm(ids: string[]) {
-    if (!activeAlbum || ids.length === 0) { setShowExistingPicker(false); return }
+    if (!activeAlbum || ids.length === 0) { setShowAddOptions(false); return }
     const albumId = activeAlbum.id
     setPhotos(prev => prev.map(p => ids.includes(p.id) ? { ...p, album_id: albumId } : p))
-    setShowExistingPicker(false)
+    setShowAddOptions(false)
     await Promise.all(ids.map(id =>
       fetch("/api/photos", {
         method: "PATCH",
@@ -1561,22 +1560,15 @@ function PhotosPageInner() {
         <UpgradeSheet onClose={() => setShowUpgrade(false)} />
       )}
 
-      {/* Add to project — choose how */}
+      {/* Add photos to a job/album: full-screen page */}
       {showAddOptions && activeAlbum && (
-        <AddToAlbumSheet
+        <AddPhotosPage
           album={activeAlbum}
+          photos={photos.filter(p => p.album_id !== activeAlbum.id)}
+          albums={albums}
           onTakePhoto={handleTakePhotoFromSheet}
           onUpload={handleUploadFromSheet}
-          onUseExisting={() => { setShowAddOptions(false); setShowExistingPicker(true) }}
           onClose={() => setShowAddOptions(false)}
-        />
-      )}
-
-      {/* Use an existing Found photo */}
-      {showExistingPicker && activeAlbum && (
-        <ExistingPhotoPicker
-          photos={photos.filter(p => p.album_id !== activeAlbum.id)}
-          onClose={() => setShowExistingPicker(false)}
           onConfirm={handleUseExistingConfirm}
         />
       )}
@@ -3476,7 +3468,7 @@ function UpgradeSheet({ onClose }: { onClose: () => void }) {
           ...TYPE.subhead, fontWeight: 700, cursor: "pointer", textAlign: "center",
           boxShadow: `0 0 28px ${SIGNAL_GREEN}33`,
         }}>
-          Upgrade to Pro â†’
+          Upgrade to Pro →
         </a>
         <button onClick={onClose} style={{ display: "block", width: "100%", marginTop: 12, padding: "13px 0", background: "none", border: "none", cursor: "pointer", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
           Maybe later
@@ -3486,98 +3478,54 @@ function UpgradeSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-// â”€â”€ Add to project sheet â”€â”€
-function AddToAlbumSheet({ album, onTakePhoto, onUpload, onUseExisting, onClose }: {
-  album: Album
-  onTakePhoto: () => void
-  onUpload: () => void
-  onUseExisting: () => void
-  onClose: () => void
-}) {
-  const context = albumContextLine(album)
-  const displayName = albumDisplayName(album, album.album_type === "job")
-  const options = [
-    {
-      label: "Take Photo",
-      sub: "Use your camera",
-      onClick: onTakePhoto,
-      primary: true,
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={FOUND_BLACK} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/>
-        </svg>
-      ),
-    },
-    {
-      label: "Choose from Library",
-      sub: "Upload from your device",
-      onClick: onUpload,
-      primary: false,
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/>
-        </svg>
-      ),
-    },
-    {
-      label: "Use photo from Found",
-      sub: "Pick one already in your library",
-      onClick: onUseExisting,
-      primary: false,
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>
-        </svg>
-      ),
-    },
-  ]
+// Add Photos: a full-screen page (no slide-up). Camera and Library at the
+// top; the owner's recent Found photos shown right on the page, newest first,
+// grouped by day, with Show more for older ones.
+const ADD_PHOTOS_PAGE_SIZE = 24
 
-  return (
-    <>
-      <div onClick={onClose} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.65)", zIndex: 60, backdropFilter: "blur(4px)" }}/>
-      <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 70, backgroundColor: "#101411", borderTop: "1px solid rgba(255,255,255,0.1)", borderRadius: "28px 28px 0 0", padding: "14px 24px calc(env(safe-area-inset-bottom, 0px) + 36px)" }}>
-        <div style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.15)", margin: "0 auto 22px" }}/>
-        <h3 style={{ margin: "0 0 8px", ...TYPE.title, color: "white", lineHeight: 1.08, overflowWrap: "anywhere" }}>Add photos to {displayName}</h3>
-        {context && (
-          <p style={{ margin: "0 0 22px", ...TYPE.subhead, fontWeight: 600, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.35 }}>
-            {context}
-          </p>
-        )}
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {options.map(opt => (
-            <button key={opt.label} onClick={opt.onClick} style={{
-              display: "flex", alignItems: "center", gap: 14, width: "100%",
-              padding: "14px 16px", borderRadius: 16, cursor: "pointer", textAlign: "left",
-              backgroundColor: opt.primary ? SIGNAL_GREEN : "rgba(255,255,255,0.06)",
-              border: opt.primary ? "none" : "1px solid rgba(255,255,255,0.1)",
-              boxShadow: opt.primary ? `0 0 24px ${SIGNAL_GREEN}33` : "none",
-            }}>
-              <div style={{
-                width: 40, height: 40, borderRadius: 12, flexShrink: 0,
-                display: "flex", alignItems: "center", justifyContent: "center",
-                backgroundColor: opt.primary ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.06)",
-              }}>
-                {opt.icon}
-              </div>
-              <div>
-                <div style={{ ...TYPE.subhead, fontWeight: 700, color: opt.primary ? FOUND_BLACK : "white" }}>{opt.label}</div>
-                <div style={{ ...TYPE.footnote, fontWeight: 400, color: opt.primary ? "rgba(0,0,0,0.6)" : `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{opt.sub}</div>
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-    </>
-  )
+function addPhotosDayGroup(createdAt: string, now: Date): string {
+  const d = new Date(createdAt)
+  if (Number.isNaN(d.getTime())) return "Earlier"
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const t = d.getTime()
+  if (t >= startOfToday) return "Today"
+  if (t >= startOfToday - 86_400_000) return "Yesterday"
+  if (t >= startOfToday - 6 * 86_400_000) return "This week"
+  return "Earlier"
 }
 
-// â”€â”€ Existing photo picker â”€â”€
-function ExistingPhotoPicker({ photos, onClose, onConfirm }: {
+function AddPhotosPage({ album, photos, albums, onTakePhoto, onUpload, onClose, onConfirm }: {
+  album: Album
   photos: Photo[]
+  albums: Album[]
+  onTakePhoto: () => void
+  onUpload: () => void
   onClose: () => void
   onConfirm: (ids: string[]) => void
 }) {
+  const usesJobs = album.album_type === "job"
+  const context = albumContextLine(album)
+  const displayName = albumDisplayName(album, usesJobs)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [visibleCount, setVisibleCount] = useState(ADD_PHOTOS_PAGE_SIZE)
+
+  useEffect(() => {
+    const previous = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = previous }
+  }, [])
+
+  const recent = [...photos].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
+  const shown = recent.slice(0, visibleCount)
+  const now = new Date()
+  const groups: { label: string; items: Photo[] }[] = []
+  for (const photo of shown) {
+    const label = addPhotosDayGroup(photo.created_at, now)
+    const last = groups[groups.length - 1]
+    if (last && last.label === label) last.items.push(photo)
+    else groups.push({ label, items: [photo] })
+  }
+  const albumNames = new Map(albums.map(a => [a.id, albumDisplayName(a, a.album_type === "job")]))
 
   function toggle(id: string) {
     setSelected(prev => {
@@ -3588,51 +3536,107 @@ function ExistingPhotoPicker({ photos, onClose, onConfirm }: {
     })
   }
 
+  const actionButton = (primary: boolean): React.CSSProperties => ({
+    flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10,
+    padding: "16px", borderRadius: 18, cursor: "pointer", textAlign: "left",
+    backgroundColor: primary ? SIGNAL_GREEN : "rgba(255,255,255,0.06)",
+    border: primary ? "none" : "1px solid rgba(255,255,255,0.1)",
+    color: primary ? FOUND_BLACK : "white",
+  })
+
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 80, backgroundColor: "#0B0F0D", display: "flex", flexDirection: "column" }}>
-      <div style={{ padding: "20px 20px 12px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <button onClick={onClose} style={{ background: "none", border: "none", color: "white", ...TYPE.body, cursor: "pointer" }}>Cancel</button>
-        <h3 style={{ margin: 0, ...TYPE.subhead, fontWeight: 700, color: "white" }}>Use photo from Found</h3>
+    <div role="dialog" aria-modal="true" aria-label={`Add photos to ${displayName}`} style={{ position: "fixed", inset: 0, zIndex: 80, backgroundColor: "#0B0F0D", display: "flex", flexDirection: "column" }}>
+      <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px", display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+        <button onClick={onClose} aria-label="Back" style={{ justifySelf: "start", display: "flex", alignItems: "center", gap: 4, minHeight: 44, padding: "0 4px", background: "none", border: "none", color: SIGNAL_GREEN, ...TYPE.body, fontWeight: 600, cursor: "pointer" }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          Back
+        </button>
+        <h2 style={{ margin: 0, ...TYPE.subhead, fontWeight: 700, color: "white" }}>Add Photos</h2>
         <button
           onClick={() => onConfirm(Array.from(selected))}
           disabled={selected.size === 0}
-          style={{ background: "none", border: "none", color: selected.size ? SIGNAL_GREEN : "rgba(255,255,255,0.25)", ...TYPE.body, fontWeight: 700, cursor: selected.size ? "pointer" : "default" }}
+          style={{ justifySelf: "end", minHeight: 44, padding: "0 4px", background: "none", border: "none", color: selected.size ? SIGNAL_GREEN : "rgba(255,255,255,0.25)", ...TYPE.body, fontWeight: 700, cursor: selected.size ? "pointer" : "default" }}
         >
           Add{selected.size ? ` (${selected.size})` : ""}
         </button>
       </div>
-      <div style={{ flex: 1, overflowY: "auto", padding: "0 12px 32px" }}>
-        {photos.length === 0 ? (
-          <div style={{ paddingTop: 80, textAlign: "center", ...TYPE.footnote, color: "rgba(255,255,255,0.3)" }}>
-            No other photos yet. Take or upload one instead.
+
+      <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: "20px 16px calc(env(safe-area-inset-bottom, 0px) + 32px)" }}>
+        <h3 style={{ margin: "0 0 4px", ...TYPE.title, color: "white", lineHeight: 1.1, overflowWrap: "anywhere" }}>{displayName}</h3>
+        {context && (
+          <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 500, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{context}</p>
+        )}
+
+        <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
+          <button onClick={onTakePhoto} style={actionButton(true)}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span style={{ ...TYPE.subhead, fontWeight: 700 }}>Camera</span>
+          </button>
+          <button onClick={onUpload} style={actionButton(false)}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
+            <span style={{ ...TYPE.subhead, fontWeight: 700 }}>Library</span>
+          </button>
+        </div>
+
+        <h3 style={{ margin: "28px 0 4px", ...TYPE.headline, color: "white" }}>Recent photos</h3>
+        <p style={{ margin: "0 0 12px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+          Tap the ones you took for this {usesJobs ? "job" : "album"}.
+        </p>
+
+        {recent.length === 0 ? (
+          <div style={{ padding: "28px 16px", borderRadius: 16, border: "1px dashed rgba(255,255,255,0.14)", textAlign: "center", ...TYPE.subhead, fontWeight: 500, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.4 }}>
+            Photos you take with the FoundCo camera show up here.
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
-            {photos.map(p => {
-              const isSelected = selected.has(p.id)
-              return (
-                <button key={p.id} onClick={() => toggle(p.id)} style={{ position: "relative", aspectRatio: "1", padding: 0, border: "none", borderRadius: 8, overflow: "hidden", cursor: "pointer" }}>
-                  {isVideoMedia(p.url, p.mime_type) ? (
-                    <video src={p.url} muted playsInline preload="metadata" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                  )}
-                  <div style={{ position: "absolute", inset: 0, backgroundColor: isSelected ? `${SIGNAL_GREEN}48` : "transparent", transition: "background-color 0.12s ease" }} />
-                  <div style={{
-                    position: "absolute", top: 6, right: 6, width: 20, height: 20, borderRadius: "50%",
-                    border: `2px solid ${isSelected ? SIGNAL_GREEN : "rgba(255,255,255,0.6)"}`,
-                    backgroundColor: isSelected ? SIGNAL_GREEN : "rgba(0,0,0,0.35)",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                  }}>
-                    {isSelected && (
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                    )}
-                  </div>
-                </button>
-              )
-            })}
-          </div>
+          <>
+            {groups.map(group => (
+              <div key={group.label} style={{ marginBottom: 16 }}>
+                <p style={{ margin: "0 0 8px", ...TYPE.caption, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{group.label}</p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
+                  {group.items.map(p => {
+                    const isSelected = selected.has(p.id)
+                    const otherAlbum = p.album_id ? albumNames.get(p.album_id) : null
+                    return (
+                      <button key={p.id} onClick={() => toggle(p.id)} aria-pressed={isSelected} aria-label={otherAlbum ? `Photo in ${otherAlbum}` : "Photo"} style={{ position: "relative", aspectRatio: "1", padding: 0, border: "none", borderRadius: 8, overflow: "hidden", cursor: "pointer", backgroundColor: "rgba(255,255,255,0.05)" }}>
+                        {isVideoMedia(p.url, p.mime_type) ? (
+                          <video src={p.url} muted playsInline autoPlay loop preload="auto" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                        )}
+                        <div style={{ position: "absolute", inset: 0, backgroundColor: isSelected ? `${SIGNAL_GREEN}48` : "transparent", transition: "background-color 0.12s ease" }} />
+                        {otherAlbum && (
+                          <span style={{ position: "absolute", left: 4, right: 4, bottom: 4, padding: "2px 6px", borderRadius: 6, backgroundColor: "rgba(0,0,0,0.6)", color: "white", fontSize: 10, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textAlign: "left" }}>
+                            In {otherAlbum}
+                          </span>
+                        )}
+                        <div style={{
+                          position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: "50%",
+                          border: `2px solid ${isSelected ? SIGNAL_GREEN : "rgba(255,255,255,0.7)"}`,
+                          backgroundColor: isSelected ? SIGNAL_GREEN : "rgba(0,0,0,0.35)",
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                        }}>
+                          {isSelected && (
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                          )}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+            {recent.length > visibleCount && (
+              <button onClick={() => setVisibleCount(c => c + ADD_PHOTOS_PAGE_SIZE)} style={{ display: "block", width: "100%", marginTop: 4, padding: "14px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.12)", backgroundColor: "rgba(255,255,255,0.04)", color: "white", ...TYPE.subhead, fontWeight: 700, cursor: "pointer" }}>
+                Show more
+              </button>
+            )}
+            {selected.size > 0 && Array.from(selected).some(id => recent.find(p => p.id === id)?.album_id) && (
+              <p style={{ margin: "12px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+                Photos marked &ldquo;In&rdquo; another {usesJobs ? "job" : "album"} will move to this one.
+              </p>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -3674,7 +3678,7 @@ function ShareSheet({ album, siteSlug, customDomain, usesJobs, copied, onShare, 
           ...TYPE.subhead, fontWeight: 700, cursor: "pointer",
           boxShadow: `0 0 24px ${SIGNAL_GREEN}33`,
         }}>
-          {copied ? "Link Copied âœ“" : "Copy & Share Link"}
+          {copied ? "Link Copied ✓" : "Copy & Share Link"}
         </button>
       </div>
     </>

@@ -1,5 +1,20 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 11 — Full-screen pages instead of slide-ups, stage 1 (website)
+
+- Shawn: Pass 2 is "a lot faster, working great." He then asked the team about the slide-up that opens when adding photos to a job. Written team round, Jony and Steve leading (all role views written by one assistant).
+- Shawn approved going further than the team: no slide-ups anywhere in the dashboard. Tasks become full-screen pages. Small confirmations become a FoundCo-branded centered pop-up, never the iPhone system one. Rule recorded in DESIGN_DECISIONS.md; rolled out in stages.
+- Stage 1 built:
+  - New full-screen **Add Photos** page for jobs/albums replaces the slide-up and the separate picker: Back, title, Add (n); Camera and Library buttons; **Recent photos** right on the page, newest first, grouped Today / Yesterday / This week / Earlier, 24 at a time with **Show more**.
+  - Photos already in this job are hidden. Photos in another job show "In <job name>", with a note that adding moves them.
+  - First-time empty state: "Photos you take with the FoundCo camera show up here."
+  - Video squares now play a real frame instead of showing blank.
+  - New branded confirm pop-up (`useFoundConfirm`) now used for Remove location and Remove team member (they used the iPhone system dialog).
+  - Fixed garbled text: Share button's checkmark after copying, "Upgrade to Pro" arrow, and a dash in testimonials on Cinematic client websites.
+- Not changed: the admin billing page (Shawn-only) still uses the system dialog; it goes with stage 5.
+- Verified: TypeScript and production build pass. Not tested on an iPhone; the new page was not viewed in a browser.
+- Shawn's test after merge: open a job, tap the green add button. Expect a full page (not a slide-up) with Camera, Library and your recent photos. Tap two photos, tap Add (2), confirm they appear in the job. Try Show more. Remove a test location: expect the FoundCo pop-up.
+
 ## December 11 — Tabs open without a spinner (website, Pass 2)
 
 - Shawn confirmed Pass 1 on his iPhone: the spinner is dead center. He then asked for no spinner and smooth, fast pages (Pass 2, already approved).

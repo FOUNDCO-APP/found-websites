@@ -1,3 +1,13 @@
+## December 11 — No slide-ups in the dashboard (Approved by Shawn)
+
+After a written team round (Jony and Steve leading; all role views written by one assistant), Shawn approved this rule for the owner dashboard, the same direction as Mambo Studio:
+- No slide-up sheets. Any task (choosing, browsing, filling in) opens as a full-screen page with a Back button, like iPhone Settings.
+- Short yes/no confirmations use a small, centered, FoundCo-branded pop-up (`useFoundConfirm` in `src/components/dashboard/FoundConfirm.tsx`). Never the system or iPhone dialog (`window.confirm` / `alert`).
+- Everything is FoundCo branded; no native iOS-looking sheets.
+- The app's three jobs come first: getting quotes in, taking pictures, updating the website.
+
+Rollout in stages (team call): 1) Add Photos to a job, done Dec 11. 2) The rest of Photos plus the camera/upload chooser in the bottom bar. 3) Leads and Estimates. 4) Edit My Site. 5) Everything else (Contacts, People, Marketing, Home, plan upgrade, install prompt).
+
 ## November 30 — Full-display camera stage and usable zooms (Approved locally)
 
 After visible independent design/product/engineering review, Shawn approves using

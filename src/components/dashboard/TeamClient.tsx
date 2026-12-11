@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
 import { GREEN, BLACK, TYPE, TEXT_OPACITY } from "@/lib/dashboard/typography"
 import { inviteWorker, revokeWorker, getTeamMembers, type TeamMember } from "@/app/dashboard/(app)/team/actions"
 
@@ -10,6 +11,7 @@ export default function TeamClient({ initialMembers }: { initialMembers: TeamMem
   const [inviting, setInviting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const { confirm: foundConfirm, confirmElement } = useFoundConfirm()
 
   function showToast(msg: string) {
     setToast(msg)
@@ -35,7 +37,7 @@ export default function TeamClient({ initialMembers }: { initialMembers: TeamMem
   }
 
   async function handleRevoke(id: string) {
-    if (!confirm("Remove this person's access?")) return
+    if (!(await foundConfirm({ title: "Remove this person's access?", message: "They lose access to your business right away.", confirmLabel: "Remove access", cancelLabel: "Keep access", destructive: true }))) return
     const result = await revokeWorker(id)
     if ("error" in result) {
       setError(result.error)
@@ -64,6 +66,7 @@ export default function TeamClient({ initialMembers }: { initialMembers: TeamMem
 
   return (
     <main style={{ padding: "28px 20px 60px" }}>
+      {confirmElement}
       <h1 style={{ margin: "0 0 6px", ...TYPE.largeTitle, color: "white" }}>Team</h1>
       <p style={{ margin: "0 0 28px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
         Add crew members who can capture job photos. They can't see your leads, contacts, estimates, or edit your website.

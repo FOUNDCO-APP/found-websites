@@ -264,7 +264,7 @@ export default function CinematicLayout({ company, activeAddons, primaryCTA, sec
               <div className="w-10 h-1 mx-auto mt-10 mb-6" style={{ backgroundColor: primary }} />
               <p className="text-sm font-black uppercase tracking-widest" style={{ color: "#999999" }}>
                 {testimonials[0].name}
-                {testimonials[0].role ? ` â€” ${testimonials[0].role}` : ""}
+                {testimonials[0].role ? ` — ${testimonials[0].role}` : ""}
               </p>
             </div>
           </InView>

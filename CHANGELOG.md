@@ -1,3 +1,9 @@
+## 2026-12-11 — Full-screen Add Photos page; branded confirm pop-up (no-slide-up rule, stage 1)
+
+- `photos/page.tsx`: `AddToAlbumSheet` + `ExistingPhotoPicker` replaced by full-screen `AddPhotosPage` (Camera/Library, Recent photos grouped by day, Show more in 24s, "In <job>" labels, autoplay video thumbnails).
+- New `src/components/dashboard/FoundConfirm.tsx` (`useFoundConfirm`); Locations and Team use it instead of `window.confirm`.
+- Fixed garbled characters in photos page (Share checkmark, Upgrade arrow) and `CinematicLayout` testimonial dash.
+
 ## 2026-12-11 — Edit My Site opens faster
 
 - `site/page.tsx`: owner check, admin check, config, photos, media, add-ons and imported stock photos load in one parallel step (was three sequential steps). Workers are still redirected before anything renders.
