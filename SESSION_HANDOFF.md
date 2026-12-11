@@ -1,6 +1,19 @@
 # SESSION_HANDOFF.md - Current Truth
 
-## December 11 — Full-screen pages instead of slide-ups, stage 1 (website)
+## December 11 — Jobs: one tile for new or continue, full-screen New Job (website)
+
+- Stage 1 (full-screen Add Photos, branded pop-up) is live via PR #23. Shawn tested it on his iPhone and asked for five changes; team round held (Jony and Steve leading, role views written by one assistant). Shawn approved all five plus an iOS Settings-style header.
+- Built:
+  1. Home tile "Start Job" is now **Jobs** ("New or continue"). It opens the Jobs list: big green **+ New Job** on top, "Your jobs" below; tap a job to continue it.
+  2. **New Job** opens its own full-screen page, so the keyboard never covers the job list.
+  3. Home shows **Continue: [job]** for the job worked on most recently in the last 14 days (new photos or newly created).
+  4. One word per business: Jobs or Projects, by industry, in these screens.
+  5. Add Photos: the top-right "Add (5)" is gone. A full-width green button **Add 5 photos to Test Job** appears at the bottom once photos are selected.
+  - Header on Add Photos and New Job: back arrow only (no "Back" word), page title centered.
+- Verified: TypeScript and production build pass. Not viewed in a browser or on an iPhone.
+- Shawn's test after merge: on Home tap Jobs, then + New Job, type a name, Create. Expect Add Photos to open; select photos and tap the green bottom button. Go back Home and check the Continue row opens that job.
+
+## December 11 — Full-screen pages instead of slide-ups, stage 1 (website, live via PR #23)
 
 - Shawn: Pass 2 is "a lot faster, working great." He then asked the team about the slide-up that opens when adding photos to a job. Written team round, Jony and Steve leading (all role views written by one assistant).
 - Shawn approved going further than the team: no slide-ups anywhere in the dashboard. Tasks become full-screen pages. Small confirmations become a FoundCo-branded centered pop-up, never the iPhone system one. Rule recorded in DESIGN_DECISIONS.md; rolled out in stages.

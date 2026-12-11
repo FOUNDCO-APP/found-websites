@@ -51,6 +51,7 @@ type Props = {
   smartNextStep: SmartNextStep | null
   hasContacts: boolean
   includedToolPrompt?: React.ReactNode
+  continueJob?: { id: string; name: string } | null
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -196,7 +197,7 @@ function LeadsSheet({ leads, newCount, industry, onClose }: { leads: RecentLead[
 export default function HomeClient({
   businessName, greeting, newCount, totalCount,
   topName, topCreatedAt,
-  siteSlug, customDomain, isActive, recentLeads, lastPhotoAt, industry, smartNextStep, hasContacts, includedToolPrompt,
+  siteSlug, customDomain, isActive, recentLeads, lastPhotoAt, industry, smartNextStep, hasContacts, includedToolPrompt, continueJob,
 }: Props) {
   const [showSheet, setShowSheet]   = useState(false)
   const [copied,    setCopied]      = useState(false)
@@ -381,7 +382,7 @@ export default function HomeClient({
           {/* Context tile */}
           {tile2 === "job" && (
             <Link
-              href="/photos?tab=jobs&new=1"
+              href="/photos?tab=jobs"
               style={{
                 flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between",
                 padding: "20px 18px 18px", borderRadius: 24, minHeight: 118,
@@ -395,8 +396,8 @@ export default function HomeClient({
                 <path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/>
               </svg>
               <div>
-                <div style={{ fontSize: "0.9375rem", fontWeight: 700, color: "white", marginBottom: 3 }}>Start Job</div>
-                <div style={{ fontSize: "0.75rem", fontWeight: 400, color: "rgba(255,255,255,0.38)", lineHeight: 1.4 }}>Customer, photos, estimate</div>
+                <div style={{ fontSize: "0.9375rem", fontWeight: 700, color: "white", marginBottom: 3 }}>{homeAlbumLabel?.plural ?? "Jobs"}</div>
+                <div style={{ fontSize: "0.75rem", fontWeight: 400, color: "rgba(255,255,255,0.38)", lineHeight: 1.4 }}>New or continue</div>
               </div>
             </Link>
           )}
@@ -472,6 +473,24 @@ export default function HomeClient({
           )}
 
         </div>
+        {usesJobWorkflow && continueJob && (
+          <Link
+            href={`/photos?album=${encodeURIComponent(continueJob.id)}`}
+            style={{
+              marginTop: 10, display: "flex", alignItems: "center", gap: 12,
+              padding: "14px 16px", borderRadius: 18, minHeight: 52,
+              backgroundColor: "rgba(50,208,116,0.08)", border: "1px solid rgba(50,208,116,0.22)",
+              textDecoration: "none",
+            }}
+          >
+            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "0.9375rem", fontWeight: 700, color: "white" }}>
+              <span style={{ color: GREEN }}>Continue:</span> {continueJob.name}
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </Link>
+        )}
       </div>
 
       {/* ── ROW 2 — My Contacts + Edit My Site ── */}

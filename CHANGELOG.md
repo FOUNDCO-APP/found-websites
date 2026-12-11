@@ -1,3 +1,11 @@
+## 2026-12-11 — Jobs tile, full-screen New Job, Continue shortcut, bottom Add button
+
+- Home: the "Start Job" tile is now "Jobs" (or the industry word, e.g. Projects) with "New or continue", and opens the Jobs list instead of a new-job form. A "Continue: <job>" row appears under the tiles for the job worked on most recently in the last 14 days (newest job photo or newest job).
+- Photos > Jobs: the inline New Job form is gone. A solid green "+ New Job" button opens a new full-screen `NewJobPage` (labels above fields, bottom Create button). The list has a "Your jobs" heading.
+- New shared `FullScreenHeader`: back arrow only (no word "Back") and the page title centered. Used by Add Photos and New Job.
+- Add Photos: top-right "Add (n)" removed; a full-width green bottom button "Add n photos to <job>" appears once something is selected.
+- Job wording follows the business's word (Job/Project) in Add Photos, the photos heading, job details and the website-visibility card.
+
 ## 2026-12-11 — Full-screen Add Photos page; branded confirm pop-up (no-slide-up rule, stage 1)
 
 - `photos/page.tsx`: `AddToAlbumSheet` + `ExistingPhotoPicker` replaced by full-screen `AddPhotosPage` (Camera/Library, Recent photos grouped by day, Show more in 24s, "In <job>" labels, autoplay video thumbnails).
