@@ -1,3 +1,9 @@
+## December 11 — Native camera fixed; test box removed
+
+- Root cause: the Capacitor plugin proxy was returned from an async function, so JavaScript treated it as a promise and waited forever. Fixed in src/lib/nativeCamera.ts.
+- Shawn confirmed the native camera opens and a photo uploads.
+- Removed the temporary diagnostic box and the 8-second fallback (it misfired while the native camera was open). Team-approved next native build: native video, top label, "camera is open" signal, app links.
+
 ## December 11 — Camera diagnostic in the iPhone app (temporary)
 
 - Shawn's test: the camera in the FoundCo app opened the old web camera with a black picture. iPhone Settings > FoundCo has no Camera row, so the app never asked for camera permission (neither native nor web).

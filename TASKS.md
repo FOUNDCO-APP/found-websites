@@ -23,7 +23,8 @@
 - [ ] Make Codemagic number builds from the latest TestFlight build + 1 (Apple rejects duplicate numbers), so Xcode Cloud (25 free hours/month) or Xcode on the MacBook can upload too. Bundle into the next native build; until then, only Codemagic uploads to TestFlight.
 - [ ] Keep only one automatic builder (Codemagic for now); Xcode Cloud as backup when Codemagic queues are long.
 - [ ] Official sign-in, Step 1 (approved Dec 11, website only): 6-digit email code typed in the app, forgot password fully in the app, live checklist on the new-password screen. Built on PR; Shawn tests on his phone after it goes live.
-- [ ] Native camera not opening in the app (no Camera permission row in Settings): diagnose with the temporary on-screen diagnostic, fix, then remove the diagnostic.
+- [x] Native camera not opening in the app: fixed (plugin proxy treated as a promise); diagnostic removed.
+- [ ] Next native build (one bundle): native video (1080p, 4K option), top label shows job name or nothing (not "Saving to Photos"), "camera is open" signal to the website, email links open the app. Then Face ID sign-in.
 - [ ] Official sign-in, Step 2 (approved Dec 11, next native build): email links open the app (Universal Links: apple-app-site-association on my.foundco.app + Associated Domains in the app), iPhone Passwords save/fill inside the app, then Face ID sign-in.
 - [ ] Later, separate decision: Sign in with Apple, passkeys.
 - [ ] New-lead push notifications (needs a native build and Apple push setup).

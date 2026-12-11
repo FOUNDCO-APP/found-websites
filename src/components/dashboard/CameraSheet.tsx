@@ -8,8 +8,7 @@ import { createCameraProfileGuard, createProfiledRecorder, recordingMime, record
 import { verifyCameraOrientation, verifyRecordedOrientation, type OrientationResult } from "@/lib/cameraOrientation"
 import { CAMERA_ZOOM_LEVELS, supportsHardwareZoom, appliedZoomMatches, readZoomState, type CameraZoomLevel } from "@/lib/cameraZoom"
 import { useUploadStatus, getUploadAttentionLabel, getQueueErrorLabel } from "@/components/dashboard/UploadStatusProvider"
-import { isNativeCameraAvailable, openNativeCamera, readNativePhoto, deleteNativePhoto, pingNativeCamera } from "@/lib/nativeCamera"
-import { isFoundNativeApp } from "@/lib/nativeApp"
+import { isNativeCameraAvailable, openNativeCamera, readNativePhoto, deleteNativePhoto } from "@/lib/nativeCamera"
 
 type AspectRatio = "16:9" | "4:3" | "1:1"
 type CameraMode = "photo" | "video"
@@ -121,25 +120,6 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   const [shutterFlash, setFlash]  = useState(false)
   const [ready, setReady]         = useState(false)
   const [error, setError]         = useState<string | null>(null)
-  // TEMPORARY test-app diagnostic (FoundCo iPhone app only): shows why the camera
-  // can't open so Shawn can screenshot it. Remove once the native camera is proven.
-  const inFoundApp = useRef(false)
-  const [diag, setDiag] = useState<string[]>([])
-  function note(line: string) {
-    if (!inFoundApp.current) return
-    setDiag(list => [...list.slice(-11), line])
-  }
-  useEffect(() => {
-    inFoundApp.current = isFoundNativeApp()
-    if (!inFoundApp.current) return
-    const cap = (window as unknown as { Capacitor?: { PluginHeaders?: { name: string }[]; isNativePlatform?: () => boolean } }).Capacitor
-    const names = Array.isArray(cap?.PluginHeaders) ? cap!.PluginHeaders!.map(h => h.name).join(", ") : "none"
-    setDiag([
-      `App bridge: ${cap ? "yes" : "no"} · native: ${cap?.isNativePlatform?.() ? "yes" : "no"}`,
-      `Plugins: ${names || "none"}`,
-      `Native camera: ${isNativeCameraAvailable() ? "found" : "not found"}`,
-    ])
-  }, [])
   const [statusTick, setStatusTick] = useState(0)
   const statusNow = Date.now()
 
@@ -383,27 +363,20 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       const videoConstraints = { facingMode: facing, width: { ideal: 4096 }, height: { ideal: 3072 } }
       let stream: MediaStream
       if (!navigator.mediaDevices?.getUserMedia) {
-        note("Web camera: not available in this view")
         if (alive) setError("The camera isn’t available here. Close and try again.")
         return
       }
-      note("Web camera: asking for access…")
-      const waiting = setTimeout(() => { if (alive) note("Web camera: still waiting after 6s (no answer)") }, 6000)
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: true })
       } catch {
         try {
           stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false })
         } catch (cameraError) {
-          clearTimeout(waiting)
-          note(`Web camera failed: ${cameraError instanceof DOMException ? cameraError.name : ""} ${cameraError instanceof Error ? cameraError.message : String(cameraError)}`)
           if (alive) setError(cameraError instanceof DOMException && cameraError.name === "NotAllowedError" ? blockedCameraMessage() : "Camera couldn’t start. Try opening the camera again.")
           return
         }
       }
 
-      clearTimeout(waiting)
-      note("Web camera: started")
       if (!alive) { stream.getTracks().forEach(t => t.stop()); return }
       streamRef.current = stream
       if (videoRef.current) videoRef.current.srcObject = stream
@@ -755,24 +728,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   useEffect(() => {
     if (nativeSession !== "open" || nativeStarted.current) return
     nativeStarted.current = true
-    note("Opening native camera…")
     ;(async () => {
-      // Temporary diagnostic: prove the app can answer at all, then report each step of opening.
-      if (inFoundApp.current) {
-        const answered = await Promise.race([
-          pingNativeCamera().then(() => "answered", error => `error ${error instanceof Error ? error.message : String(error)}`),
-          new Promise<string>(resolve => setTimeout(() => resolve("no answer after 4s"), 4000)),
-        ])
-        note(`Bridge check: ${answered}`)
-      }
-      // Safety net: if the native camera hasn't answered in 8 seconds, use the web camera instead
-      // so the owner is never left on a black screen. A late native answer is then ignored.
-      let abandoned = false
-      const silence = setTimeout(() => {
-        abandoned = true
-        note("Open: no answer after 8s – using the web camera")
-        if (mounted.current) setNativeSession("idle")
-      }, 8000)
       try {
         const result = await openNativeCamera({ destinationLabel }, photo => {
           nativeReads.current++
@@ -786,9 +742,8 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
             // A photo that couldn't be handed over keeps its iPhone copy.
             .catch(() => { if (mounted.current) setCaptureError("A photo couldn’t be saved. Try again.") })
             .finally(() => { nativeReads.current-- })
-        }, step => note(`Step: ${step}`))
-        clearTimeout(silence)
-        if (!mounted.current || abandoned) return
+        })
+        if (!mounted.current) return
         if (result.switchTo === "video") {
           applyMode("video")
           setNativeSession("idle")
@@ -797,14 +752,10 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
           setNativeSession("finishing")
         }
       } catch (nativeError) {
-        clearTimeout(silence)
-        if (abandoned) return
-        // Permission off or camera unavailable: say why, then fall back to the web camera.
-        const message = nativeError instanceof Error ? nativeError.message : String(nativeError)
+        // Permission off: say how to fix it. Either way, fall back to the web camera.
         const code = (nativeError as { code?: string } | null)?.code
-        note(`Native camera failed: ${code ? code + " – " : ""}${message}`)
         if (mounted.current) {
-          if (code === "PERMISSION_DENIED") setCaptureError(message)
+          if (code === "PERMISSION_DENIED") setCaptureError(nativeError instanceof Error ? nativeError.message : "Camera access is off. Turn it on in Settings > FoundCo > Camera.")
           setNativeSession("idle")
         }
       }
@@ -908,12 +859,6 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
           <div className="camera-crop-guide" aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", display: mode === "photo" ? "flex" : "none", border: "1px solid rgba(255,255,255,0.35)" }} />
         </div>
       </div>
-
-      {diag.length > 0 && (
-        <div data-camera-diagnostic style={{ position: "absolute", left: 12, right: 12, top: "calc(max(env(safe-area-inset-top, 0px), 20px) + 56px)", zIndex: 45, padding: "8px 10px", borderRadius: 10, backgroundColor: "rgba(0,0,0,0.72)", color: "#9EF0B8", fontSize: 11, lineHeight: 1.5, fontFamily: "ui-monospace, Menlo, monospace", pointerEvents: "none", wordBreak: "break-word" }}>
-          {diag.map((line, i) => <div key={i}>{line}</div>)}
-        </div>
-      )}
 
       {/* Shutter flash */}
       {shutterFlash && <div style={{ position: "absolute", inset: 0, backgroundColor: "white", zIndex: 50, pointerEvents: "none" }} />}
