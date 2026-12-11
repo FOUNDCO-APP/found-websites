@@ -2,7 +2,7 @@
 
 ## December 11 — FoundCo iPhone beta
 
-The iPhone work lives on `mobile/foundco-ios`. Start with the current [handoff](SESSION_HANDOFF.md), then use the [mobile runbook](mobile/README.md) for TestFlight and the [store audit](docs/foundco-store-readiness.md) for scope and release gates. The live web app continues on `main`.
+The iPhone app lives in `mobile/` on `main`. It opens the live `my.foundco.app` dashboard, so website releases reach the app instantly; only changes under `mobile/` start a new TestFlight build (automatically, via Codemagic). Read the current [handoff](SESSION_HANDOFF.md), the [mobile runbook](mobile/README.md) and the [store audit](docs/foundco-store-readiness.md).
 
 ## November 30 — Full-display camera live; iPhone acceptance pending
 

@@ -2,12 +2,19 @@
   "appId": "app.foundco",
   "appName": "FoundCo",
   "webDir": "www",
-  "plugins": {
-    "LocalNotifications": {
-      "presentationOptions": [
-        "banner",
-        "list"
-      ]
-    }
+  "backgroundColor": "#080A09",
+  "appendUserAgent": "FoundCoApp/1",
+  "server": {
+    "url": "https://my.foundco.app",
+    "allowNavigation": [
+      "my.foundco.app",
+      "foundco.app",
+      "*.foundco.app"
+    ],
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": true
   }
 }

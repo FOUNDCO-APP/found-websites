@@ -1,20 +1,29 @@
-# FoundCo iPhone starter
+# FoundCo iPhone app
 
-This is a Capacitor iOS project for `app.foundco`, the FoundCo app registered in Apple Developer. It bundles offline device checks for Face ID and an on-device notification. The notification is scheduled by the iPhone. Both checks run without an account or a network connection.
+A Capacitor app for `app.foundco` (seller: Found Co Apps LLC). It opens the live dashboard at `https://my.foundco.app`, the same way Mambo Studio works.
 
-## Build in Codemagic
+## How updates work
 
-1. In Codemagic, open **found-websites** and select **Start new build**. Use `mobile/foundco-ios` and **FoundCo iPhone to TestFlight**.
-2. After Apple processes the upload, check **FoundCo** in TestFlight on your iPhone. The **FoundCo Testing** internal group has automatic distribution enabled and includes Shawn. The build from `f437e39` is the first check of this setup. Codemagic reported success. Automatic delivery on the iPhone still needs confirmation.
-3. Update the app, open it, and try **Test Face ID** and **Schedule a test notification**. Allow notifications if iOS asks and check for the alert after about five seconds.
+- **Website updates (most changes):** publish FoundCo as usual. The app shows the live site, so changes appear in the app right away. No new build, no TestFlight step.
+- **App updates (rare):** anything under `mobile/` or `codemagic.yaml` (permissions, native features, icon). When that reaches `main`, Codemagic builds automatically and uploads to TestFlight. The **FoundCo Testing** internal group has automatic distribution, so the update shows up in TestFlight on its own after Apple processes it.
 
-The existing Apple team connection (**Mambo Studio ASC**) and the App Store signing profile for `app.foundco` are already in Codemagic. The workflow uploads for internal testing only. The current offline app declares its encryption status in the build. Recheck the declaration before enabling connected features.
+If an app change does not start a build, check in Codemagic that the `found-websites` app has a GitHub webhook (app settings, **Webhooks**).
 
-If the update is missing, check that the newest build finished processing in App Store Connect and is eligible for the automatic group. Avoid removing and re-inviting testers during routine updates.
+## Accounts
+
+The app uses the same login, business switcher and protections as the website. All of Shawn's test businesses work as they do on the web. Paying clients are unaffected, and the internal TestFlight build can only be installed by invited testers. Use password login in the app for now: email links open Safari instead of the app.
+
+## What is in the app
+
+- Opens `my.foundco.app`; branded offline screen (`www/offline.html`) with Try again.
+- Camera, microphone, photo library and Face ID permission text in `ios/App/App/Info.plist`.
+- `@capgo/capacitor-native-biometric` for the upcoming Face ID / Touch ID sign-in.
+- iPhone only, portrait only.
+- The app adds `FoundCoApp/1` to its user agent; the dashboard uses it (`src/lib/nativeApp.ts`) to hide the Add to Home Screen prompt.
 
 ## Run on a Mac (optional)
 
-Use Node.js 24 or newer and Xcode 27 or newer. In a terminal opened to this `mobile` folder, run:
+Use Node.js 24+ and a current Xcode. In this `mobile` folder:
 
 ```sh
 npm ci
@@ -22,12 +31,6 @@ npm run sync:ios
 npm run open:ios
 ```
 
-In Xcode, select an iPhone simulator and run the **App** scheme. The simulation passes when the FoundCo device checks appear, including with the network off. For a real iPhone, select the FoundCo Apple developer team under **Signing & Capabilities**. Retain the bundle identifier `app.foundco`.
-
-## Protect live client accounts
-
-For the first connected build, use the existing Audio Pro and HVAC test businesses through a read-only beta service. The service must verify the existing owner, allow only those two business IDs, and recheck their test status on every read. Keep live client records, uploads, notifications, payment flows, and production credentials outside the phone build.
-
-Sign-in, camera, private save, upload recovery, and TestFlight distribution are separate steps.
+Run the **App** scheme. Keep the bundle identifier `app.foundco`.
 
 See the [store readiness audit](../docs/foundco-store-readiness.md) and the [current handoff](../SESSION_HANDOFF.md).

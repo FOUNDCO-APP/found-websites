@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { isFoundNativeApp } from "@/lib/nativeApp"
 
 type Platform = "ios" | "android" | "desktop" | null
 
@@ -15,6 +16,7 @@ function getPlatform(): Platform {
 function isStandalone(): boolean {
   if (typeof window === "undefined") return false
   return (
+    isFoundNativeApp() ||
     window.matchMedia("(display-mode: standalone)").matches ||
     ("standalone" in window.navigator && (window.navigator as { standalone?: boolean }).standalone === true)
   )

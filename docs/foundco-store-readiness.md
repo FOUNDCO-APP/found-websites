@@ -4,11 +4,15 @@ December 11, 2026. FoundCo runs at **FoundCo.app**. App Store Connect shows the 
 
 ## What works now
 
-The web app, dashboard, and customer sites run on the existing FoundCo platform. The iPhone starter is a Capacitor project on `mobile/foundco-ios`. Codemagic builds it for internal TestFlight. Shawn installed and opened the first offline build on an iPhone. The second offline build adds Face ID and an on-device notification test. See the [current handoff](../SESSION_HANDOFF.md) for what still needs device verification and the [mobile runbook](../mobile/README.md) to start a build.
+The web app, dashboard, and customer sites run on the existing FoundCo platform. The iPhone app in `mobile/` opens the live dashboard at my.foundco.app, so website releases reach it instantly. Codemagic builds and uploads to internal TestFlight automatically when app code changes on `main`. See the [mobile runbook](../mobile/README.md) and the [current handoff](../SESSION_HANDOFF.md).
 
-## Connected beta and client isolation
+## Accounts and client safety
 
-The first connected build should use the existing owner login and the existing Audio Pro and HVAC test businesses. Keep the first switcher read-only. Verify direct ownership, the two approved businesses, and their active test status whenever the endpoint serves a result. Keep client data, writes, and production credentials outside the beta. Keep the current web app available and prioritize shared reliability and security work over discretionary PWA features. Server-sent push, camera capture, private uploads, interrupted upload recovery, and playback need their own verification on an iPhone.
+The app uses the existing login, business switcher and server-side protections, so Shawn's test businesses work as on the web and the four paying clients are unaffected. The earlier read-only Audio Pro/HVAC beta plan is cancelled. Face ID / Touch ID sign-in, the native-quality camera, and server-sent push each get team review and iPhone verification before release.
+
+## Apple review note
+
+Apple rejects apps that are only a website in a wrapper (guideline 4.2). FoundCo's public submission should lead with real phone features: the camera for photos and video, Face ID / Touch ID sign-in, and push notifications. [App Review guidelines](https://developer.apple.com/app-store/review/guidelines/)
 
 ## Public release gates
 

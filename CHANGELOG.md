@@ -4,6 +4,7 @@
 - Confirmed that an internal TestFlight build installs and opens on Shawn's iPhone.
 - Uploaded an offline build with Face ID and on-device notification checks. Added an export-compliance declaration for future offline builds.
 - Replaced the manual TestFlight group with an automatic internal group. Codemagic reported success on the next build. Automatic delivery still needs confirmation. [TestFlight runbook](mobile/README.md)
+- Rebuilt the app to open the live `my.foundco.app` dashboard (website updates reach the app with no new build), removed the test screen, added camera/microphone/photo/Face ID permissions, iPhone-only portrait, offline screen, in-app detection that hides the Home Screen install prompt, and automatic Codemagic builds on `main` for `mobile/` changes. Corrected the Audio Pro/HVAC-only record.
 
 ## November 30 — Full-display camera published and verified
 
