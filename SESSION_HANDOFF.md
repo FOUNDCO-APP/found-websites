@@ -9,7 +9,9 @@
 - Added more steps to the box: a harmless bridge round trip ("Bridge check"), plugin ready, listener ready, open sent, and a note if open is silent after 10s. This shows whether any message reaches the iPhone side, or only "open" is lost.
 - Published (PR #7). Shawn then said to publish and fix whatever is needed without more back and forth.
 - Safety net added (app only): if the native camera hasn't answered in 8 seconds, the app switches to the web camera, so the owner is never stuck on a black screen. The web camera asks iPhone for camera permission, which adds the Camera row in Settings > FoundCo. A late native answer is ignored.
-- Next: Shawn screenshots the box again, then we fix the real cause and remove the diagnostic.
+- Second result: "Bridge check: no answer after 4s" and no "plugin ready" step, so the website never reached the iPhone at all. The safety net worked (web camera started after Allow).
+- ROOT CAUSE FOUND: src/lib/nativeCamera.ts returned the Capacitor plugin proxy from an async function. The proxy answers to any property, including "then", so JavaScript treated it as a promise and waited forever. Fixed by returning it inside a box ({ cam }). Reproduced and verified in Node.
+- Next: Shawn reopens the app and taps the camera; the native camera should open and iPhone should ask for Camera. Then remove the diagnostic box.
 
 ## December 11 — Password screen fix (live after merge)
 
