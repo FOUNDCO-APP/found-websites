@@ -1,3 +1,10 @@
+## December 11 — Camera diagnostic in the iPhone app (temporary)
+
+- Shawn's test: the camera in the FoundCo app opened the old web camera with a black picture. iPhone Settings > FoundCo has no Camera row, so the app never asked for camera permission (neither native nor web).
+- Shawn confirmed that the PWA must stay unchanged for live clients. The native camera only runs inside the app.
+- Added (app only, detected by the FoundCoApp user agent): a temporary on-screen diagnostic in the camera showing the app bridge, plugin list, whether the native camera was found, the native open error, and web camera stages/errors. A native PERMISSION_DENIED now shows its message instead of a silent fallback. If the web camera API is missing, it says so.
+- Next: Shawn screenshots the diagnostic, then we fix the real cause and remove the diagnostic.
+
 ## December 11 — Password screen fix (live after merge)
 
 - Shawn's live test: the email code worked. On "Choose a new password", "Both passwords match" stayed unchecked even though the two passwords were visibly identical, and "Keep my old password" did nothing.
