@@ -16,6 +16,8 @@ type ZoomLevel = CameraZoomLevel
 
 // How long to wait for the iPhone camera's photos and videos to finish saving before showing the retry notice.
 const NATIVE_SAVE_WAIT_MS = 60_000
+const NATIVE_SAVE_RETRIES = 3
+const NATIVE_SAVE_RETRY_GAP_MS = 1000
 
 const RATIOS = [
   { label: "16:9", value: "16:9" as AspectRatio, w: 16, h: 9 },
@@ -60,6 +62,10 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   const [nativeSession, setNativeSession] = useState<"idle" | "open" | "finishing">(() => (!initialReviewCaptureId && isNativeCameraAvailable()) ? "open" : "idle")
   const nativeStarted = useRef(false)
   const nativeReads = useRef(0)
+  const takeNativeCaptureRef = useRef<((file: NativeCapturedFile, failure: string, tries?: number) => void) | null>(null)
+  // iPhone camera files: kept until FoundCo's own copy is saved, so a failed read or save can be retried.
+  const nativeFiles = useRef(new Map<string, NativeCapturedFile>())
+  const failedNativeReads = useRef<{ file: NativeCapturedFile; failure: string; tries: number }[]>([])
   // iPhone app only: captures taken in this camera session, and why a save failed, so Done reports the real reason.
   const sessionIds = useRef(new Set<string>())
   const saveFailure = useRef<string | null>(null)
@@ -288,11 +294,14 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     updateCaptures(list => list.map(c => c.id === id ? { ...c, state: "saving", uploading: false } : c))
     try {
       const row = await queue.enqueue(entry.blob, { id, fileName: entry.fileName, albumId: entry.albumId })
+      const nativeFile = nativeFiles.current.get(id)
+      if (nativeFile) { nativeFiles.current.delete(id); void deleteNativeCapture(nativeFile) }
       if (mounted.current) applyQueueRow(row)
     } catch (caught) {
       const diagnostic = (caught as { diagnostic?: { category?: string; operation?: string; errorName?: string } } | null)?.diagnostic
       saveFailure.current = diagnostic?.category === "capacity" || diagnostic?.category === "quota" ? diagnostic.category
-        : [diagnostic?.category ?? "unknown", diagnostic?.operation, diagnostic?.errorName, (caught as { rawName?: string } | null)?.rawName !== diagnostic?.errorName ? (caught as { rawName?: string } | null)?.rawName : undefined].filter(Boolean).join("/")
+        : [diagnostic?.category ?? "unknown", diagnostic?.operation, diagnostic?.errorName, (caught as { rawName?: string } | null)?.rawName !== diagnostic?.errorName ? (caught as { rawName?: string } | null)?.rawName : undefined,
+          typeof document !== "undefined" && document.visibilityState !== "visible" ? "hidden" : undefined].filter(Boolean).join("/")
       if (mounted.current) updateCaptures(list => list.map(c => c.id === id ? { ...c, state: "save_failed", uploading: false, localSaved: false } : c))
     } finally {
       entry.saving = false
@@ -745,17 +754,22 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     if (nativeSession !== "open" || nativeStarted.current) return
     nativeStarted.current = true
     saveFailure.current = null
-    function takeNativeCapture(file: NativeCapturedFile, failure: string) {
+    takeNativeCaptureRef.current = takeNativeCapture
+    function takeNativeCapture(file: NativeCapturedFile, failure: string, tries = 0) {
       nativeReads.current++
       readNativeCapture(file)
         .then(blob => {
           if (!mounted.current) return
-          retainCapture(blob, file.fileName)
-          // FoundCo now holds its own copy; remove the temporary iPhone file.
-          void deleteNativeCapture(file)
+          // The temporary iPhone file is removed only after FoundCo's own copy is saved.
+          const id = retainCapture(blob, file.fileName)
+          if (id) nativeFiles.current.set(id, file)
         })
-        // A capture that couldn't be handed over keeps its iPhone copy.
-        .catch(() => { if (mounted.current) setCaptureError(failure) })
+        // A capture that couldn't be handed over keeps its iPhone copy and is read again after the camera closes.
+        .catch(() => {
+          if (!mounted.current) return
+          if (tries < NATIVE_SAVE_RETRIES) failedNativeReads.current.push({ file, failure, tries: tries + 1 })
+          else setCaptureError(failure)
+        })
         .finally(() => { nativeReads.current-- })
     }
     ;(async () => {
@@ -789,13 +803,40 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   useEffect(() => {
     if (nativeSession !== "finishing") return
     const started = Date.now()
+    // Saves tried while the iPhone camera covered the screen can fail because the page was paused.
+    // Now that FoundCo is back on screen, try each failed capture from this session again a few times.
+    const retries = new Map<string, { count: number; at: number }>()
+    const canRetry = (id: string) => (retries.get(id)?.count ?? 0) < NATIVE_SAVE_RETRIES
     const timer = setInterval(() => {
+      const status = uploadStatusRef.current
+      // Wait until FoundCo is back on screen and its save queue is ready before trying again.
+      const canWork = (typeof document === "undefined" || document.visibilityState === "visible") && !!queueRef.current && status.queueReady
+      if (!canWork) {
+        if (Date.now() - started < NATIVE_SAVE_WAIT_MS) return
+        clearInterval(timer)
+        if (mounted.current) closeAfterNative()
+        return
+      }
+      // Photos or videos that couldn't be handed over while the camera covered the screen: read them again.
+      const pendingReads = failedNativeReads.current.splice(0)
+      for (const read of pendingReads) takeNativeCaptureRef.current?.(read.file, read.failure, read.tries)
       // Retry any capture still waiting for the save queue (it may have become ready while the camera was open).
       for (const [id, entry] of unsaved.current) {
-        if (sessionIds.current.has(id) && !entry.saving && capturesRef.current.find(c => c.id === id)?.state === "saving") void saveOnDevice(id)
+        if (!sessionIds.current.has(id) || entry.saving) continue
+        const state = capturesRef.current.find(c => c.id === id)?.state
+        if (state === "saving") void saveOnDevice(id)
+        else if (state === "save_failed" && canRetry(id)) {
+          const last = retries.get(id)
+          if (last && Date.now() - last.at < NATIVE_SAVE_RETRY_GAP_MS) continue
+          retries.set(id, { count: (last?.count ?? 0) + 1, at: Date.now() })
+          void saveOnDevice(id)
+        }
       }
-      const stillSaving = nativeReads.current > 0 || encoding.current > 0
-        || [...unsaved.current.entries()].some(([id, entry]) => entry.saving || capturesRef.current.find(c => c.id === id)?.state === "saving")
+      const stillSaving = nativeReads.current > 0 || encoding.current > 0 || failedNativeReads.current.length > 0
+        || [...unsaved.current.entries()].some(([id, entry]) => {
+          const state = capturesRef.current.find(c => c.id === id)?.state
+          return entry.saving || state === "saving" || (sessionIds.current.has(id) && state === "save_failed" && canRetry(id))
+        })
       if (stillSaving && Date.now() - started < NATIVE_SAVE_WAIT_MS) return
       clearInterval(timer)
       if (mounted.current) closeAfterNative()
@@ -807,6 +848,13 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   // upload status banner, which keeps retrying them, so they never block closing the camera.
   function closeAfterNative() {
     const notSaved = [...unsaved.current.keys()].filter(id => sessionIds.current.has(id))
+    const unread = failedNativeReads.current.length
+    if (unread && !notSaved.length) {
+      // Their iPhone copies are kept; opening the camera again picks up fresh captures, so say what happened.
+      setCloseTitle(unread === 1 ? "A capture couldn’t be saved" : "Some captures couldn’t be saved")
+      setCloseNotice("FoundCo couldn’t pick up a photo or video from the camera. Tap Keep camera open and try again. (Code: read-failed)")
+      return
+    }
     if (!notSaved.length && !encoding.current) {
       unsaved.current.clear()
       handleClose()
