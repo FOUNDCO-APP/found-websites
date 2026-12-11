@@ -1,6 +1,6 @@
 # FoundCo iPhone starter
 
-This is a Capacitor iOS project for `app.foundco`, the FoundCo app registered in Apple Developer. It bundles a local launch check. The first build can open without a connection and never connects to a customer site or service.
+This is a Capacitor iOS project for `app.foundco`, the FoundCo app registered in Apple Developer. It bundles offline device checks for Face ID and an on-device notification. The notification is scheduled by the iPhone. Both checks run without an account or a network connection.
 
 ## Build in Codemagic
 
@@ -16,10 +16,10 @@ npm run sync:ios
 npm run open:ios
 ```
 
-In Xcode, select an iPhone simulator and run the **App** scheme. The simulation passes when the FoundCo launch check appears, including with the network off. For a real iPhone, select the FoundCo Apple developer team under **Signing & Capabilities**. Retain the bundle identifier `app.foundco`.
+In Xcode, select an iPhone simulator and run the **App** scheme. The simulation passes when the FoundCo device checks appear, including with the network off. For a real iPhone, select the FoundCo Apple developer team under **Signing & Capabilities**. Retain the bundle identifier `app.foundco`.
 
 ## Protect live client accounts
 
-Keep this starter offline until a separate test backend is ready. For connected testing, use only Shawn-owned test accounts in that environment. If those accounts exist only in production, create equivalent test accounts with fixture data. Keep live client records, uploads, notifications, and billing outside the test environment. Before distributing a connected build, verify that its server rejects real customer accounts and that its credentials cannot reach production.
+For the first connected build, use the existing Audio Pro and HVAC test businesses through a read-only beta service. The service must verify the existing owner, allow only those two business IDs, and recheck their test status on every read. Keep live client records, uploads, notifications, payment flows, and production credentials outside the phone build.
 
 Sign-in, camera, private save, upload recovery, and TestFlight distribution are separate steps.

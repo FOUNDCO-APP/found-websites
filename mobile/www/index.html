@@ -3,33 +3,20 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="color-scheme" content="dark light">
+    <meta name="color-scheme" content="dark">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>FoundCo</title>
-    <style>
-      html { font: 100% system-ui, sans-serif; }
-      body {
-        background: #080a09;
-        color: #f4f7f5;
-        margin: 0;
-        min-height: 100dvh;
-        display: grid;
-        place-items: center;
-      }
-      main {
-        box-sizing: border-box;
-        max-width: 36rem;
-        padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
-          max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
-        text-align: center;
-      }
-      h1 { font-size: 2.5rem; margin: 0 0 0.5rem; }
-      p { font-size: 1.125rem; line-height: 1.5; margin: 0; }
-    </style>
+    <link rel="stylesheet" href="beta.css">
+    <script src="beta.js" defer></script>
   </head>
   <body>
     <main>
-      <h1>FoundCo</h1>
-      <p>This iPhone test build opened successfully.</p>
+      <header><h1>FoundCo</h1><p>iPhone device checks</p></header>
+      <section aria-label="Device checks">
+        <button id="face-id" type="button" disabled>Test Face ID</button>
+        <button id="notification" type="button" disabled>Schedule a test notification</button>
+      </section>
+      <p id="status" role="status"></p>
     </main>
   </body>
 </html>

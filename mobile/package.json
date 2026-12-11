@@ -6,14 +6,18 @@
     "node": ">=24"
   },
   "scripts": {
-    "sync:ios": "cap sync ios",
-    "open:ios": "cap open ios"
+    "sync:ios": "npm run build:web && cap sync ios",
+    "open:ios": "cap open ios",
+    "build:web": "esbuild src/beta.js --bundle --platform=browser --target=safari16 --outfile=www/beta.js"
   },
   "dependencies": {
     "@capacitor/core": "9.1.1",
-    "@capacitor/ios": "9.1.1"
+    "@capacitor/ios": "9.1.1",
+    "@capacitor/local-notifications": "9.0.0",
+    "@capgo/capacitor-native-biometric": "9.0.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "9.1.1"
+    "@capacitor/cli": "9.1.1",
+    "esbuild": "0.28.2"
   }
 }

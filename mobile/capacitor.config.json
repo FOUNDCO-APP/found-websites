@@ -1,5 +1,13 @@
 {
   "appId": "app.foundco",
   "appName": "FoundCo",
-  "webDir": "www"
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "presentationOptions": [
+        "banner",
+        "list"
+      ]
+    }
+  }
 }
