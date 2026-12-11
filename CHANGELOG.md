@@ -1,4 +1,9 @@
-## 2026-12-11 — Dashboard tabs open from remembered data (Pass 2)
+## 2026-12-11 — Edit My Site opens faster
+
+- `site/page.tsx`: owner check, admin check, config, photos, media, add-ons and imported stock photos load in one parallel step (was three sequential steps). Workers are still redirected before anything renders.
+- `/site` links on Home and in More prefetch the full page (site saves call `revalidatePath`, which clears the prefetched copy).
+
+## 2026-12-11 — Dashboard tabs open from remembered data (Pass 2, live via PR #21)
 
 - New `src/lib/dashboard/tabDataCache.ts`: in-memory, per account/business/role cache of tab data (never persisted; cleared on scope change; late results from an old scope dropped).
 - `TabDataWarmup` (dashboard layout): sets the cache scope and pre-loads `/api/company-slug`, `/api/photos`, `/api/albums`, plus `/api/leads` and `/api/estimates` for owners who have them, at idle time.
