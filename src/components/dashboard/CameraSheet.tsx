@@ -60,6 +60,9 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   const [nativeSession, setNativeSession] = useState<"idle" | "open" | "finishing">(() => (!initialReviewCaptureId && isNativeCameraAvailable()) ? "open" : "idle")
   const nativeStarted = useRef(false)
   const nativeReads = useRef(0)
+  // iPhone app only: captures taken in this camera session, and why a save failed, so Done reports the real reason.
+  const sessionIds = useRef(new Set<string>())
+  const saveFailure = useRef<string | null>(null)
   const initialReviewResolved = useRef(false)
   const [reviewUnavailable, setReviewUnavailable] = useState(false)
   const uploadStatus    = useUploadStatus()
@@ -92,6 +95,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   const selectedCaptureId = useRef<string | null>(null)
   const closeDialog = useRef<HTMLDialogElement>(null)
   const [closeNotice, setCloseNotice] = useState<string | null>(null)
+  const [closeTitle, setCloseTitle] = useState("Uploads not finished")
   const videoRef        = useRef<HTMLVideoElement>(null)
   const canvasRef       = useRef<HTMLCanvasElement>(null)
   const streamRef       = useRef<MediaStream | null>(null)
@@ -270,7 +274,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     const queue = queueRef.current
     if (!entry || entry.saving || !mounted.current) return
     if (!queue) {
-      if (!uploadStatus.accountId || !uploadStatus.companyId || uploadStatus.queueError) updateCaptures(list => list.map(c => c.id === id ? { ...c, state: "save_failed", uploading: false } : c))
+      if (!uploadStatus.accountId || !uploadStatus.companyId || uploadStatus.queueError) { saveFailure.current = "unavailable"; updateCaptures(list => list.map(c => c.id === id ? { ...c, state: "save_failed", uploading: false } : c)) }
       return
     }
     if (!uploadStatus.queueReady && !uploadStatus.queueError) return
@@ -279,7 +283,8 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     try {
       const row = await queue.enqueue(entry.blob, { id, fileName: entry.fileName, albumId: entry.albumId })
       if (mounted.current) applyQueueRow(row)
-    } catch {
+    } catch (caught) {
+      saveFailure.current = (caught as { diagnostic?: { category?: string } } | null)?.diagnostic?.category ?? "unknown"
       if (mounted.current) updateCaptures(list => list.map(c => c.id === id ? { ...c, state: "save_failed", uploading: false, localSaved: false } : c))
     } finally {
       entry.saving = false
@@ -307,6 +312,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
   function retainCapture(blob: Blob, fileName: string) {
     if (!mounted.current) return
     const id = crypto.randomUUID()
+    sessionIds.current.add(id)
     createdHere.current.add(fileName)
     const previewUrl = URL.createObjectURL(blob)
     captureUrls.current.add(previewUrl)
@@ -779,10 +785,28 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
         || [...unsaved.current.entries()].some(([id, entry]) => entry.saving || capturesRef.current.find(c => c.id === id)?.state === "saving")
       if (stillSaving && Date.now() - started < NATIVE_SAVE_WAIT_MS) return
       clearInterval(timer)
-      if (mounted.current) handleClose()
+      if (mounted.current) closeAfterNative()
     }, 250)
     return () => clearInterval(timer)
   }, [nativeSession])
+
+  // After the iPhone camera: only this session's captures matter here. Earlier ones stay with the
+  // upload status banner, which keeps retrying them, so they never block closing the camera.
+  function closeAfterNative() {
+    const notSaved = [...unsaved.current.keys()].filter(id => sessionIds.current.has(id))
+    if (!notSaved.length && !encoding.current) {
+      unsaved.current.clear()
+      handleClose()
+      return
+    }
+    const reason = saveFailure.current
+    setCloseTitle(notSaved.length === 1 ? "A capture couldn’t be saved" : "Some captures couldn’t be saved")
+    setCloseNotice(reason === "capacity"
+      ? "FoundCo is still holding earlier photos and videos that haven’t uploaded yet, and its space on this phone is full. Keep FoundCo open on Wi-Fi so they upload, then try again."
+      : reason === "quota"
+        ? "This iPhone is out of storage. Free up some space, then try again."
+        : "This phone couldn’t save it. Tap Keep camera open, then tap the capture to try again.")
+  }
 
   function handleClose() {
     if (recorderRef.current?.state === "recording") {
@@ -1217,9 +1241,9 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
 
       {closeNotice && <dialog ref={closeDialog} onCancel={() => setCloseNotice(null)} aria-labelledby="camera-close-title" aria-describedby="camera-close-description" style={{ padding: 0, border: "1px solid #56605a", borderRadius: 20, maxWidth: "min(92vw, 420px)", color: "white", background: "#161b18" }}>
         <div style={{ background: "#161b18", color: "white", padding: 24, borderRadius: 20, maxWidth: 420 }}>
-          <h2 id="camera-close-title" style={{ fontSize: "1.125rem" }}>Uploads not finished</h2>
+          <h2 id="camera-close-title" style={{ fontSize: "1.125rem" }}>{closeTitle}</h2>
           <p id="camera-close-description" style={{ fontSize: "0.9375rem", lineHeight: 1.5 }}>{closeNotice}</p>
-          <button autoFocus style={{ minHeight: 44, padding: "8px 16px", borderRadius: 12 }} onClick={() => { setCloseNotice(null); const index = captures.findIndex(c => !c.photoId && !c.localSaved); if (index >= 0) selectReview(index) }}>Keep camera open</button>
+          <button autoFocus style={{ minHeight: 44, padding: "8px 16px", borderRadius: 12 }} onClick={() => { setCloseNotice(null); if (nativeSession === "finishing") setNativeSession("idle"); const index = captures.findIndex(c => !c.photoId && !c.localSaved); if (index >= 0) selectReview(index) }}>Keep camera open</button>
           {!encoding.current && recorderRef.current?.state !== "recording" && unsaved.current.size > 0 && [...unsaved.current.values()].every(entry => !entry.saving) && <><p style={{ fontSize: "0.9375rem", lineHeight: 1.5 }}>Closing loses originals that couldn’t be saved on this device.</p><button style={{ minHeight: 44, padding: "8px 16px", borderRadius: 12 }} onClick={() => {
             if (encoding.current || recorderRef.current?.state === "recording" || [...unsaved.current.values()].some(entry => entry.saving)) return
             mounted.current = false

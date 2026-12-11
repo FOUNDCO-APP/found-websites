@@ -3,6 +3,12 @@
 - Website (app-only path): the native camera's Done no longer shows "Uploads not finished" while a capture is waiting for the save queue; a quiet "Saving…" shows instead. PWA camera unchanged.
 - iPhone app: camera rebuilt like the iPhone Camera (shape-true viewfinder above a black dock, floating top icons that no longer block focus taps, zoom stops above the shutter, VIDEO | PHOTO pill, thumbnail and flip in the dock). The mode-switch black curtain no longer covers the controls. Needs build 101.
 
+## December 11, 2026 - Camera: Done dialog second fix
+
+- After the iPhone camera, Done only checks this session's captures; earlier failed ones no longer trigger the dialog every time.
+- A real save failure now shows its cause (storage space full, iPhone out of storage, or retry) instead of "Uploads not finished".
+- App-only; PWA unchanged. TypeScript passes; not yet tested on iPhone.
+
 ## December 11 — Native video in the iPhone camera (built on a branch; not in the app yet)
 
 - Tapping VIDEO now stays in FoundCo's own camera (no more jump to the old web camera). Record button turns red with a timer; tap again to stop. Same zoom stops, flip and the light (flash becomes the flashlight in video).
