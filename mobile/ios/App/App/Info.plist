@@ -20,6 +20,9 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- Offline internal beta. Recheck this declaration before adding networked features. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Verify Face ID on this iPhone during FoundCo beta testing.</string>
 	<key>LSRequiresIPhoneOS</key>
