@@ -43,6 +43,8 @@ const STORAGE_UNSAVED = "Couldn’t save on this device. Keep Found open."
 export class DeviceStorageError extends Error {
   readonly capture?: DeviceCapture
   readonly diagnostic: DeviceStorageDiagnostic
+  /** Short raw error name for on-screen support codes only (letters only, never a message). */
+  readonly rawName?: string
   constructor(capture?: DeviceCapture, operation: DeviceStorageOperation = "initial-write", originalError?: unknown,
     category?: DeviceStorageDiagnostic["category"], verifiedOriginal = false) {
     super(operation === "initial-write" || (capture && !capture.localSaved) ? STORAGE_UNSAVED : STORAGE_PAUSED)
@@ -52,15 +54,42 @@ export class DeviceStorageError extends Error {
     let name: unknown
     try { name = (originalError as { name?: unknown } | null)?.name } catch { /* Untrusted error shape. */ }
     const allowed = ["QuotaExceededError", "InvalidStateError", "NotFoundError", "SecurityError", "AbortError", "UnknownError", "DataCloneError", "TransactionInactiveError", "TimeoutError"]
+    const raw = typeof name === "string" && /^[A-Za-z]{1,40}$/.test(name) ? name : !category && originalError == null ? "NoError" : undefined
+    if (raw) Object.defineProperty(this, "rawName", { value: raw, enumerable: false })
     const errorName = (typeof name === "string" && allowed.includes(name) ? name : "UnknownError") as DeviceStorageDiagnostic["errorName"]
     this.diagnostic = Object.freeze({ operation, errorName, verifiedOriginal,
       category: category ?? (errorName === "QuotaExceededError" ? "quota" : errorName === "AbortError" ? "aborted"
         : errorName === "TimeoutError" ? "timeout" : ["InvalidStateError", "NotFoundError", "SecurityError", "TransactionInactiveError"].includes(errorName) ? "unavailable" : "unknown") })
   }
 }
+// WebKit can drop the connection to its storage process while the page is hidden or suspended
+// (for example behind a full-screen native view in the iPhone app). Later requests on that dead
+// connection fail with UnknownError/InvalidStateError, so reconnect once and try again.
+function isLostConnection(caught: unknown) {
+  if (caught == null) return true // A transaction aborted with no error: typical when the connection drops.
+  if (caught instanceof DeviceStorageError) return false
+  let name: unknown
+  try { name = (caught as { name?: unknown } | null)?.name } catch { return false }
+  return name === "UnknownError" || name === "InvalidStateError"
+}
+async function forgetDatabase(used: Promise<IDBDatabase> | null) {
+  // Another operation may already have reconnected; never close its fresh connection.
+  if (!used || database !== used) return
+  database = null
+  try { (await used).close() } catch { /* Already gone. */ }
+}
 async function storageOperation<T>(operation: DeviceStorageOperation, action: () => Promise<T>, verifiedOriginal = false): Promise<T> {
+  const used = database
   try { return await action() }
   catch (caught) {
+    if (isLostConnection(caught)) {
+      await forgetDatabase(used ?? database)
+      try { return await action() }
+      catch (retried) {
+        if (retried instanceof DeviceStorageError) throw retried
+        throw new DeviceStorageError(undefined, operation, retried, undefined, verifiedOriginal)
+      }
+    }
     if (caught instanceof DeviceStorageError) throw caught
     throw new DeviceStorageError(undefined, operation, caught, undefined, verifiedOriginal)
   }
@@ -68,7 +97,7 @@ async function storageOperation<T>(operation: DeviceStorageOperation, action: ()
 
 function openDatabase(): Promise<IDBDatabase> {
   if (database) return database
-  database = new Promise<IDBDatabase>((resolve, reject) => {
+  const current: Promise<IDBDatabase> = new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === "undefined") { reject(new DeviceStorageError(undefined, "open", undefined, "unavailable")); return }
     let finished = false
     const timer = setTimeout(() => { finished = true; reject(new DeviceStorageError(undefined, "open", undefined, "timeout")) }, 8_000)
@@ -88,11 +117,14 @@ function openDatabase(): Promise<IDBDatabase> {
       clearTimeout(timer)
       if (finished) { request.result.close(); return }
       const db = request.result
-      db.onversionchange = () => { db.close(); database = null }
+      db.onversionchange = () => { db.close(); if (database === current) database = null }
+      // The storage process can close the connection on its own; open a fresh one next time.
+      db.onclose = () => { if (database === current) database = null }
       resolve(db)
     }
-  }).catch(error => { database = null; throw error instanceof DeviceStorageError ? error : new DeviceStorageError(undefined, "open", error) })
-  return database
+  }).catch(error => { if (database === current) database = null; throw error instanceof DeviceStorageError ? error : new DeviceStorageError(undefined, "open", error) })
+  database = current
+  return current
 }
 
 function transaction(db: IDBDatabase, mode: IDBTransactionMode, store: string | string[] = STORE) {
@@ -224,6 +256,9 @@ async function persist(row: DeviceCapture, newCapture = false) {
   // rendered native Blob; every new payload is detached bytes written once.
   const read = transaction(db, "readonly", RUNTIME), readDone = committed(read)
   const existing = await Promise.all([requestValue(read.objectStore(RUNTIME).get(metadataKey(row))) as Promise<CaptureMetadata | undefined>, readDone]).then(values => values[0])
+  // A previous attempt may have fully saved this capture before the connection dropped and
+  // hid the success. The same bytes for the same capture are already safe: treat as saved.
+  if (newCapture && existing?.active && validIdentity(existing, row) && existing.digest === (await materialize(row.blob)).digest) return
   const binary = existing ? null : await materialize(row.blob)
   if (existing && !existing.active && existing.digest !== (await materialize(row.blob)).digest)
     throw new DeviceStorageError(undefined, operation, undefined, "conflict", false)
@@ -752,7 +787,7 @@ function createQueue(scope: DeviceScope) {
         const failure = caught instanceof DeviceStorageError ? caught : new DeviceStorageError(undefined, "initial-write", caught)
         publishStorageDiagnostic(Object.freeze({ ...failure.diagnostic, verifiedOriginal: false }))
         cache.set(row.id, failed); emit()
-        throw new DeviceStorageError(failed, failure.diagnostic.operation, { name: failure.diagnostic.errorName }, failure.diagnostic.category, false)
+        throw new DeviceStorageError(failed, failure.diagnostic.operation, { name: failure.rawName ?? failure.diagnostic.errorName }, failure.diagnostic.category, false)
       }
       // Only persistence failure can classify an original as unsaved.
       cache.set(row.id, row); emit(); broadcast(); wake()

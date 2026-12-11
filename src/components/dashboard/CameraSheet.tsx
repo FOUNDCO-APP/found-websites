@@ -292,7 +292,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     } catch (caught) {
       const diagnostic = (caught as { diagnostic?: { category?: string; operation?: string; errorName?: string } } | null)?.diagnostic
       saveFailure.current = diagnostic?.category === "capacity" || diagnostic?.category === "quota" ? diagnostic.category
-        : [diagnostic?.category ?? "unknown", diagnostic?.operation, diagnostic?.errorName].filter(Boolean).join("/")
+        : [diagnostic?.category ?? "unknown", diagnostic?.operation, diagnostic?.errorName, (caught as { rawName?: string } | null)?.rawName !== diagnostic?.errorName ? (caught as { rawName?: string } | null)?.rawName : undefined].filter(Boolean).join("/")
       if (mounted.current) updateCaptures(list => list.map(c => c.id === id ? { ...c, state: "save_failed", uploading: false, localSaved: false } : c))
     } finally {
       entry.saving = false
