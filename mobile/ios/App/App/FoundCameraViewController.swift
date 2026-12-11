@@ -183,7 +183,7 @@ final class FoundCameraViewController: UIViewController {
         } else if let found = bestDevice(for: position) {
             device = found
         } else {
-            DispatchQueue.main.async { self.showMessage("This iPhone's camera isn't available right now.") }
+            configurationFailed()
             return
         }
 
@@ -191,16 +191,20 @@ final class FoundCameraViewController: UIViewController {
         if videoInput?.device != device {
             guard let input = try? AVCaptureDeviceInput(device: device) else {
                 session.commitConfiguration()
-                DispatchQueue.main.async { self.showMessage("This iPhone's camera isn't available right now.") }
+                configurationFailed()
                 return
             }
-            if let current = videoInput {
-                session.removeInput(current)
-                videoInput = nil
-            }
+            let previous = videoInput
+            if let current = previous { session.removeInput(current) }
             if session.canAddInput(input) {
                 session.addInput(input)
                 videoInput = input
+            } else {
+                // Keep the camera that was working rather than leaving none.
+                if let current = previous, session.canAddInput(current) { session.addInput(current) }
+                session.commitConfiguration()
+                configurationFailed()
+                return
             }
         }
 
@@ -273,6 +277,8 @@ final class FoundCameraViewController: UIViewController {
         }
 
         let torchAvailable = device.hasTorch && device.isTorchModeSupported(.on)
+        // A camera without a light (the front one) clears the choice, so flipping back doesn't relight it.
+        if !torchAvailable { torchOnForSession = false }
         let torchWanted = mode == .video && torchOnForSession
         do {
             try device.lockForConfiguration()
@@ -303,6 +309,18 @@ final class FoundCameraViewController: UIViewController {
             self.updateModeControls()
             self.unlockFocusBadge()
             UIView.animate(withDuration: 0.25) { self.blackout.alpha = 0 }
+        }
+    }
+
+    /// sessionQueue only. Undoes a failed camera change: shows the camera that is still
+    /// in use (if any) and lets the owner try again instead of leaving a black screen.
+    private func configurationFailed() {
+        let stillPosition = videoInput?.device.position
+        DispatchQueue.main.async {
+            if let stillPosition = stillPosition { self.position = stillPosition }
+            self.flipButton.isEnabled = !self.isRecording && !self.recordingBusy
+            UIView.animate(withDuration: 0.25) { self.blackout.alpha = 0 }
+            self.showMessage("This iPhone's camera isn't available right now.")
         }
     }
 
@@ -500,6 +518,8 @@ final class FoundCameraViewController: UIViewController {
         recordingTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.updateTimerLabel()
         }
+        // Closing was requested while the recording was still starting: stop it now.
+        if finished { stopRecording() }
     }
 
     private func stopRecording() {
