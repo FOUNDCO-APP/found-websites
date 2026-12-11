@@ -14,7 +14,7 @@
 - [ ] Face ID / Touch ID / password sign-in (team review first).
 - [ ] Native iPhone camera (approved December 11), in this order:
   - [ ] 1. Photos like the iPhone Camera, with a 16:9 / 4:3 / 1:1 switch. Opens at 16:9 every time, from any entry point (PR #3; awaiting merge and iPhone test).
-  - [ ] 2. Native video: 1080p default with a 4K option, stabilization, lens switching, Wi-Fi-only upload option.
+  - [ ] 2. Native video: built on a branch (1080p default, 4K switch, stabilization, sound, sideways saves upright, 48 MB cap). Needs merge, one app build and Shawn's iPhone test. Wi-Fi-only upload option still to do.
   - [ ] 3. Smart purpose (Job / Quote / Website), picked from the entry point and business type, one-tap switch; save the purpose per photo so the website only uses Website photos.
   - [ ] 4. Portrait photos and Cinematic video in Website mode (check Apple's requirements first).
   - [ ] 5. Quote markup (Capture to Quote below) and the client live gallery for Job mode.
@@ -24,7 +24,7 @@
 - [ ] Keep only one automatic builder (Codemagic for now); Xcode Cloud as backup when Codemagic queues are long.
 - [ ] Official sign-in, Step 1 (approved Dec 11, website only): 6-digit email code typed in the app, forgot password fully in the app, live checklist on the new-password screen. Built on PR; Shawn tests on his phone after it goes live.
 - [x] Native camera not opening in the app: fixed (plugin proxy treated as a promise); diagnostic removed.
-- [ ] Next native build (one bundle): native video (1080p, 4K option), top label shows job name or nothing (not "Saving to Photos"), "camera is open" signal to the website, email links open the app. Then Face ID sign-in.
+- [ ] Next native build (one bundle): native video, top label shows job name or nothing, "camera is open" signal — built on a branch, awaiting merge + build + iPhone test. Email links open the app — checked, NOT built (needs Apple Team ID, Associated Domains on the app.foundco App ID, refreshed signing profile, apple-app-site-association file, and app code to open the link). Then Face ID sign-in.
 - [ ] Official sign-in, Step 2 (approved Dec 11, next native build): email links open the app (Universal Links: apple-app-site-association on my.foundco.app + Associated Domains in the app), iPhone Passwords save/fill inside the app, then Face ID sign-in.
 - [ ] Later, separate decision: Sign in with Apple, passkeys.
 - [ ] New-lead push notifications (needs a native build and Apple push setup).
