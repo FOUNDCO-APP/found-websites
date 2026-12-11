@@ -1,5 +1,18 @@
 # Found Task Board
 
+## December 11 — FoundCo iPhone beta
+
+- [x] Register `app.foundco` and create the FoundCo App Store Connect listing.
+- [x] Configure Codemagic signing and upload the offline beta to internal TestFlight.
+- [x] Verify build 1 installs and opens on Shawn's iPhone.
+- [x] Upload build 2 with Face ID and an on-device notification test.
+- [x] Create FoundCo Testing with automatic distribution and add Shawn.
+- [ ] Verify the next upload reaches Shawn in TestFlight without a manual group assignment or export-compliance prompt.
+- [ ] Verify Face ID and local notification delivery on Shawn's iPhone.
+- [ ] Qualify the existing-login, read-only Audio Pro and HVAC switcher before connecting the beta. Verify that it rejects other businesses and provides no live client access or write paths.
+- [ ] Set up server-sent push in a test-only flow after device notification delivery is confirmed.
+- [ ] Complete public release gates and separate Google Play organization enrollment. [Store audit](docs/foundco-store-readiness.md)
+
 ## December 5 — P0 security incident (OPEN)
 
 - [x] Correct seven misclassified test tenants; verify 40/40 owned by Shawn marked test.

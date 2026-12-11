@@ -1,3 +1,10 @@
+## December 11 — FoundCo iPhone beta
+
+- Added the iPhone starter on `mobile/foundco-ios`, with Vercel Git deployments disabled for this branch.
+- Confirmed that an internal TestFlight build installs and opens on Shawn's iPhone.
+- Uploaded an offline build with Face ID and on-device notification checks. Added an export-compliance declaration for future offline builds.
+- Replaced the manual TestFlight group with an automatic internal group. Codemagic reported success on the next build. Automatic delivery still needs confirmation. [TestFlight runbook](mobile/README.md)
+
 ## November 30 — Full-display camera published and verified
 
 - Shawn approves cc5c017 push for iPhone test; fresh ancestry/clean tree confirmed.

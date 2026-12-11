@@ -1,5 +1,9 @@
 # BRIEF.md - Found Co. / found-websites
 
+## December 11 — FoundCo iPhone beta
+
+The iPhone work lives on `mobile/foundco-ios`. Start with the current [handoff](SESSION_HANDOFF.md), then use the [mobile runbook](mobile/README.md) for TestFlight and the [store audit](docs/foundco-store-readiness.md) for scope and release gates. The live web app continues on `main`.
+
 ## November 30 — Full-display camera live; iPhone acceptance pending
 
 Shawn approves pushing the tested full-display UI for his iPhone test and requires

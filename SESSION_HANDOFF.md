@@ -1,5 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 11 — FoundCo iPhone TestFlight progress
+
+- Apple registered `app.foundco` and created the FoundCo iOS listing. Apple displays the organization as **Found Co Apps LLC**. Mambo Studio is a separate app and repo.
+- Codemagic signed and uploaded version 1.0, builds 1 and 2. Shawn confirmed that build 1 installed and showed the offline launch check on his iPhone. Build 2 added Face ID and an on-device test notification. Its upload passed and its export-compliance question was answered. Installation and device results for build 2 are unverified.
+- Shawn replaced the manual internal group with **FoundCo Testing**, with automatic distribution enabled, and added himself. Commit `f437e39` records the export-compliance declaration for the offline beta, and Codemagic reported its TestFlight workflow succeeded. Apple processing, automatic delivery, and the absence of a compliance prompt are unverified.
+- Shawn chose the existing Audio Pro and HVAC test businesses and his existing sign-in for the first connected beta. Use a read-only endpoint that verifies direct ownership, restricts access to those two businesses, and checks their active test status on every read. A fixture proved the read-only rule. The live connection and server-sent push notifications remain open. The beta branch has no automatic website deployment.
+
+See the [TestFlight runbook](mobile/README.md), [store readiness audit](docs/foundco-store-readiness.md), and [task board](TASKS.md).
+
 ## December 5 — P0 suspected automated lead abuse; incident OPEN
 
 HVAC and six other misclassified test profiles corrected; 40/40 Shawn-owned companies verified marked test. HVAC had 27 open leads and 55 provider-accepted email sends (27 notifications, 27 auto replies, one follow-up); delivery not established. Two customer leads classified spam; two open leads not yet reviewed. No confirmed data breach. Emergency commits 9a8fbac, 8a3678d, 79e18b6, 7fa753f, b14db10. Initial Vercel success reported; separate CI font-loading failure. Live denial after classification correction, latest deployment, customer regression tests, durable bot protection and future classification safeguards remain unverified or outstanding. No independent team review ran for emergency patches. No records deleted or paid settings changed.
