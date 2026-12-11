@@ -1,5 +1,17 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 11 — Photos lost, video saved: retry after the camera closes (website)
+
+- Shawn's test after the storage reconnect fix: still the dialog. In Photos the video had saved, but neither of the 2 photos had.
+- Cause, confirmed by an independent reviewer: photos are read and saved the moment they are taken, while FoundCo's camera covers the screen. iPhone pauses the web page then, so those saves fail. The video finishes around Done, when the page is awake again, so its save works. Failed photos were never tried again.
+- Fix (website only):
+  - After the camera closes, and once FoundCo is back on screen, each failed photo or video from this session is tried again (up to 3 times).
+  - A photo FoundCo couldn't even pick up is read again from the iPhone copy, which is now kept until FoundCo's own copy is saved.
+  - The failure code now ends with "hidden" if the page was paused when it failed.
+- Root fix proposed, not built: the iPhone camera screen uses a style (full screen) that takes the web page off screen. Switching it to "over full screen" keeps the page awake. This needs one new app build.
+- Verified: TypeScript; camera upload UI browser suite passes. Not tested on an iPhone.
+- Shawn's test after merge: close and reopen FoundCo, take 2 photos and a short video, tap Done. Expect no dialog, and all three appear in Photos.
+
 ## December 11 — Camera saves: phone storage reconnect fix (website)
 
 - Shawn's 11:57 retest after the last fix: saves are now actually attempted, but the phone's storage refused them (Code: unknown/initial-write/UnknownError).

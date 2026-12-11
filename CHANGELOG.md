@@ -1,3 +1,8 @@
+## 2026-12-11 — Retry native captures after the camera closes
+
+- `CameraSheet.tsx`: after the native camera closes and the page is visible with the queue ready, retry this session's save_failed captures (up to 3) and re-read captures whose hand-off failed; the iPhone temp file is deleted only after FoundCo's own copy is saved; failure code appends `hidden` when the page was not visible.
+- Verified: TypeScript, camera-upload-ui-browser. Not device-tested. Native `.overFullScreen` presentation proposed as root fix (needs app build).
+
 ## 2026-12-11 — Device storage reconnect after native camera
 
 - `deviceUploadQueue.ts`: reconnect and retry once on lost IndexedDB connection (UnknownError/InvalidStateError/no error), only forgetting the connection the failing op used; treat an already-activated identical new capture as saved; `onclose`/`onversionchange` clear only the current connection; non-enumerable `rawName` for on-screen support codes (not sent to telemetry).
