@@ -4,9 +4,7 @@ This is a Capacitor iOS project for `app.foundco`, the FoundCo app registered in
 
 ## Build in Codemagic
 
-In Codemagic, start **FoundCo iPhone build check** manually on the `mobile/foundco-ios` branch. The workflow compiles the offline starter for an iPhone simulator without Apple credentials. This check does not install on a phone or upload to TestFlight.
-
-To install the offline build on an iPhone, add the App Store provisioning profile for `app.foundco` to **Code signing identities**. Start **FoundCo iPhone to TestFlight** manually on the same branch. It uses the Apple team connection named **Mambo Studio ASC** and the profile for FoundCo's bundle ID. It uploads the build to App Store Connect. Choose internal testers in App Store Connect after processing.
+Add the App Store provisioning profile for `app.foundco` to **Code signing identities**. In Codemagic, start **FoundCo iPhone to TestFlight** manually on the `mobile/foundco-ios` branch. It uses the Apple team connection named **Mambo Studio ASC** and the profile for FoundCo's bundle ID. It uploads the build to App Store Connect. Choose internal testers in App Store Connect after processing.
 
 ## Run on a Mac (optional)
 

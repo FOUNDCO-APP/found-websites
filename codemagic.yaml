@@ -1,33 +1,4 @@
 workflows:
-  foundco-ios-check:
-    name: FoundCo iPhone build check
-    max_build_duration: 30
-    instance_type: mac_mini_m2
-    environment:
-      node: '24'
-      xcode: latest
-    scripts:
-      - name: Install and prepare the iPhone project
-        working_directory: mobile
-        script: |
-          set -euo pipefail
-          node --version
-          npm ci
-          CAP_TELEMETRY_DISABLED=1 npm run sync:ios
-      - name: Compile for the iPhone Simulator
-        working_directory: mobile
-        script: |
-          set -euo pipefail
-          xcodebuild -version
-          xcodebuild \
-            -project ios/App/App.xcodeproj \
-            -scheme App \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/ios \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
   foundco-ios-testflight:
     name: FoundCo iPhone to TestFlight
     max_build_duration: 30
