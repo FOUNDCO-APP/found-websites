@@ -651,6 +651,9 @@ final class FoundCameraViewController: UIViewController {
         // under the top bar and controls, which float over it.
         previewTopBelowBar = previewView.topAnchor.constraint(equalTo: topBar.bottomAnchor)
         previewTopFull = previewView.topAnchor.constraint(equalTo: safe.topAnchor)
+        let lockPreferred = lockBadge.topAnchor.constraint(equalTo: previewView.topAnchor, constant: 12)
+        lockPreferred.priority = .defaultLow
+        lockPreferred.isActive = true
         let zoomPreferred = zoomStack.bottomAnchor.constraint(equalTo: previewView.bottomAnchor, constant: -14)
         zoomPreferred.priority = .defaultLow
         NSLayoutConstraint.activate([
@@ -680,7 +683,8 @@ final class FoundCameraViewController: UIViewController {
             previewView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             previewView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 
-            lockBadge.topAnchor.constraint(equalTo: previewView.topAnchor, constant: 12),
+            lockBadge.topAnchor.constraint(greaterThanOrEqualTo: previewView.topAnchor, constant: 12),
+            lockBadge.topAnchor.constraint(greaterThanOrEqualTo: topBar.bottomAnchor, constant: 8),
             lockBadge.centerXAnchor.constraint(equalTo: previewView.centerXAnchor),
 
             zoomStack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
