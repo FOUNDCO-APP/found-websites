@@ -1,6 +1,7 @@
 "use client"
 
-import React, { useState, useEffect, Suspense } from "react"
+import React, { useState, useEffect, useLayoutEffect, Suspense } from "react"
+import { loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
 import { useSearchParams, useRouter } from "next/navigation"
 import { TYPE, TEXT_OPACITY, ICON, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, formIntentLabelFor, FormIntentLabel } from "@/lib/dashboard/typography"
 import { getBusinessModel } from "@/lib/getBusinessModel"
@@ -199,21 +200,47 @@ function LeadsPageInner() {
     }
   }, [searchParams, router])
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // The list last filled in from loaded data, and whether a load succeeded.
+  // A refresh never replaces a list the owner has changed since.
+  const appliedLeads = React.useRef<LeadRow[] | null>(null)
+  const loadedOk = React.useRef(false)
+
+  function applyLoaded(ld: any, sd: any) {
+    const fresh: LeadRow[] = ld.leads ?? []
+    // Decided here, not inside the state function, which React may run late or twice.
+    const keep = loadedOk.current
+    const expected = appliedLeads.current
+    appliedLeads.current = fresh
+    setLeads(prev => (keep && prev !== expected ? prev : fresh))
+    loadedOk.current = true
+    setIndustry(sd.industry ?? null)
+    setSubIndustry(sd.subIndustry ?? null)
+    setFormIntent(sd.formIntent ?? null)
+    setCompanyName(sd.name ?? "")
+    setPrimaryIntent(sd.primaryIntent ?? null)
+    setHasCalendar(Boolean(sd.hasCalendar))
+    setLoading(false)
+  }
+
+  // Remembered data shows before the first paint; a fresh copy follows.
+  useLayoutEffect(() => {
+    const ld = readTabCache("/api/leads")
+    const sd = readTabCache("/api/company-slug")
+    if (ld && sd) applyLoaded(ld, sd)
+  }, [])
+
   useEffect(() => {
     Promise.all([
-      fetch("/api/leads").then(r => r.json()),
-      fetch("/api/company-slug").then(r => r.json()).catch(() => ({ industry: null, subIndustry: null, formIntent: null })),
-    ]).then(([ld, sd]) => {
-      setLeads(ld.leads ?? [])
-      setIndustry(sd.industry ?? null)
-      setSubIndustry(sd.subIndustry ?? null)
-      setFormIntent(sd.formIntent ?? null)
-      setCompanyName(sd.name ?? "")
-      setPrimaryIntent(sd.primaryIntent ?? null)
-      setHasCalendar(Boolean(sd.hasCalendar))
-      setLoading(false)
-    }).catch(() => setLoading(false))
+      loadTabJson("/api/leads"),
+      loadTabJson("/api/company-slug").catch(() => ({ industry: null, subIndustry: null, formIntent: null })),
+    ]).then(([ld, sd]) => applyLoaded(ld, sd)).catch(() => setLoading(false))
   }, [])
+
+  // Keep the remembered list in step with changes made on this page.
+  useEffect(() => {
+    if (!loading && loadedOk.current) writeTabCache("/api/leads", { leads })
+  }, [leads, loading])
 
   const canSaveLead = newName.trim().length > 0 && (!pageLabel.hasTemperature || !!newTemp)
 
@@ -259,6 +286,8 @@ function LeadsPageInner() {
 
   async function changeFormIntent(intent: string) {
     setFormIntent(intent)
+    const remembered = readTabCache<Record<string, unknown>>("/api/company-slug")
+    if (remembered) writeTabCache("/api/company-slug", { ...remembered, formIntent: intent })
     setShowIntentPicker(false)
     fetch("/api/company-slug", {
       method: "PATCH",

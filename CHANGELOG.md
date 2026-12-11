@@ -1,3 +1,10 @@
+## 2026-12-11 — Dashboard tabs open from remembered data (Pass 2)
+
+- New `src/lib/dashboard/tabDataCache.ts`: in-memory, per account/business/role cache of tab data (never persisted; cleared on scope change; late results from an old scope dropped).
+- `TabDataWarmup` (dashboard layout): sets the cache scope and pre-loads `/api/company-slug`, `/api/photos`, `/api/albums`, plus `/api/leads` and `/api/estimates` for owners who have them, at idle time.
+- Leads, Estimates, Photos and Contacts paint remembered data before first paint and refresh in the background; local edits write back to the cache. Photos keeps this page's uploads and deletions across a background refresh.
+- Home: `RefreshOnRevisit` refreshes the prefetched page in the background when opened by tapping.
+
 ## 2026-12-11 — Centered dashboard loader + dock prefetch
 
 - `DashboardLaunchLoader`: one fixed, screen-centered spinner for all dashboard loading states; fades in after 300 ms; hand-offs between loaders show immediately without blinking. Cold-start layout fallback uses it too; `DashboardLoadingState` removed.

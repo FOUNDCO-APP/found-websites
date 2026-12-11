@@ -9,6 +9,7 @@ import UploadStatusInline from "@/components/dashboard/UploadStatusInline"
 import AccountMenu from "@/components/dashboard/AccountMenu"
 import CustomerActivityTracker from "@/components/dashboard/CustomerActivityTracker"
 import InstallPrompt from "@/components/dashboard/InstallPrompt"
+import TabDataWarmup from "@/components/dashboard/TabDataWarmup"
 import Link from "next/link"
 import ActivationBanner from "@/components/dashboard/ActivationBanner"
 import { getEffectiveAddons } from "@/lib/featureAccess"
@@ -89,11 +90,23 @@ async function DashboardChrome({ children }: { children: React.ReactNode }) {
 
   const viewingAsAdmin = Boolean(adminKeyValid && company)
   const effectiveAddons = getEffectiveAddons(company?.plan, paidAddonSlugs, company?.included_addon_slug, company?.disabled_addons ?? [])
+  const isOwner = memberRole === "owner"
+  // Data behind the main tabs, pre-loaded in the background after the page
+  // settles. Only endpoints this person can actually open.
+  const warmUrls = [
+    "/api/company-slug",
+    "/api/photos",
+    "/api/albums",
+    ...(isOwner ? ["/api/leads"] : []),
+    ...(isOwner && effectiveAddons.includes("quote_payments") ? ["/api/estimates", "/api/rate-sheet"] : []),
+  ]
+  const cacheScope = `${user?.id ?? (adminKeyValid ? "found-admin" : "none")}:${company?.id ?? "none"}:${memberRole ?? "none"}`
 
   return (
     <UploadStatusProvider key={`${user?.id ?? "found-admin"}:${company?.id ?? "none"}`} companyId={company?.id ?? null} accountId={user?.id ?? (adminKeyValid ? "found-admin" : null)}>
     <div style={{ minHeight: "100dvh", backgroundColor: BLACK, fontFamily: "var(--font-inter, system-ui, sans-serif)" }}>
       <CustomerActivityTracker disabled={viewingAsAdmin || !user || !company} />
+      <TabDataWarmup scope={cacheScope} urls={warmUrls} />
 
       {/* Main content shifts right of sidebar on desktop */}
       <div className="found-dashboard-main">
