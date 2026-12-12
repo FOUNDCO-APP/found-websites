@@ -1,4 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 12 — Delete one business, not all of them (approved by Shawn)
+
+- Shawn's test showed "Delete account" listed all ~39 of his businesses: one tap would have deleted every one. Not continued, nothing deleted.
+- Fix (approved): Business Info now has two separate options.
+  1. Red "Delete {business}": deletes only the business you're in. Login and other businesses untouched. Code + type DELETE.
+  2. Quiet "Delete my whole account" link (Apple 5.1.1(v) still met): big warning "You own N businesses. All N will be deleted." Confirm by typing the number N, not DELETE.
+- Undo: a "Recently deleted" list in Business Info with Restore per business for 30 days. Deleting your last business sends you to the restore screen.
+- Guard: if the business list changes while the delete screen is open, whole-account delete stops and asks to reload.
+- Verified: TypeScript and production build. Not run end to end, not viewed on an iPhone.
+- Shawn's test after merge (throwaway test businesses only): delete one test business, check the others are still there, restore it from Business Info. Whole-account path: confirm it asks for the number of businesses.
+
 ## December 12 — Delete account (built, approved by Shawn)
 
 - Apple requires a delete-account button inside the app (guideline 5.1.1(v)). Team round held; Shawn approved.

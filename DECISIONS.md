@@ -1,5 +1,8 @@
 ## December 12, 2026 — FoundCo permanent prices and app-store payments (Approved)
 
+## [2026-12-12] Deleting a business vs. deleting the account
+Approved by Shawn. Owners with many businesses must be able to delete one without touching the rest. Business Info offers "Delete {business}" (that business only, login stays) as the main action, and a quieter "Delete my whole account" (Apple 5.1.1(v)) that warns with the business count and requires typing that number. Each deleted business is restorable for 30 days.
+
 Shawn approved after visible team rounds (role views written by one assistant):
 - Permanent prices: Starter $29, Pro $49, Business $79 per month. Team vote 7-1 (Jony preferred $39/$69/$99); repeated against website builders only, 6-1-1. The four current clients keep their founding prices.
 - Same prices everywhere: website, Apple app and Android app (vote 7-1; Priya would charge more in the apps). Found accepts Apple/Google's 15% on owners who subscribe through the stores; revisit only if most signups come through the stores.

@@ -26,25 +26,37 @@ const input: React.CSSProperties = {
   fontFamily: "inherit",
 }
 
+type Done = { scope: "business" | "account"; companies: string[]; purgeAfter: string }
+
 export default function DeleteAccountFlow({
   email,
+  target,
+  businessNotFound,
   businesses,
   teams,
   graceDays,
 }: {
   email: string | null
+  /** Set when deleting ONE business. Null means the whole account. */
+  target: { id: string; name: string } | null
+  businessNotFound: boolean
   businesses: string[]
   teams: string[]
   graceDays: number
 }) {
-  const [step, setStep] = useState<"review" | "confirm" | "done">("review")
+  const [step, setStep] = useState<"review" | "confirm">("review")
   const [code, setCode] = useState("")
   const [typed, setTyped] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const [purgeAfter, setPurgeAfter] = useState("")
-  const [deletedBusinesses, setDeletedBusinesses] = useState(0)
+  const [done, setDone] = useState<Done | null>(null)
+  // Freeze what the person saw so the confirmation can't silently change.
+  const [snapshot] = useState(() => ({ target, count: businesses.length }))
+  const isBusiness = !!snapshot.target
   const ownsBusinesses = businesses.length > 0
+  const confirmWord = !isBusiness && snapshot.count >= 2 ? String(snapshot.count) : "DELETE"
+  const typedOk = typed.trim().toUpperCase() === confirmWord
+  const codeOk = code.replace(/\D/g, "").length >= 6
 
   async function startConfirm() {
     setBusy(true)
@@ -58,26 +70,34 @@ export default function DeleteAccountFlow({
   async function finish() {
     setBusy(true)
     setError("")
-    const result = await confirmAccountDeletion({ code, typed })
+    const result = await confirmAccountDeletion({
+      code,
+      typed,
+      scope: snapshot.target ? { kind: "business", businessId: snapshot.target.id } : { kind: "account" },
+      expectedCount: snapshot.target ? undefined : snapshot.count,
+    })
     setBusy(false)
     if (!result.ok) return setError(result.error)
-    setPurgeAfter(result.purgeAfter)
-    setDeletedBusinesses(result.companies.length)
-    setStep("done")
+    setDone({ scope: result.scope, companies: result.companies, purgeAfter: result.purgeAfter })
   }
 
-  if (step === "done") {
-    const until = new Date(purgeAfter).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
+  if (done) {
+    const until = new Date(done.purgeAfter).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
+    const business = done.scope === "business"
     return (
       <div style={{ paddingTop: 32, textAlign: "center" }}>
-        <h1 style={{ margin: "0 0 12px", ...TYPE.title, color: "white" }}>Your account is deleted.</h1>
+        <h1 style={{ margin: "0 0 12px", ...TYPE.title, color: "white" }}>
+          {business ? `${done.companies[0]} is deleted.` : "Your account is deleted."}
+        </h1>
         <p style={{ margin: "0 0 28px", ...TYPE.body, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-          {deletedBusinesses > 0
-            ? `Your site is offline and billing has stopped. Everything will be erased on ${until}. Sign back in before then to restore it.`
-            : "You've left every team and your login is deleted."}
+          {business
+            ? `Its site is offline and its billing has stopped. Your other businesses are untouched. It will be erased on ${until}; restore it from Business Info before then.`
+            : done.companies.length
+              ? `Your sites are offline and billing has stopped. Everything will be erased on ${until}. Sign back in before then to restore it.`
+              : "You've left every team and your login is deleted."}
         </p>
-        <a href="/login" style={{ display: "inline-block", padding: "14px 28px", borderRadius: 100, backgroundColor: "rgba(255,255,255,0.08)", color: "white", textDecoration: "none", ...TYPE.subhead }}>
-          Done
+        <a href={business ? "/select" : "/login"} style={{ display: "inline-block", padding: "14px 28px", borderRadius: 100, backgroundColor: "rgba(255,255,255,0.08)", color: "white", textDecoration: "none", ...TYPE.subhead }}>
+          {business ? "Back to Found" : "Done"}
         </a>
       </div>
     )
@@ -95,24 +115,70 @@ export default function DeleteAccountFlow({
     )
   }
 
+  if (businessNotFound && step === "review") {
+    return (
+      <div style={{ paddingTop: 32 }}>
+        <h1 style={{ margin: "0 0 12px", ...TYPE.title, color: "white" }}>Business not found</h1>
+        <p style={{ margin: "0 0 24px", ...TYPE.body, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+          Only the owner can delete a business, and it may already be deleted.
+        </p>
+        <a href="/business-info" style={{ color: GREEN, textDecoration: "none", ...TYPE.subhead }}>Back to Business Info</a>
+      </div>
+    )
+  }
+
   return (
     <div style={{ paddingTop: 20, display: "flex", flexDirection: "column", gap: 20 }}>
-      {step === "review" && (
+      {step === "review" && isBusiness && snapshot.target && (
         <>
           <div>
-            <h1 style={{ margin: "0 0 8px", ...TYPE.title, color: "white" }}>Delete your account?</h1>
+            <h1 style={{ margin: "0 0 8px", ...TYPE.title, color: "white" }}>Delete {snapshot.target.name}?</h1>
             <p style={{ margin: 0, ...TYPE.body, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-              Signed in as {email}.
+              Only this business. Your login{businesses.length > 1 ? ` and your other ${businesses.length - 1} ${businesses.length - 1 === 1 ? "business" : "businesses"}` : ""} stay exactly as they are.
             </p>
           </div>
+          <div style={{ ...card, display: "flex", flexDirection: "column", gap: 10 }}>
+            <Point text="This website goes offline right away and its custom domain is disconnected." />
+            <Point text="This business's Found plan is canceled. It won't be charged again." />
+            <Point text={`In ${graceDays} days, its photos, videos, leads, contacts, estimates and site are erased for good.`} />
+            <Point text={`Changed your mind? Restore it from Business Info within ${graceDays} days.`} />
+            <Point text="Payment records are kept for taxes." />
+          </div>
+          <BreakLine />
+          <ErrorLine error={error} />
+          <button type="button" onClick={startConfirm} disabled={busy} style={dangerButton(busy)}>
+            {busy ? "Sending code…" : "Continue"}
+          </button>
+        </>
+      )}
+
+      {step === "review" && !isBusiness && (
+        <>
+          <div>
+            <h1 style={{ margin: "0 0 8px", ...TYPE.title, color: "white" }}>Delete your whole account?</h1>
+            <p style={{ margin: 0, ...TYPE.body, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+              Signed in as {email}. This removes your login{ownsBusinesses ? " and every business it owns" : ""}.
+            </p>
+          </div>
+
+          {businesses.length >= 2 && (
+            <div style={{ borderRadius: 14, padding: "16px 18px", backgroundColor: "rgba(255,69,58,0.1)", border: "1px solid rgba(255,69,58,0.35)" }}>
+              <p style={{ margin: "0 0 6px", ...TYPE.headline, color: RED }}>
+                You own {businesses.length} businesses. All {businesses.length} will be deleted.
+              </p>
+              <p style={{ margin: 0, ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+                Only want to remove one? Go back, switch to that business, and use Delete this business in Business Info.
+              </p>
+            </div>
+          )}
 
           {ownsBusinesses && (
             <div style={card}>
               <p style={{ margin: "0 0 10px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
                 {businesses.length === 1 ? "This business will be deleted" : "These businesses will be deleted"}
               </p>
-              {businesses.map(name => (
-                <p key={name} style={{ margin: "0 0 4px", ...TYPE.headline, color: "white" }}>{name}</p>
+              {businesses.map((name, i) => (
+                <p key={`${name}-${i}`} style={{ margin: "0 0 4px", ...TYPE.headline, color: "white" }}>{name}</p>
               ))}
             </div>
           )}
@@ -122,8 +188,8 @@ export default function DeleteAccountFlow({
               <p style={{ margin: "0 0 10px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
                 You&apos;ll leave {teams.length === 1 ? "this team" : "these teams"}
               </p>
-              {teams.map(name => (
-                <p key={name} style={{ margin: "0 0 4px", ...TYPE.subhead, color: "white" }}>{name}</p>
+              {teams.map((name, i) => (
+                <p key={`${name}-${i}`} style={{ margin: "0 0 4px", ...TYPE.subhead, color: "white" }}>{name}</p>
               ))}
               <p style={{ margin: "8px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
                 Their businesses stay as they are. Photos you took for them stay with them.
@@ -133,9 +199,9 @@ export default function DeleteAccountFlow({
 
           {ownsBusinesses ? (
             <div style={{ ...card, display: "flex", flexDirection: "column", gap: 10 }}>
-              <Point text="Your website goes offline right away and your custom domain is disconnected." />
-              <Point text="Your Found plan is canceled. You won't be charged again." />
-              <Point text={`In ${graceDays} days, your photos, videos, leads, contacts, estimates and site are erased for good.`} />
+              <Point text="Every website goes offline right away and custom domains are disconnected." />
+              <Point text="Every Found plan is canceled. You won't be charged again." />
+              <Point text={`In ${graceDays} days, all photos, videos, leads, contacts, estimates and sites are erased for good.`} />
               <Point text={`Changed your mind? Sign back in within ${graceDays} days and tap Restore.`} />
               <Point text="Payment records are kept for taxes." />
             </div>
@@ -145,13 +211,7 @@ export default function DeleteAccountFlow({
             </div>
           )}
 
-          {ownsBusinesses && (
-            <p style={{ margin: 0, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-              Just need a break?{" "}
-              <a href="mailto:hello@foundco.app" style={{ color: GREEN, textDecoration: "none" }}>Contact us</a>
-            </p>
-          )}
-
+          {ownsBusinesses && <BreakLine />}
           <ErrorLine error={error} />
           <button type="button" onClick={startConfirm} disabled={busy} style={dangerButton(busy)}>
             {busy ? "Sending code…" : "Continue"}
@@ -179,14 +239,19 @@ export default function DeleteAccountFlow({
             />
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Type DELETE to confirm</span>
+            <span style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
+              {confirmWord === "DELETE"
+                ? "Type DELETE to confirm"
+                : `Type ${confirmWord}, the number of businesses that will be deleted`}
+            </span>
             <input
               value={typed}
               onChange={e => setTyped(e.target.value)}
+              inputMode={confirmWord === "DELETE" ? "text" : "numeric"}
               autoCapitalize="characters"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="DELETE"
+              placeholder={confirmWord}
               style={input}
             />
           </label>
@@ -194,10 +259,16 @@ export default function DeleteAccountFlow({
           <button
             type="button"
             onClick={finish}
-            disabled={busy || typed.trim().toUpperCase() !== "DELETE" || code.replace(/\D/g, "").length < 6}
-            style={dangerButton(busy || typed.trim().toUpperCase() !== "DELETE" || code.replace(/\D/g, "").length < 6)}
+            disabled={busy || !typedOk || !codeOk}
+            style={dangerButton(busy || !typedOk || !codeOk)}
           >
-            {busy ? "Deleting…" : "Delete my account"}
+            {busy
+              ? "Deleting…"
+              : isBusiness && snapshot.target
+                ? `Delete ${snapshot.target.name}`
+                : snapshot.count >= 2
+                  ? `Delete all ${snapshot.count} businesses and my account`
+                  : "Delete my account"}
           </button>
           <button
             type="button"
@@ -210,6 +281,15 @@ export default function DeleteAccountFlow({
         </>
       )}
     </div>
+  )
+}
+
+function BreakLine() {
+  return (
+    <p style={{ margin: 0, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
+      Just need a break?{" "}
+      <a href="mailto:hello@foundco.app" style={{ color: GREEN, textDecoration: "none" }}>Contact us</a>
+    </p>
   )
 }
 

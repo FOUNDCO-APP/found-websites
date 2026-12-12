@@ -1,5 +1,8 @@
 ## December 12, 2026 - Google Play account, pricing decision
 
+## December 12, 2026 - Per-business deletion
+- Business Info: "Delete {business}" deletes only that business; "Delete my whole account" requires typing the business count. Per-business Restore for 30 days ("Recently deleted"). Whole-account delete aborts if the business count changed.
+
 - New permanent prices live in Stripe and on the website: $29 / $49 / $79 (existing clients keep founding prices).
 - Phone app: plan activation, upgrades, add-ons and card updates continue on foundco.app in Safari.
 - Added Google Search Console verification file for foundco.app (keep permanently).
