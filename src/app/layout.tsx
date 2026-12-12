@@ -1,14 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import {
-  Inter,
-  Oswald,
-  Playfair_Display,
-  Lato,
-  Space_Grotesk,
-  DM_Sans,
-  Merriweather,
-  Source_Sans_3,
-} from "next/font/google"
+import localFont from "next/font/local"
 import { headers } from "next/headers"
 import Script from "next/script"
 import { Analytics } from "@vercel/analytics/next"
@@ -16,14 +7,28 @@ import FoundPostHogProvider from "@/components/FoundPostHogProvider"
 import VisitTracker from "@/components/VisitTracker"
 import "./globals.css"
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
-const oswald = Oswald({ subsets: ["latin"], variable: "--font-oswald", weight: ["500", "600", "700"] })
-const playfair = Playfair_Display({ subsets: ["latin"], variable: "--font-playfair", weight: ["400", "600", "700"] })
-const lato = Lato({ subsets: ["latin"], variable: "--font-lato", weight: ["400", "700"] })
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk" })
-const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" })
-const merriweather = Merriweather({ subsets: ["latin"], variable: "--font-merriweather", weight: ["400", "700"] })
-const sourceSans = Source_Sans_3({ subsets: ["latin"], variable: "--font-source-sans", weight: ["400", "600", "700"] })
+// Fonts are stored with the site (src/app/fonts, SIL Open Font License) instead of
+// being downloaded from Google during each build, which made builds fail at random.
+const inter = localFont({ src: "./fonts/inter-latin-wght-normal.woff2", variable: "--font-inter", weight: "100 900" })
+const oswald = localFont({ src: "./fonts/oswald-latin-wght-normal.woff2", variable: "--font-oswald", weight: "200 700" })
+const playfair = localFont({ src: "./fonts/playfair-display-latin-wght-normal.woff2", variable: "--font-playfair", weight: "400 900" })
+const lato = localFont({
+  src: [
+    { path: "./fonts/lato-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/lato-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-lato",
+})
+const spaceGrotesk = localFont({ src: "./fonts/space-grotesk-latin-wght-normal.woff2", variable: "--font-space-grotesk", weight: "300 700" })
+const dmSans = localFont({ src: "./fonts/dm-sans-latin-wght-normal.woff2", variable: "--font-dm-sans", weight: "100 1000" })
+const merriweather = localFont({
+  src: [
+    { path: "./fonts/merriweather-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/merriweather-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-merriweather",
+})
+const sourceSans = localFont({ src: "./fonts/source-sans-3-latin-wght-normal.woff2", variable: "--font-source-sans", weight: "200 900" })
 
 export const viewport: Viewport = {
   width: "device-width",

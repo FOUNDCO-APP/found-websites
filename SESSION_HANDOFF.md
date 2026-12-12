@@ -1,5 +1,13 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 12 — Fonts stored with the site (build fix, approved by Shawn)
+
+- The GitHub build check failed on PR #32 because the build couldn't download a Google font in time (same random failure seen on earlier commits). Not caused by that PR.
+- The 8 website/app fonts (Inter, Oswald, Playfair Display, Lato, Space Grotesk, DM Sans, Merriweather, Source Sans 3) are now stored in `src/app/fonts` (SIL Open Font License, licenses in `LICENSES.txt`) and loaded with `next/font/local`. Builds no longer download fonts.
+- Same fonts, same weights, same names used by every template, so sites should look the same.
+- Process note: wait for every check (GitHub build and Vercel) before merging, not just Vercel.
+- Verified: TypeScript and production build (fonts bundled). Not viewed on an iPhone.
+
 ## December 12 — More: one line under a row only when needed (option C, approved by Shawn)
 
 - Team round (role views written by one assistant), 5 votes for option C, 1 abstaining. Shawn approved it for every business.

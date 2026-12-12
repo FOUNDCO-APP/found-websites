@@ -1,3 +1,7 @@
+## December 12, 2026 - Fonts stored with the site
+
+- Replaced Google-downloaded fonts with local copies in `src/app/fonts` so builds stop failing when the font download times out. No visual change intended.
+
 ## December 12, 2026 - More page: fewer description lines
 
 - More rows show the name only, except Contacts, Business Info, Team and Organize Dock (option C, team vote 5-0, approved by Shawn). Section-heading descriptions removed; rows shortened. Edit My Site icon is now a pencil. Applies to every industry.
