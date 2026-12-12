@@ -13,9 +13,9 @@ import { getEffectiveAddons, getAllAddonsRanked, ALL_ADDONS } from "@/lib/featur
 import { createAdminClient } from "@/lib/supabase/admin"
 
 const PLAN_META: Record<string, { label: string; intro: number; normal: number; color: string }> = {
-  found:          { label: "Found Starter",  intro: 29, normal: 39,  color: GREEN },
-  found_pro:      { label: "Found Pro",      intro: 39, normal: 69,  color: GREEN },
-  found_business: { label: "Found Business", intro: 69, normal: 99,  color: GREEN },
+  found:          { label: "Found Starter",  intro: 29, normal: 29,  color: GREEN },
+  found_pro:      { label: "Found Pro",      intro: 39, normal: 49,  color: GREEN },
+  found_business: { label: "Found Business", intro: 69, normal: 79,  color: GREEN },
 }
 
 const PLAN_FEATURES: Record<string, string[]> = {
@@ -59,7 +59,7 @@ const UPGRADE_TO: Record<string, { plan: string; label: string; eyebrow: string;
     headline: "Stop losing leads when the day gets busy.",
     body: "Starter gets you found. Pro keeps every inquiry warm after it arrives, even when you're on a job, driving, or done for the day.",
     introPrice: 39,
-    normalPrice: 69,
+    normalPrice: 49,
     features: [
       "Every new lead gets followed up automatically",
       "See who's interested and ready to hire",
@@ -75,7 +75,7 @@ const UPGRADE_TO: Record<string, { plan: string; label: string; eyebrow: string;
     headline: "Run the job, not just the website.",
     body: "Pro helps with leads. Business helps with the work after the lead says yes: bookings, estimates, deposits, and client galleries.",
     introPrice: 69,
-    normalPrice: 99,
+    normalPrice: 79,
     features: [
       "Clients book themselves without back-and-forth texts",
       "Send professional estimates and collect deposits",
@@ -267,7 +267,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const meta = PLAN_META[plan] ?? PLAN_META.found
   const upgrade = UPGRADE_TO[plan]
   const hasIntroRate = !!company.is_founding_member
-  const useIntroPrice = !isActive || hasIntroRate
+  const useIntroPrice = hasIntroRate
   const hasStripe = !!company.stripe_customer_id
   const industryCategory = company.industry_category ?? ""
   const displayPrice = useIntroPrice ? meta.intro : meta.normal
@@ -431,14 +431,14 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   </h2>
                 </div>
                 <div style={{ flexShrink: 0, textAlign: "right" as const }}>
-                  {isActive && hasIntroRate && (
+                  {isActive && hasIntroRate && meta.normal > meta.intro && (
                     <p style={{ margin: "0 0 1px", ...TYPE.footnote, fontWeight: 700, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, textDecoration: "line-through" }}>
                       ${meta.normal}/mo
                     </p>
                   )}
                   <p style={{ margin: 0, ...TYPE.largeTitle, fontSize: "1.85rem", color: "white" }}>${displayPrice}</p>
                   <p style={{ margin: "-2px 0 0", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>/month</p>
-                  {isActive && hasIntroRate && (
+                  {isActive && hasIntroRate && meta.normal > meta.intro && (
                     <p style={{ margin: "4px 0 0", ...TYPE.footnote, fontWeight: 800, color: GREEN }}>
                       Save ${meta.normal - meta.intro}/mo
                     </p>
@@ -448,10 +448,10 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
               <p style={{ margin: "0 0 16px", ...TYPE.footnote, fontWeight: 400, lineHeight: 1.55, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
                 {isActive
-                  ? hasIntroRate
+                  ? hasIntroRate && meta.normal > meta.intro
                     ? `Your intro rate is locked in. You save $${meta.normal - meta.intro}/month compared with the regular $${meta.normal}/month price.`
                     : displayedStatus === "active" ? "Your subscription is active." : isTrialing ? "Your trial is active." : subscriptionStatusDetail(displayedStatus, billingSummary?.nextBillingDate)
-                  : `Activate today to lock in $${meta.intro}/month before the regular $${meta.normal}/month price.`}
+                  : `Activate today for $${displayPrice}/month. Cancel anytime.`}
               </p>
 
               <div style={{ display: "grid", gap: 8 }}>

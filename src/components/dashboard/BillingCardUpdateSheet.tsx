@@ -5,6 +5,8 @@ import { loadStripe } from "@stripe/stripe-js"
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js"
 import type { StripeElementsOptions } from "@stripe/stripe-js"
 import { GREEN } from "@/lib/dashboard/typography"
+import NativeWebCheckoutSheet from "@/components/NativeWebCheckoutSheet"
+import { isFoundNativeApp } from "@/lib/nativeApp"
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!)
 
@@ -103,6 +105,7 @@ function CardForm({ onDone }: { onDone: () => void }) {
 
 export default function BillingCardUpdateSheet({ currentCard }: { currentCard: string | null }) {
   const [open, setOpen] = useState(false)
+  const [nativeOpen, setNativeOpen] = useState(false)
   const [clientSecret, setClientSecret] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -136,7 +139,7 @@ export default function BillingCardUpdateSheet({ currentCard }: { currentCard: s
   }, [clientSecret])
 
   useEffect(() => {
-    if (clientSecret || open) return
+    if (clientSecret || open || isFoundNativeApp()) return
 
     const preload = () => {
       void loadCardForm()
@@ -156,6 +159,7 @@ export default function BillingCardUpdateSheet({ currentCard }: { currentCard: s
   }, [clientSecret, loadCardForm, open])
 
   async function openSheet() {
+    if (isFoundNativeApp()) { setNativeOpen(true); return }
     setOpen(true)
     setError(null)
     await loadCardForm()
@@ -172,6 +176,15 @@ export default function BillingCardUpdateSheet({ currentCard }: { currentCard: s
 
   return (
     <>
+      {nativeOpen && (
+        <NativeWebCheckoutSheet
+          url="https://my.foundco.app/billing"
+          headline="Update your card on foundco.app"
+          body="Billing is managed on our secure website. Safari opens, you update your card there, then come back to FoundCo."
+          buttonLabel="Open foundco.app"
+          onClose={() => setNativeOpen(false)}
+        />
+      )}
       <button type="button" onClick={openSheet} style={{ width: "100%", background: "transparent", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}>
         <div style={{ minHeight: 70, padding: "14px 0", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <span>
