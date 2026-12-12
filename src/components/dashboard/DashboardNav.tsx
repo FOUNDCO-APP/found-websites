@@ -405,6 +405,9 @@ export default function DashboardNav({
       )}
 
       {/* â”€â”€ Mobile bottom tab bar â€” 5 equal tabs â”€â”€ */}
+      {/* Organize Dock shows its own pinned preview dock, so the real dock
+          steps aside there (approved Dec 12): one dock on screen at a time. */}
+      {segment !== "/more/dock" && (
       <nav className="found-mobile-nav found-glass" style={{
         position: "fixed", bottom: 0, left: 0, right: 0,
         borderTop: "1px solid var(--found-glass-border)",
@@ -432,6 +435,7 @@ export default function DashboardNav({
           )
         })}
       </nav>
+      )}
 
       {/* â”€â”€ Desktop sidebar â”€â”€ */}
       <aside className="found-sidebar" style={{ position: "fixed", top: 0, left: 0, bottom: 0, width: 220, backgroundColor: "#080A09", borderRight: "1px solid rgba(255,255,255,0.07)", flexDirection: "column", zIndex: 50, display: "none" }}>

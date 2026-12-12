@@ -4,6 +4,10 @@
 - Organize Dock moved to its own page (`/more/dock`): live dock preview, drag to rearrange (dnd-kit), tap + to add, swipe left to remove, back arrow.
 - Dock names come from the industry name list: Estimate Requests shows as "Requests" in the dock (the hidden "Leads" swap is gone). Naming rule added to DESIGN_DECISIONS.
 
+## 2026-12-12 - Organize Dock: one dock on screen
+
+- The real bottom dock hides on the Organize Dock page; the pinned preview is the only dock there. It returns when you tap back.
+
 ## 2026-12-12 - Organize Dock: green flash on the changed slot
 
 - Preview dock flashes the slot that changed green with a small pop, then fades back. Applies to drag, +, swipe-remove and full-dock swap. Reduce Motion: color only.
