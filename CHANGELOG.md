@@ -8,6 +8,12 @@
 - Share and Notes pages use the same pinned glass bottom bar.
 - Checks: TypeScript and production build pass. Not viewed on an iPhone.
 
+
+## December 12, 2026 - One bar per page (Photos)
+- Photos header simplified to one locked glass bar: back arrow (only when Photos is not in the dock), centered title, Select and camera; tabs locked under it. Large title and photo count removed.
+- DashboardNav sets `data-found-off-dock` on `<html>` when the current page is not a dock tab; `.found-page-back` shows only then (globals.css).
+- Back uses the previous screen, falling back to More.
+
 ## 2026-12-12 — Inner pages: back bar, Notes page, cleaner estimate, share page
 
 - New shared `InnerPageBar` (`src/components/dashboard/InnerPageBar.tsx`): back arrow, centered title, optional right action. While it is on screen the FOUND / business / gear bar hides (`html.found-hide-app-header`).
