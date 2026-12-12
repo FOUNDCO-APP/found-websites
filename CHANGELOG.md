@@ -1,3 +1,13 @@
+## 2026-12-12 — Glass bars, stage 1 (project page, Photos, dock)
+
+- New global glass styles in `globals.css` (`--found-glass-*`, `.found-glass`, `.found-topbar`, `.found-subbar`, `.found-bottom-action`): one place changes every bar.
+- Fixed: the project page's back bar scrolled away (it was stuck inside a box only as tall as itself). It now stays locked at the top in glass.
+- Fixed: "Finish & send estimate" bled and moved when pulling the page. It is now pinned to the screen in a glass bar above the dock.
+- Photos: Select and the camera live in a locked glass bar; the big "Photos" title shrinks into it on scroll; the tabs lock right under it. The FOUND / business / gear bar is hidden there.
+- Dock is glass (same tabs, same industry labels).
+- Share and Notes pages use the same pinned glass bottom bar.
+- Checks: TypeScript and production build pass. Not viewed on an iPhone.
+
 ## 2026-12-12 — Inner pages: back bar, Notes page, cleaner estimate, share page
 
 - New shared `InnerPageBar` (`src/components/dashboard/InnerPageBar.tsx`): back arrow, centered title, optional right action. While it is on screen the FOUND / business / gear bar hides (`html.found-hide-app-header`).

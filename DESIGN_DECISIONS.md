@@ -1,3 +1,12 @@
+## December 12 — Glass bars and where the brand shows (Approved by Shawn)
+
+- FOUND + business name + gear only on Home (gear also planned for the More tab in stage 2).
+- Tab pages: large title that shrinks into a locked glass top bar holding the page's buttons; a second locked row (tabs) can sit under it.
+- Inner pages: locked glass bar with back arrow and centered title.
+- The main action is pinned in a glass bar (above the dock on tab/inner pages, at the bottom edge on full-screen pages) and never moves.
+- Dock stays docked (not floating) with the same glass; floating dock is a possible later round.
+- All glass values live in globals.css.
+
 ## December 12 — Standard inner-page frame (Approved by Shawn, mockups D1–D4)
 
 - Every inner page: back arrow left, centered title, optional single action right, pinned at the top. The FOUND / business / gear bar hides on inner pages.

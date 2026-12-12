@@ -1,6 +1,6 @@
 "use client"
 
-import { InnerPageBar, InnerPageAction, ShareGlyph } from "@/components/dashboard/InnerPageBar"
+import { InnerPageBar, InnerPageAction, ShareGlyph, TabPageHeader, BottomActionBar, BottomActionSpacer, PrimaryActionButton, ActionHint } from "@/components/dashboard/InnerPageBar"
 import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "react"
 import { forgetTabCache, loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
 import { useSearchParams, useRouter } from "next/navigation"
@@ -1103,128 +1103,108 @@ function PhotosPageInner() {
   return (
     <main style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
 
+      {/* Tab page header (glass, approved Dec 12): Select and camera stay in
+          the locked bar; the big title shrinks into it; tabs lock under it. */}
       {activeAlbum ? null : (
-        <div style={{ padding: "16px 24px 8px", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16 }}>
-          <div style={{ minWidth: 0 }}>
-            <h1 style={{ margin: 0, ...TYPE.largeTitle, color: "white" }}>{workerSurface ? albumLabel.plural : "Photos"}</h1>
-            <p style={{ margin: "2px 0 0", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-              {workerSurface
-                ? `${albums.length} ${albumLabel.singular.toLowerCase()}${albums.length !== 1 ? "s" : ""}`
-                : photos.length === 0 ? "Your work, beautifully organized" : `${photos.length} photo${photos.length !== 1 ? "s" : ""}`}
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexShrink: 0 }}>
+        <TabPageHeader
+          title={workerSurface ? albumLabel.plural : "Photos"}
+          subtitle={workerSurface
+            ? `${albums.length} ${albumLabel.singular.toLowerCase()}${albums.length !== 1 ? "s" : ""}`
+            : photos.length === 0 ? "Your work, beautifully organized" : `${photos.length} photo${photos.length !== 1 ? "s" : ""}`}
+          actions={<>
             {!workerSurface && !selectMode && photos.length > 0 && (
               <button onClick={() => setSelectMode(true)} style={{
-                padding: "10px 16px", borderRadius: 100,
-                backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)",
-                color: "rgba(255,255,255,0.7)", cursor: "pointer", ...TYPE.footnote, fontWeight: 700,
+                padding: "8px 14px", borderRadius: 100,
+                backgroundColor: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.12)",
+                color: "rgba(255,255,255,0.85)", cursor: "pointer", ...TYPE.footnote, fontWeight: 700,
               }}>
                 Select
               </button>
             )}
             <button onClick={openCamera} disabled={uploading} aria-label="Add photo" style={{
-              width: 44, height: 44, borderRadius: "50%",
+              width: 38, height: 38, borderRadius: "50%",
               backgroundColor: SIGNAL_GREEN, border: "none", cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center",
-              boxShadow: `0 4px 16px ${SIGNAL_GREEN}44`, opacity: uploading ? 0.6 : 1,
+              opacity: uploading ? 0.6 : 1,
             }}>
               {uploading ? (
-                <div style={{ width: 18, height: 18, borderRadius: "50%", border: `2px solid ${FOUND_BLACK}44`, borderTopColor: FOUND_BLACK, animation: "spin 0.8s linear infinite" }}/>
+                <div style={{ width: 16, height: 16, borderRadius: "50%", border: `2px solid ${FOUND_BLACK}44`, borderTopColor: FOUND_BLACK, animation: "spin 0.8s linear infinite" }}/>
               ) : (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={FOUND_BLACK} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/>
-                  <circle cx="12" cy="13" r="4"/>
-                </svg>
+                <CameraGlyph size={17} color={FOUND_BLACK} strokeWidth={2.5} />
               )}
             </button>
-          </div>
-        </div>
+          </>}
+        >
+          {!workerSurface ? (<>
+            <div style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "stretch", gap: 10, width: "100%" }}>
+              <div style={{ flex: 1, minWidth: 0, display: "flex", gap: 0 }}>
+                {(["all", "website", "albums"] as View[]).map(v => {
+                  const active = view === v
+                  return (
+                    <button key={v} onClick={() => {
+                      setView(v)
+                      // "Not on site" only applies to the full library - carry
+                      // Favorites across tabs, but clear an inapplicable filter
+                      // instead of leaving it silently selected and unapplied.
+                      if (v === "albums" || (v === "website" && photoFilter === "unused")) setPhotoFilter("all")
+                    }} style={{
+                      flex: 1, padding: "10px 0", border: "none", cursor: "pointer",
+                      backgroundColor: "transparent",
+                      borderBottom: `2px solid ${active ? SIGNAL_GREEN : "rgba(255,255,255,0.08)"}`,
+                      color: active ? "white" : "rgba(255,255,255,0.3)",
+                      ...TYPE.footnote, fontWeight: active ? 700 : 400,
+                      transition: "all 0.15s ease",
+                      display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
+                    }}>
+                      {TAB_LABELS[v]}
+                      {ACTIVE_TAB_COUNTS[v] > 0 && (
+                        <span style={{
+                          fontSize: 10, fontWeight: 700,
+                          backgroundColor: active ? SIGNAL_GREEN : "rgba(255,255,255,0.1)",
+                          color: active ? FOUND_BLACK : "rgba(255,255,255,0.4)",
+                          borderRadius: 100, padding: "2px 6px",
+                        }}>{ACTIVE_TAB_COUNTS[v]}</span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+              <button
+                onClick={() => setShowPhotoFilters(true)}
+                disabled={!canFilter || filterableBaseCount === 0}
+                aria-label="Filter photos"
+                style={{
+                  width: 42,
+                  minHeight: 42,
+                  borderRadius: 14,
+                  border: `1px solid ${canFilter && photoFilter !== "all" ? `${SIGNAL_GREEN}66` : "rgba(255,255,255,0.1)"}`,
+                  backgroundColor: canFilter && photoFilter !== "all" ? `${SIGNAL_GREEN}18` : "rgba(255,255,255,0.055)",
+                  color: canFilter && photoFilter !== "all" ? SIGNAL_GREEN : "rgba(255,255,255,0.62)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: canFilter && filterableBaseCount > 0 ? "pointer" : "default",
+                  opacity: canFilter && filterableBaseCount > 0 ? 1 : 0.34,
+                  transition: "background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease",
+                }}
+              >
+                <FilterLinesIcon />
+              </button>
+            </div>
+            {showPhotoFilters && (
+              <PhotoFilterPopover
+                active={photoFilter}
+                labels={FILTER_LABELS}
+                counts={FILTER_COUNTS}
+                options={FILTER_OPTIONS}
+                onSelect={(filter) => { setPhotoFilter(filter); setShowPhotoFilters(false) }}
+                onClose={() => setShowPhotoFilters(false)}
+              />
+            )}
+          </>) : null}
+        </TabPageHeader>
       )}
       <input ref={fileRef} type="file" accept="image/*,video/*" multiple onChange={handleUpload} style={{ display: "none" }} />
-
-      {/* Tabs â€” hidden when inside an album */}
-      {!activeAlbum && !workerSurface && (
-        <div style={{
-          position: "sticky",
-          top: "calc(max(env(safe-area-inset-top), 14px) + 32px)",
-          zIndex: 30,
-          padding: "6px 24px 10px",
-          display: "flex",
-          flexDirection: "column",
-          gap: 0,
-          background: "#080A09",
-          backdropFilter: "blur(16px)",
-          WebkitBackdropFilter: "blur(16px)",
-          borderBottom: "1px solid rgba(255,255,255,0.06)",
-        }}>
-          <div style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "stretch", gap: 10, width: "100%" }}>
-            <div style={{ flex: 1, minWidth: 0, display: "flex", gap: 0 }}>
-              {(["all", "website", "albums"] as View[]).map(v => {
-                const active = view === v
-                return (
-                  <button key={v} onClick={() => {
-                    setView(v)
-                    // "Not on site" only applies to the full library - carry
-                    // Favorites across tabs, but clear an inapplicable filter
-                    // instead of leaving it silently selected and unapplied.
-                    if (v === "albums" || (v === "website" && photoFilter === "unused")) setPhotoFilter("all")
-                  }} style={{
-                    flex: 1, padding: "10px 0", border: "none", cursor: "pointer",
-                    backgroundColor: "transparent",
-                    borderBottom: `2px solid ${active ? SIGNAL_GREEN : "rgba(255,255,255,0.08)"}`,
-                    color: active ? "white" : "rgba(255,255,255,0.3)",
-                    ...TYPE.footnote, fontWeight: active ? 700 : 400,
-                    transition: "all 0.15s ease",
-                    display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
-                  }}>
-                    {TAB_LABELS[v]}
-                    {ACTIVE_TAB_COUNTS[v] > 0 && (
-                      <span style={{
-                        fontSize: 10, fontWeight: 700,
-                        backgroundColor: active ? SIGNAL_GREEN : "rgba(255,255,255,0.1)",
-                        color: active ? FOUND_BLACK : "rgba(255,255,255,0.4)",
-                        borderRadius: 100, padding: "2px 6px",
-                      }}>{ACTIVE_TAB_COUNTS[v]}</span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-            <button
-              onClick={() => setShowPhotoFilters(true)}
-              disabled={!canFilter || filterableBaseCount === 0}
-              aria-label="Filter photos"
-              style={{
-                width: 42,
-                minHeight: 42,
-                borderRadius: 14,
-                border: `1px solid ${canFilter && photoFilter !== "all" ? `${SIGNAL_GREEN}66` : "rgba(255,255,255,0.1)"}`,
-                backgroundColor: canFilter && photoFilter !== "all" ? `${SIGNAL_GREEN}18` : "rgba(255,255,255,0.055)",
-                color: canFilter && photoFilter !== "all" ? SIGNAL_GREEN : "rgba(255,255,255,0.62)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: canFilter && filterableBaseCount > 0 ? "pointer" : "default",
-                opacity: canFilter && filterableBaseCount > 0 ? 1 : 0.34,
-                transition: "background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease",
-              }}
-            >
-              <FilterLinesIcon />
-            </button>
-          </div>
-          {showPhotoFilters && (
-            <PhotoFilterPopover
-              active={photoFilter}
-              labels={FILTER_LABELS}
-              counts={FILTER_COUNTS}
-              options={FILTER_OPTIONS}
-              onSelect={(filter) => { setPhotoFilter(filter); setShowPhotoFilters(false) }}
-              onClose={() => setShowPhotoFilters(false)}
-            />
-          )}
-        </div>
-      )}
 
       <style>{`
         @keyframes spin { to { transform: rotate(360deg); } }
@@ -2723,19 +2703,17 @@ function ProjectPage({
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       {/* Standard inner-page bar (D1): back, centered name (tap to rename),
           share on the right. Stays pinned; the FOUND bar hides meanwhile. */}
-      <div style={{ margin: "0 -24px" }}>
-        <InnerPageBar
+      <InnerPageBar
+        bleed={24}
           title={displayName}
           onBack={onBack}
           onTitleClick={readOnly ? undefined : () => setRenaming(true)}
-          background="#080A09"
           right={!readOnly ? (
             <button type="button" onClick={onShare} aria-label={`Share ${displayName}`} style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", border: "none", background: "none", color: SIGNAL_GREEN, cursor: "pointer", padding: 0 }}>
               <ShareGlyph />
             </button>
           ) : undefined}
         />
-      </div>
 
       {renaming && (
         <AlbumTitleEditor album={album} usesJobs onRename={onRename} initialEditing onDone={() => setRenaming(false)} />
@@ -2845,31 +2823,22 @@ function ProjectPage({
         </>
       )}
 
-      {/* The one next step, pinned above the dock */}
+      {/* The one next step, pinned in a glass bar above the dock. Fixed to
+          the screen so it never moves or lets rows show through. */}
       {!readOnly && (
-        <div style={{
-          position: "sticky",
-          bottom: "calc(env(safe-area-inset-bottom, 0px) + 72px)",
-          zIndex: 20,
-          margin: "4px -24px 0",
-          padding: "12px 24px 10px",
-          background: "linear-gradient(to top, #080A09 75%, rgba(8,10,9,0))",
-        }}>
-          <button type="button" onClick={runStep} disabled={creatingEstimate} style={{
-            width: "100%", minHeight: 54, borderRadius: 16, border: "none",
-            backgroundColor: step.done ? "rgba(255,255,255,0.1)" : SIGNAL_GREEN,
-            color: step.done ? "white" : FOUND_BLACK,
-            ...TYPE.headline, fontWeight: 700, cursor: creatingEstimate ? "default" : "pointer",
-            display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontFamily: "inherit",
-            opacity: creatingEstimate ? 0.7 : 1,
-          }}>
-            {step.action === "photos" && <CameraGlyph size={20} />}
-            {creatingEstimate ? "Creating estimate..." : step.label}
-          </button>
-          <div style={{ marginTop: 8, textAlign: "center", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-            {step.hint}
-          </div>
-        </div>
+        <>
+          <BottomActionSpacer height={96} />
+          <BottomActionBar aboveDock>
+            <PrimaryActionButton
+              label={creatingEstimate ? "Creating estimate..." : step.label}
+              onClick={runStep}
+              disabled={creatingEstimate}
+              muted={step.done}
+              icon={step.action === "photos" ? <CameraGlyph size={20} /> : undefined}
+            />
+            <ActionHint>{step.hint}</ActionHint>
+          </BottomActionBar>
+        </>
       )}
     </div>
   )
@@ -3763,15 +3732,15 @@ function SharePage({ album, siteSlug, customDomain, usesJobs, businessName, bran
         <p style={{ margin: "0 0 4px", textAlign: "center", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
           Happy customers share this. It&apos;s free advertising.
         </p>
-        <div style={{ position: "sticky", bottom: 0, padding: "10px 0 calc(env(safe-area-inset-bottom, 0px) + 12px)", background: "linear-gradient(180deg, rgba(11,15,13,0), #0B0F0D 22%)", display: "flex", flexDirection: "column", gap: 10 }}>
-          <button type="button" onClick={() => onSend(album)} disabled={!url} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: url ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: url ? "#080A09" : "rgba(255,255,255,0.28)", ...TYPE.headline, fontWeight: 800, cursor: url ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontFamily: "inherit" }}>
-            <ShareGlyph size={18} />
-            Send to customer
-          </button>
-          <button type="button" onClick={() => onCopy(album)} disabled={!url} style={{ width: "100%", minHeight: 50, borderRadius: 16, border: "1px solid rgba(255,255,255,0.14)", background: "transparent", color: "white", ...TYPE.subhead, fontWeight: 700, cursor: url ? "pointer" : "default", fontFamily: "inherit" }}>
-            {copied ? "Link copied ✓" : "Copy link"}
-          </button>
-        </div>
+        <BottomActionSpacer height={140} />
+        <BottomActionBar>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <PrimaryActionButton label="Send to customer" icon={<ShareGlyph size={18} />} onClick={() => onSend(album)} disabled={!url} />
+            <button type="button" onClick={() => onCopy(album)} disabled={!url} style={{ width: "100%", minHeight: 48, borderRadius: 16, border: "1px solid rgba(255,255,255,0.16)", background: "rgba(255,255,255,0.04)", color: "white", ...TYPE.subhead, fontWeight: 700, cursor: url ? "pointer" : "default", fontFamily: "inherit" }}>
+              {copied ? "Link copied ✓" : "Copy link"}
+            </button>
+          </div>
+        </BottomActionBar>
       </div>
     </div>
   )
