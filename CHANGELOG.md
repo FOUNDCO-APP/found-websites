@@ -7,6 +7,7 @@
 ## 2026-12-12 - Organize Dock: green flash on the changed slot
 
 - Preview dock flashes the slot that changed green with a small pop, then fades back. Applies to drag, +, swipe-remove and full-dock swap. Reduce Motion: color only.
+- Preview dock pinned under the top bar while scrolling (glass). Slot labels spaced so long names truncate instead of colliding.
 
 ## December 12, 2026 - FOUND bar shows on Home only, without flashing
 

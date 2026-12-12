@@ -77,10 +77,10 @@ function DockPreview({ tools, flash }: { tools: DashboardTool[]; flash: { id: st
             // Changing the key restarts the animation on every new change.
             key={flashing ? `${tool.id}-${flash!.n}` : tool.id}
             className={flashing ? "dock-slot-flash" : undefined}
-            style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0, color: tone }}
+            style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0, padding: "0 3px", color: tone }}
           >
             <DashboardToolIcon tool={tool} active={false} color="currentColor" weight={1.8} size={20} />
-            <span style={{ maxWidth: "100%", fontSize: 9, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: "currentColor", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <span style={{ maxWidth: "100%", fontSize: 9, fontWeight: 800, letterSpacing: "0.03em", textTransform: "uppercase", color: "currentColor", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {dockName(tool)}
             </span>
           </div>
@@ -329,8 +329,13 @@ export default function DockOrganizer(props: DockTabsInput) {
     <main style={{ padding: "0 0 60px", minHeight: "100%" }} onClick={() => { if (openSwipe) setOpenSwipe(null) }}>
       <InnerPageBar title="Organize Dock" onBack={() => router.push(`${prefix}/more`)} />
 
-      <div style={{ padding: "20px 20px 0" }}>
+      {/* The preview dock stays pinned under the top bar (glass) while you
+          scroll, so you can always see the change land. Only the dock pins;
+          the instructions scroll away. */}
+      <div className="found-subbar found-glass" style={{ padding: "10px 20px 10px" }}>
         <DockPreview tools={previewTools} flash={flash} />
+      </div>
+      <div style={{ padding: "0 20px" }}>
         <p style={{ margin: "12px 4px 0", fontSize: 14, lineHeight: 1.45, color: "rgba(255,255,255,0.6)" }}>
           Hold the grip and drag to rearrange your dock. Tap <span style={{ color: GREEN, fontWeight: 700 }}>+</span> or drag a page up to add it. Swipe left to remove.
         </p>
