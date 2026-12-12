@@ -7,6 +7,7 @@
 - Naming: the dock no longer swaps "Estimate Requests" for "Leads". Each industry name can carry a short dock name in the same list; Estimate Requests shows as "Requests". Rule recorded in DESIGN_DECISIONS.
 - Verified: TypeScript, production build, and a phone-size browser test (add, drag down, drag a page up into the dock, swipe-to-remove all save correctly). Found and fixed: + on a full dock didn't swap. Not viewed on an iPhone.
 - Not done: vibration on pick-up (needs a new app build with a haptics plugin).
+- Follow-up (approved): the preview dock at the top now flashes the slot that just changed green with a tiny pop, fading back in about a second (drag, +, swipe-remove, full-dock swap). Reduce Motion keeps the color only. Browser-tested; not viewed on an iPhone. Under discussion: keeping the preview dock visible while scrolling, and vibration in the next app build.
 - Shawn's test after merge: More page looks like the mockup. Open Organize Dock: back arrow returns to More. Drag a tab, tap + on a page, swipe a dock tab left and tap Remove; the bottom dock updates each time.
 
 

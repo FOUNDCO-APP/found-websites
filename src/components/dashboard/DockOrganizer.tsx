@@ -46,15 +46,41 @@ function GripIcon({ strong }: { strong?: boolean }) {
   )
 }
 
-function DockPreview({ tools }: { tools: DashboardTool[] }) {
+// A quick green flash with a tiny pop on the preview slot that just changed,
+// fading back over about a second. Reduce Motion keeps the color, drops the pop.
+const FLASH_CSS = `
+@keyframes dockSlotFlash {
+  0% { color: ${GREEN}; transform: scale(1); }
+  18% { color: ${GREEN}; transform: scale(1.14); }
+  40% { color: ${GREEN}; transform: scale(1); }
+  100% { color: #fff; transform: scale(1); }
+}
+.dock-slot-flash { animation: dockSlotFlash 1.1s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes dockSlotFlash {
+    0%, 40% { color: ${GREEN}; }
+    100% { color: #fff; }
+  }
+}
+`
+
+function DockPreview({ tools, flash }: { tools: DashboardTool[]; flash: { id: string; n: number } | null }) {
   return (
     <div aria-label="Your dock" style={{ borderRadius: 22, background: "#121514", border: "1px solid rgba(255,255,255,0.08)", padding: "14px 6px 12px", display: "grid", gridTemplateColumns: `repeat(${tools.length}, minmax(0, 1fr))` }}>
+      <style>{FLASH_CSS}</style>
       {tools.map(tool => {
         const fixed = tool.id === "home" || tool.id === "more"
+        const flashing = !fixed && flash?.id === tool.id
+        const tone = fixed ? "rgba(255,255,255,0.4)" : "#fff"
         return (
-          <div key={tool.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0 }}>
-            <DashboardToolIcon tool={tool} active={false} color={fixed ? "rgba(255,255,255,0.4)" : "#fff"} weight={1.8} size={20} />
-            <span style={{ maxWidth: "100%", fontSize: 9, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: fixed ? "rgba(255,255,255,0.4)" : "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <div
+            // Changing the key restarts the animation on every new change.
+            key={flashing ? `${tool.id}-${flash!.n}` : tool.id}
+            className={flashing ? "dock-slot-flash" : undefined}
+            style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0, color: tone }}
+          >
+            <DashboardToolIcon tool={tool} active={false} color="currentColor" weight={1.8} size={20} />
+            <span style={{ maxWidth: "100%", fontSize: 9, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: "currentColor", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {dockName(tool)}
             </span>
           </div>
@@ -62,6 +88,17 @@ function DockPreview({ tools }: { tools: DashboardTool[] }) {
       })}
     </div>
   )
+}
+
+// Which preview slot to flash after a change: the tab that was moved or added,
+// or, when a tab left the dock, the tab that slid into its place.
+function slotToFlash(prevDock: string[], nextDock: string[], movedId: string | null): string | null {
+  if (movedId && nextDock.includes(movedId)) return movedId
+  const added = nextDock.find(id => !prevDock.includes(id))
+  if (added) return added
+  const gone = prevDock.findIndex(id => !nextDock.includes(id))
+  if (gone >= 0) return nextDock[gone] ?? null
+  return null
 }
 
 function SectionHeader({ title, caption, top }: { title: string; caption?: string; top: number }) {
@@ -221,6 +258,7 @@ export default function DockOrganizer(props: DockTabsInput) {
   const candidates = useMemo(() => allPages.filter(p => p.id !== "home" && p.id !== "more").map(p => p.id), [allPages])
   const [order, setOrder] = useState<string[]>([])
   const [openSwipe, setOpenSwipe] = useState<string | null>(null)
+  const [flash, setFlash] = useState<{ id: string; n: number } | null>(null)
 
   // Rebuild the working list whenever the saved dock changes.
   const middleKey = middleIds.join("|")
@@ -238,7 +276,8 @@ export default function DockOrganizer(props: DockTabsInput) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
-  function commit(next: string[]) {
+  function commit(next: string[], movedId: string | null = null) {
+    const prevDock = order.slice(0, order.indexOf(DIVIDER_ID))
     const split = next.indexOf(DIVIDER_ID)
     let dock = next.slice(0, split)
     let others = next.slice(split + 1)
@@ -249,6 +288,8 @@ export default function DockOrganizer(props: DockTabsInput) {
     }
     setOrder([...dock, DIVIDER_ID, ...others])
     saveMiddle(dock)
+    const target = slotToFlash(prevDock, dock, movedId)
+    if (target) setFlash(f => ({ id: target, n: (f?.n ?? 0) + 1 }))
   }
 
   function onDragEnd(event: DragEndEvent) {
@@ -257,7 +298,7 @@ export default function DockOrganizer(props: DockTabsInput) {
     const from = order.indexOf(String(active.id))
     const to = order.indexOf(String(over.id))
     if (from < 0 || to < 0) return
-    commit(arrayMove(order, from, to))
+    commit(arrayMove(order, from, to), String(active.id))
   }
 
   function add(id: string) {
@@ -269,7 +310,7 @@ export default function DockOrganizer(props: DockTabsInput) {
       others = [...dock.slice(MAX_MIDDLE - 1), ...others]
       dock = dock.slice(0, MAX_MIDDLE - 1)
     }
-    commit([...dock, id, DIVIDER_ID, ...others])
+    commit([...dock, id, DIVIDER_ID, ...others], id)
   }
 
   function remove(id: string) {
@@ -289,7 +330,7 @@ export default function DockOrganizer(props: DockTabsInput) {
       <InnerPageBar title="Organize Dock" onBack={() => router.push(`${prefix}/more`)} />
 
       <div style={{ padding: "20px 20px 0" }}>
-        <DockPreview tools={previewTools} />
+        <DockPreview tools={previewTools} flash={flash} />
         <p style={{ margin: "12px 4px 0", fontSize: 14, lineHeight: 1.45, color: "rgba(255,255,255,0.6)" }}>
           Hold the grip and drag to rearrange your dock. Tap <span style={{ color: GREEN, fontWeight: 700 }}>+</span> or drag a page up to add it. Swipe left to remove.
         </p>
