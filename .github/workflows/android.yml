@@ -8,6 +8,7 @@ on:
     paths:
       - 'mobile/**'
       - '.github/workflows/android.yml'
+      - '.github/scripts/android-emulator-check.sh'
       - '!**/*.md'
   workflow_dispatch:
 
