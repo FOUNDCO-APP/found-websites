@@ -1,3 +1,9 @@
+## December 12, 2026 - More page and Organize Dock redesign
+
+- More page rows now run full width with big section titles and one icon color.
+- Organize Dock moved to its own page (`/more/dock`): live dock preview, drag to rearrange (dnd-kit), tap + to add, swipe left to remove, back arrow.
+- Dock names come from the industry name list: Estimate Requests shows as "Requests" in the dock (the hidden "Leads" swap is gone). Naming rule added to DESIGN_DECISIONS.
+
 ## December 12, 2026 - FOUND bar shows on Home only, without flashing
 
 - The FOUND / business / gear bar is now shown by page address, so it never flashes on other pages. Email compose and sent screens get their own back bar.

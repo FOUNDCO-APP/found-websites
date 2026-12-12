@@ -1,3 +1,17 @@
+## [2026-12-12] Page names come from one list (naming rule)
+
+- Every page name an owner sees comes from the industry name list in `src/lib/dashboard/typography.ts` (full name, or its `short` name for the bottom dock). Never type a page name straight into a screen.
+- The dock uses the short name only when the full one won't fit: Estimate Requests shows as "Requests". Organize Dock says so on the row ("Shows as “Requests” in your dock").
+- "Leads" is our internal word for every incoming request. It is not an industry name and must not be shown to owners as a dock or page name.
+- Why: the dock had a hidden one-line swap ("Estimate Requests" -> "Leads") that made the same page look like two different things. Approved by Shawn after a team round.
+
+## [2026-12-12] More page and Organize Dock redesign
+
+- More page: rows run the full width of the screen (like iPhone Mail), thin lines between rows, big bold section titles (Website, Customers, Marketing, Settings) for separation, one soft-white icon color. Green only for Organize Dock.
+- Organize Dock is its own page with a back arrow in the fixed top bar. It shows a live preview of the dock, then "In your dock" and "Other pages". Drag the grip to rearrange or to pull a page up into the dock; tap + to add; swipe a dock row left to remove. When the dock is full, adding a page swaps out the last tab. Changes save at once; no Done button.
+- Removing: swipe left only (team vote 5-0, 1 abstaining). Drag-down-to-remove was dropped because it looks like rearranging the More page.
+- The More page itself stays grouped by section; dragging in Other pages only matters for moving a page into the dock.
+
 ## [2026-12-12] More page row lines
 A row on More gets a gray line under it only when its name alone doesn't say what's inside (Contacts, Business Info, Team, Organize Dock). No lines under section headings. Approved by Shawn after a team vote (option C).
 

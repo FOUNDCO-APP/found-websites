@@ -212,12 +212,15 @@ export type FormIntentLabel = {
   plural: string
   new: string
   hasTemperature: boolean
+  // Short name for the bottom dock when the full name won't fit under the
+  // icon. Same list, so the dock and the page never drift apart (Dec 12).
+  short?: string
 }
 
 const FORM_INTENT_LABEL_MAP: Record<string, FormIntentLabel> = {
   lead:        { singular: "Lead",        plural: "Leads",        new: "New Lead",        hasTemperature: true  },
-  estimate_request: { singular: "Estimate Request", plural: "Estimate Requests", new: "New Estimate Request", hasTemperature: true },
-  estimate:    { singular: "Estimate Request", plural: "Estimate Requests", new: "New Estimate Request", hasTemperature: true },
+  estimate_request: { singular: "Estimate Request", plural: "Estimate Requests", new: "New Estimate Request", hasTemperature: true, short: "Requests" },
+  estimate:    { singular: "Estimate Request", plural: "Estimate Requests", new: "New Estimate Request", hasTemperature: true, short: "Requests" },
   inquiry:     { singular: "Inquiry",     plural: "Inquiries",    new: "New Inquiry",     hasTemperature: true  },
   booking:     { singular: "Booking",     plural: "Bookings",     new: "New Booking",     hasTemperature: false },
   reservation: { singular: "Reservation", plural: "Reservations", new: "New Reservation", hasTemperature: false },
