@@ -35,7 +35,8 @@ export default async function HomePage() {
         .limit(12),
     ])
     const albumLabel = albumLabelFor(company.industry_category)
-    const jobs = (albums ?? []).filter(album => album.album_type === "job" || ["Job", "Project"].includes(albumLabel.singular))
+    // Every business uses projects now (Jobs, Projects, Events, Shoots...).
+    const jobs = albums ?? []
     const photoCount = recentPhotos?.length ?? 0
 
     return (
@@ -117,8 +118,7 @@ export default async function HomePage() {
 
   const admin = createAdminClient()
 
-  const continueSince = new Date(Date.now() - 14 * 86400000).toISOString()
-  const [{ data: allLeadsRaw }, { data: lastPhotoRow }, { data: siteConfig }, { data: recentJobPhoto }, { data: recentAlbum }] = await Promise.all([
+  const [{ data: allLeadsRaw }, { data: lastPhotoRow }, { data: siteConfig }, { data: projectRows }, { data: paidEstimates }] = await Promise.all([
     admin
       .from("leads")
       .select("id, name, email, phone, message, created_at, partial_answers, temperature, source, type, status")
@@ -139,44 +139,21 @@ export default async function HomePage() {
       .eq("company_id", company.id)
       .single(),
     admin
-      .from("company_photos")
-      .select("album_id, created_at")
-      .eq("company_id", company.id)
-      .not("album_id", "is", null)
-      .gte("created_at", continueSince)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    admin
       .from("photo_albums")
-      .select("id, name, created_at")
+      .select("id")
+      .eq("company_id", company.id),
+    admin
+      .from("estimates")
+      .select("job_id")
       .eq("company_id", company.id)
-      .gte("created_at", continueSince)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+      .eq("payment_status", "paid")
+      .not("job_id", "is", null),
   ])
 
-  // "Continue: <job>" — the job most recently worked on (new photos or newly
-  // created) in the last 14 days.
-  const titleCase = (v: string) => v.trim().replace(/\s+/g, " ").toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase())
-  let continueJob: { id: string; name: string } | null = null
-  const photoAt = recentJobPhoto?.created_at ? new Date(recentJobPhoto.created_at).getTime() : 0
-  const albumAt = recentAlbum?.created_at ? new Date(recentAlbum.created_at).getTime() : 0
-  const continueId = photoAt >= albumAt ? (recentJobPhoto?.album_id ?? recentAlbum?.id) : recentAlbum?.id
-  if (continueId) {
-    if (recentAlbum && recentAlbum.id === continueId) {
-      continueJob = { id: recentAlbum.id, name: titleCase(recentAlbum.name) }
-    } else {
-      const { data: job } = await admin
-        .from("photo_albums")
-        .select("id, name")
-        .eq("company_id", company.id)
-        .eq("id", continueId)
-        .maybeSingle()
-      if (job) continueJob = { id: job.id, name: titleCase(job.name) }
-    }
-  }
+  // Home's project tile shows how many projects are still open: every project
+  // except the ones whose estimate is fully paid.
+  const paidProjectIds = new Set((paidEstimates ?? []).map(e => e.job_id).filter(Boolean))
+  const openProjectCount = (projectRows ?? []).filter(p => !paidProjectIds.has(p.id)).length
 
   // Deduplicate by phone → email → id (array is already ordered newest-first,
   // so first occurrence = most recent submission per unique person)
@@ -237,7 +214,7 @@ export default async function HomePage() {
       industry={company.industry_category ?? null}
       smartNextStep={smartNextStep}
       hasContacts={hasContacts}
-      continueJob={continueJob}
+      openProjectCount={openProjectCount}
       includedToolPrompt={isActive && company.plan === "found_pro" && !company.included_addon_slug ? (
         <IncludedProTool
           companyId={company.id}

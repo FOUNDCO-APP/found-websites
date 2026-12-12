@@ -15,6 +15,7 @@ import { mergePhotoPlacement, isPhotoPlacementResult } from "@/lib/photoPlacemen
 import { deletePhotosConfirmed, photoDeleteErrorText } from "@/lib/photoDeletionClient"
 import DashboardLaunchLoader from "@/components/dashboard/DashboardLaunchLoader"
 import { useUploadStatus } from "@/components/dashboard/UploadStatusProvider"
+import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
 
 type Photo = {
   id: string
@@ -61,21 +62,8 @@ type JobEstimate = {
   title: string | null
   status: "draft" | "sent" | "viewed" | "accepted" | "declined" | "expired"
   total: number
+  payment_status?: string | null
   job_id?: string | null
-}
-
-const ESTIMATE_STATUS_COLORS: Record<string, string> = {
-  draft: "rgba(255,255,255,0.48)",
-  sent: "#0A84FF",
-  viewed: "#FFD60A",
-  accepted: "#30D158",
-  declined: "#FF453A",
-  expired: "rgba(255,255,255,0.2)",
-}
-
-const ESTIMATE_STATUS_LABELS: Record<string, string> = {
-  draft: "Draft", sent: "Sent", viewed: "Viewed",
-  accepted: "Accepted", declined: "Declined", expired: "Expired",
 }
 
 type View = "all" | "website" | "albums"
@@ -411,9 +399,12 @@ function PhotosPageInner() {
   const photoNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const searchParams = useSearchParams()
   const router = useRouter()
+  const { confirm, confirmElement } = useFoundConfirm()
 
   const albumLabel = industry === null ? { singular: "Job", plural: "Jobs", create: "New Job" } : albumLabelFor(industry)
-  const usesJobs = ["Job", "Project"].includes(albumLabel.singular)
+  // Every business gets the full project workflow: customer, photos, notes,
+  // estimate, share. Only the word changes by industry (Shawn, Dec 12).
+  const usesJobs = true
   const isWorker = memberRole === "worker"
   const workerSurface = isWorker || (memberRole === null && view === "albums")
 
@@ -880,7 +871,19 @@ function PhotosPageInner() {
   }
 
   async function deleteAlbum(album: Album) {
-    await fetch(`/api/albums?id=${album.id}`, { method: "DELETE" })
+    const word = albumLabel.singular.toLowerCase()
+    const ok = await confirm({
+      title: `Delete this ${word}?`,
+      message: `Your photos stay in your library. Only the ${word} folder and its notes are removed.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    })
+    if (!ok) return
+    const res = await fetch(`/api/albums?id=${album.id}`, { method: "DELETE" }).catch(() => null)
+    if (!res?.ok) {
+      setPhotoError(`Couldn't delete this ${word}. Try again.`)
+      return
+    }
     setAlbums(prev => prev.filter(a => a.id !== album.id))
     if (activeAlbum?.id === album.id) setActiveAlbum(null)
   }
@@ -1084,119 +1087,7 @@ function PhotosPageInner() {
   return (
     <main style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
 
-      {activeAlbum ? (
-        <div style={{ padding: "22px 24px 18px" }}>
-          <button onClick={() => setActiveAlbum(null)} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", alignItems: "center", gap: 6, marginBottom: 14 }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={`rgba(255,255,255,${TEXT_OPACITY.tertiary})`} strokeWidth="2.5" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
-            <span style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{albumLabel.plural}</span>
-          </button>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ minWidth: 0 }}>
-              {workerSurface ? (
-                <h1 style={{ margin: 0, ...TYPE.largeTitle, color: "white" }}>
-                  {albumDisplayName(activeAlbum, usesJobs)}
-                </h1>
-              ) : (
-                <AlbumTitleEditor album={activeAlbum} usesJobs={usesJobs} onRename={renameAlbum} />
-              )}
-              {albumContextLine(activeAlbum) && (
-                <p style={{ margin: "8px 0 0", ...TYPE.subhead, fontWeight: 500, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.35 }}>
-                  {albumContextLine(activeAlbum)}
-                </p>
-              )}
-              {activeAlbumUsesJobTools && !workerSurface && (
-                <>
-                  <JobDetailsEditor album={activeAlbum} word={albumLabel.singular} onSave={updateAlbumDetails} />
-                  <JobNotesEditor
-                    album={activeAlbum}
-                    onSave={updateAlbumDetails}
-                    industry={industry}
-                    subIndustry={subIndustry}
-                    albumSingular={albumLabel.singular}
-                  />
-                  {estimatesAccess ? (
-                    <JobEstimatesCard
-                      estimates={estimates.filter(e => e.job_id === activeAlbum.id)}
-                      onOpen={id => router.push(`/estimates?estimate=${id}&fromJob=${encodeURIComponent(activeAlbum.id)}`)}
-                      onCreate={createEstimateForJob}
-                      creating={creatingEstimate}
-                    />
-                  ) : (
-                    <JobEstimateAccessNotice message={estimatesAccessError} />
-                  )}
-                </>
-              )}
-            </div>
-
-            <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <div style={{ minWidth: 0 }}>
-                  <h2 style={{ margin: 0, ...TYPE.title, color: "white" }}>
-                    {activeAlbumUsesJobTools ? `${albumLabel.singular} Photos` : "Photos"}
-                  </h2>
-                  <p style={{ margin: "2px 0 0", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-                    {albumPhotos.length} photo{albumPhotos.length !== 1 ? "s" : ""}
-                  </p>
-                </div>
-                <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap" }}>
-                  {!workerSurface && !selectMode && photos.length > 0 && (
-                    <button onClick={() => setSelectMode(true)} style={{
-                      padding: "10px 16px", borderRadius: 100,
-                      backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)",
-                      color: "rgba(255,255,255,0.7)", cursor: "pointer", ...TYPE.footnote, fontWeight: 700,
-                    }}>
-                      Select
-                    </button>
-                  )}
-                  {!workerSurface && (
-                  <button onClick={() => isPro ? setShareAlbum(activeAlbum) : setShowUpgrade(true)} style={{
-                    display: "flex", alignItems: "center", gap: 6,
-                    padding: "10px 16px", borderRadius: 100,
-                    backgroundColor: isPro ? `${SIGNAL_GREEN}18` : "rgba(255,255,255,0.06)",
-                    border: `1px solid ${isPro ? `${SIGNAL_GREEN}33` : "rgba(255,255,255,0.1)"}`,
-                    color: isPro ? SIGNAL_GREEN : "rgba(255,255,255,0.5)",
-                    cursor: "pointer", ...TYPE.footnote, fontWeight: 700,
-                    whiteSpace: "nowrap",
-                  }}>
-                    {!isPro && (
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
-                      </svg>
-                    )}
-                    {activeAlbumUsesJobTools ? "Share with customer" : "Share"}
-                    {isPro && (
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-                      </svg>
-                    )}
-                  </button>
-                  )}
-                  <button onClick={openCamera} disabled={uploading} style={{
-                    width: 44, height: 44, borderRadius: "50%",
-                    backgroundColor: SIGNAL_GREEN, border: "none", cursor: "pointer",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    boxShadow: `0 4px 16px ${SIGNAL_GREEN}44`, opacity: uploading ? 0.6 : 1,
-                  }}>
-                    {uploading ? (
-                      <div style={{ width: 18, height: 18, borderRadius: "50%", border: `2px solid ${FOUND_BLACK}44`, borderTopColor: FOUND_BLACK, animation: "spin 0.8s linear infinite" }}/>
-                    ) : (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={FOUND_BLACK} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/>
-                        <circle cx="12" cy="13" r="4"/>
-                      </svg>
-                    )}
-                  </button>
-                </div>
-              </div>
-              {!workerSurface && activeAlbumUsesJobTools && (
-                <JobWebsiteVisibilityCard album={activeAlbum} word={albumLabel.singular} onToggle={toggleAlbumWebsiteGallery} />
-              )}
-            </section>
-          </div>
-        </div>
-      ) : (
+      {activeAlbum ? null : (
         <div style={{ padding: "16px 24px 8px", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16 }}>
           <div style={{ minWidth: 0 }}>
             <h1 style={{ margin: 0, ...TYPE.largeTitle, color: "white" }}>{workerSurface ? albumLabel.plural : "Photos"}</h1>
@@ -1377,41 +1268,58 @@ function PhotosPageInner() {
         {loading ? (
           <DashboardLaunchLoader compact />
         ) : activeAlbum ? (
-          <DateGroupedGrid
-            photos={albumPhotos}
-            onView={p => openLightroom(p, albumPhotos)}
-            onFlag={workerSurface || usesJobs ? undefined : flag}
-            onGallery={workerSurface || usesJobs ? undefined : toggleGallery}
-            onPlace={workerSurface || usesJobs ? undefined : openPlacement}
-            onShare={workerSurface || usesJobs ? undefined : handleSharePhoto}
-            onRequestDelete={workerSurface || usesJobs ? undefined : setDeleteConfirmPhoto}
-            destinations={workerSurface ? null : destinations}
-            selectMode={workerSurface ? false : selectMode}
-            selectedIds={selectedIds}
-            onToggleSelect={toggleSelect}
-            gridColumns={usesJobs ? "repeat(2, minmax(0, 1fr))" : "repeat(3, 1fr)"}
-            cardVariant={usesJobs ? "job" : "library"}
-            groupByDate={!usesJobs}
-            emptyTitle={`No photos in this ${albumLabel.singular.toLowerCase()} yet.`}
-            emptySub="Tap the camera button to add photos."
-            onAdd={openCamera}
-            showAddCta
-          />
+          <ProjectPage
+            album={activeAlbum}
+            albumLabel={albumLabel}
+            displayName={albumDisplayName(activeAlbum, usesJobs)}
+            photoCount={albumPhotos.length}
+            estimate={estimates.find(e => e.job_id === activeAlbum.id)}
+            estimatesAccess={estimatesAccess}
+            creatingEstimate={creatingEstimate}
+            isPro={isPro}
+            readOnly={workerSurface}
+            industry={industry}
+            subIndustry={subIndustry}
+            canSelect={!workerSurface && !selectMode && albumPhotos.length > 0}
+            onBack={() => setActiveAlbum(null)}
+            onRename={renameAlbum}
+            onSaveDetails={updateAlbumDetails}
+            onToggleWebsite={toggleAlbumWebsiteGallery}
+            onTakePhotos={openCamera}
+            onSelect={() => setSelectMode(true)}
+            onCreateEstimate={createEstimateForJob}
+            onOpenEstimate={id => router.push(`/estimates?estimate=${id}&fromJob=${encodeURIComponent(activeAlbum.id)}`)}
+            onShare={() => isPro ? setShareAlbum(activeAlbum) : setShowUpgrade(true)}
+            onDelete={() => deleteAlbum(activeAlbum)}
+          >
+            {albumPhotos.length > 0 && (
+              <DateGroupedGrid
+                photos={albumPhotos}
+                onView={p => openLightroom(p, albumPhotos)}
+                selectMode={workerSurface ? false : selectMode}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelect}
+                gridColumns="repeat(2, minmax(0, 1fr))"
+                cardVariant="job"
+                groupByDate={false}
+                emptyTitle=""
+                emptySub=""
+              />
+            )}
+          </ProjectPage>
         ) : view === "albums" ? (
           <ProjectsTab
             albums={albums}
             photos={photos}
+            estimates={estimatesAccess ? estimates : []}
+            estimatesAccess={estimatesAccess}
             albumLabel={albumLabel}
-            isPro={isPro}
             readOnly={workerSurface}
             onShowNew={() => {
               if (!workerSurface) setShowNewAlbum(true)
             }}
             usesJobs={usesJobs}
             onOpen={setActiveAlbum}
-            onShare={setShareAlbum}
-            onUpgrade={() => setShowUpgrade(true)}
-            onDelete={deleteAlbum}
           />
         ) : (
           <>
@@ -1540,6 +1448,7 @@ function PhotosPageInner() {
       )}
 
       {/* New job/album: full-screen page */}
+      {confirmElement}
       {showNewAlbum && !workerSurface && (
         <NewJobPage
           albumLabel={albumLabel}
@@ -2121,8 +2030,9 @@ function DateGroupedGrid({
 
 // Albums tab
 // â”€â”€ Album title editor (inside album detail header) â”€â”€
-function AlbumTitleEditor({ album, usesJobs, onRename }: { album: Album; usesJobs?: boolean; onRename: (a: Album, name: string) => void }) {
-  const [editing, setEditing] = useState(false)
+function AlbumTitleEditor({ album, usesJobs, onRename, initialEditing = false, onDone }: { album: Album; usesJobs?: boolean; onRename: (a: Album, name: string) => void; initialEditing?: boolean; onDone?: () => void }) {
+  const [editing, setEditingState] = useState(initialEditing)
+  const setEditing = (value: boolean) => { setEditingState(value); if (!value) onDone?.() }
   const displayName = albumDisplayName(album, usesJobs)
   const [name, setName] = useState(displayName)
 
@@ -2172,12 +2082,17 @@ function JobDetailsEditor({
   album,
   word = "Job",
   onSave,
+  initialEditing = false,
+  onDone,
 }: {
   album: Album
   word?: string
   onSave: (album: Album, details: Partial<Pick<Album, "customer_name" | "customer_phone" | "customer_email" | "service_address" | "show_address_public">>) => Promise<void>
+  initialEditing?: boolean
+  onDone?: () => void
 }) {
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditingState] = useState(initialEditing)
+  const setEditing = (value: boolean) => { setEditingState(value); if (!value) onDone?.() }
   const [saving, setSaving] = useState(false)
   const [customerName, setCustomerName] = useState(album.customer_name ?? "")
   const [address, setAddress] = useState(normalizeAddressText(album.service_address))
@@ -2192,8 +2107,8 @@ function JobDetailsEditor({
     setPhone(album.customer_phone ?? "")
     setEmail(album.customer_email ?? "")
     setShowAddressPublic(Boolean(album.show_address_public))
-    setEditing(false)
-  }, [album.id, album.customer_name, album.service_address, album.customer_phone, album.customer_email, album.show_address_public])
+    setEditingState(initialEditing)
+  }, [initialEditing, album.id, album.customer_name, album.service_address, album.customer_phone, album.customer_email, album.show_address_public])
 
   async function save() {
     setSaving(true)
@@ -2246,7 +2161,7 @@ function JobDetailsEditor({
 
   return (
     <div style={{ marginTop: 12, padding: 14, borderRadius: 18, border: `1px solid ${SIGNAL_GREEN}22`, backgroundColor: "rgba(255,255,255,0.045)", display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ ...TYPE.caption, color: SIGNAL_GREEN }}>JOB DETAILS</div>
+      <div style={{ ...TYPE.footnote, fontWeight: 700, color: SIGNAL_GREEN }}>Customer details</div>
       <input value={customerName} onChange={e => setCustomerName(e.target.value)} placeholder="Customer name" style={fieldStyle} />
       <input value={address} onChange={e => setAddress(e.target.value)} onBlur={() => setAddress(normalizeAddressText(address))} placeholder={`${word} address`} style={fieldStyle} />
       <label style={{ display: "flex", alignItems: "flex-start", gap: 8, cursor: "pointer" }}>
@@ -2274,81 +2189,20 @@ function JobDetailsEditor({
   )
 }
 
-function JobWebsiteVisibilityCard({ album, word = "Job", onToggle }: { album: Album; word?: string; onToggle: (album: Album) => Promise<void> }) {
-  const [saving, setSaving] = useState(false)
-  const shown = Boolean(album.show_on_website_gallery)
-
-  async function toggle() {
-    if (saving) return
-    setSaving(true)
-    await onToggle(album)
-    setSaving(false)
-  }
-
-  return (
-    <div style={{
-      padding: "10px 0",
-      borderTop: "1px solid rgba(255,255,255,0.07)",
-      borderBottom: "1px solid rgba(255,255,255,0.045)",
-      backgroundColor: "transparent",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 14,
-    }}>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ ...TYPE.caption, color: shown ? SIGNAL_GREEN : `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-          {shown ? "SHOWN ON WEBSITE" : "HIDDEN FROM WEBSITE"}
-        </div>
-        <p style={{ margin: "5px 0 0", ...TYPE.footnote, lineHeight: 1.45, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-          {shown ? `This ${word.toLowerCase()} can appear on your public gallery.` : `This ${word.toLowerCase()} will not appear on your public gallery.`}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={toggle}
-        disabled={saving}
-        aria-pressed={shown}
-        style={{
-          width: 56,
-          height: 32,
-          borderRadius: 999,
-          border: `1px solid ${shown ? `${SIGNAL_GREEN}66` : "rgba(255,255,255,0.16)"}`,
-          backgroundColor: shown ? SIGNAL_GREEN : "rgba(255,255,255,0.08)",
-          cursor: saving ? "default" : "pointer",
-          flexShrink: 0,
-          padding: 3,
-          display: "flex",
-          justifyContent: shown ? "flex-end" : "flex-start",
-          transition: "background-color 0.18s ease, border-color 0.18s ease",
-          opacity: saving ? 0.7 : 1,
-        }}
-      >
-        <span style={{
-          width: 24,
-          height: 24,
-          borderRadius: "50%",
-          backgroundColor: shown ? FOUND_BLACK : "rgba(255,255,255,0.82)",
-          display: "block",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.22)",
-        }} />
-      </button>
-    </div>
-  )
-}
-
 function JobNotesEditor({
   album,
   onSave,
   industry,
   subIndustry,
   albumSingular,
+  variant = "card",
 }: {
   album: Album
   onSave: (album: Album, details: Partial<Pick<Album, "notes" | "notes_overview" | "notes_materials" | "notes_measurements" | "notes_labor" | "notes_follow_up">>) => Promise<void>
   industry: string | null
   subIndustry: string | null
   albumSingular: string
+  variant?: "card" | "row"
 }) {
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -2429,6 +2283,11 @@ function JobNotesEditor({
     overflowY: "hidden",
     fontFamily: "inherit",
     touchAction: "manipulation",
+  }
+
+  if (!editing && variant === "row") {
+    const preview = filledSections[0]?.value.replace(/\s+/g, " ") ?? ""
+    return <SettingsRow label="Notes" value={preview || "Add"} onClick={() => setEditing(true)} />
   }
 
   if (!editing) {
@@ -2596,160 +2455,179 @@ function JobNotesEditor({
   )
 }
 
-function JobEstimateAccessNotice({ message }: { message: string | null }) {
+// ── Projects (Jobs, Events, Shoots...) ──
+// Approved redesign (Shawn, Dec 12, mockup C1-C4): one obvious next step per
+// project, settings-style rows, nothing technical. The word comes from the
+// industry; the workflow is the same for every business.
+
+type ProjectStep = {
+  label: string
+  hint: string
+  action: "photos" | "create" | "open" | "share"
+  estimateId?: string
+  done?: boolean
+}
+
+function estimateStatusWord(estimate: JobEstimate): string {
+  if (estimate.payment_status === "paid") return "Paid"
+  switch (estimate.status) {
+    case "draft": return "Estimate started"
+    case "sent": return "Estimate sent"
+    case "viewed": return "Estimate viewed"
+    case "accepted": return "Accepted"
+    case "declined": return "Declined"
+    case "expired": return "Expired"
+    default: return "Estimate"
+  }
+}
+
+function projectStepFor(photoCount: number, estimate: JobEstimate | undefined, estimatesAccess: boolean): ProjectStep {
+  if (!estimatesAccess) {
+    // No estimate tool on this plan: photos, then share with the customer.
+    if (photoCount === 0) return { label: "Take photos", hint: "Step 1 of 2 · then share with your customer", action: "photos" }
+    return { label: "Share with customer", hint: "Step 2 of 2 · photos done", action: "share" }
+  }
+  if (estimate) {
+    if (estimate.status === "draft") {
+      return { label: "Finish & send estimate", hint: "Step 3 of 3 · send it to your customer", action: "open", estimateId: estimate.id }
+    }
+    return { label: "View estimate", hint: estimateStatusWord(estimate), action: "open", estimateId: estimate.id, done: true }
+  }
+  if (photoCount === 0) return { label: "Take photos", hint: "Step 1 of 3 · then estimate, then send", action: "photos" }
+  return { label: "Create estimate", hint: "Step 2 of 3 · photos done", action: "create" }
+}
+
+function CameraGlyph({ size = 20, color = "currentColor", strokeWidth = 2 }: { size?: number; color?: string; strokeWidth?: number }) {
   return (
-    <div style={{
-      marginTop: 10,
-      padding: 14,
-      borderRadius: 18,
-      border: "1px solid rgba(255, 214, 10, 0.28)",
-      backgroundColor: "rgba(255, 214, 10, 0.08)",
-      display: "flex",
-      flexDirection: "column",
-      gap: 8,
-    }}>
-      <div style={{ ...TYPE.caption, color: "#FFD60A" }}>ESTIMATE TOOL NEEDS ATTENTION</div>
-      <p style={{ margin: 0, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.45 }}>
-        {message || "This job can use estimates, but estimate access did not load. Refresh once. If it stays, Found needs to fix this account's billing or add-on access."}
-      </p>
-      <button
-        onClick={() => window.location.reload()}
-        style={{
-          alignSelf: "flex-start",
-          marginTop: 2,
-          border: "none",
-          background: "none",
-          color: SIGNAL_GREEN,
-          ...TYPE.footnote,
-          fontWeight: 800,
-          cursor: "pointer",
-          padding: 0,
-        }}
-      >
-        Refresh
-      </button>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/>
+    </svg>
+  )
+}
+
+function ChevronRight({ color = "rgba(255,255,255,0.3)" }: { color?: string }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <polyline points="9 18 15 12 9 6"/>
+    </svg>
+  )
+}
+
+function ProjectThumb({ url, size }: { url: string | null; size: number }) {
+  return (
+    <div style={{ width: size, height: size, borderRadius: size > 60 ? 12 : 10, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.08)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      {url ? (
+        isVideoMedia(url) ? <VideoPreviewTile src={url} /> : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        )
+      ) : (
+        <CameraGlyph size={20} color="rgba(255,255,255,0.3)" strokeWidth={1.6} />
+      )}
     </div>
   )
 }
 
-function JobEstimatesCard({ estimates, onOpen, onCreate, creating }: {
-  estimates: JobEstimate[]
-  onOpen: (id: string) => void
-  onCreate: () => void
-  creating: boolean
+const settingsGroupStyle: React.CSSProperties = {
+  borderRadius: 16,
+  backgroundColor: "rgba(255,255,255,0.045)",
+  border: "1px solid rgba(255,255,255,0.08)",
+  overflow: "hidden",
+}
+
+function SettingsRow({ label, value, onClick, valueColor, trailing }: {
+  label: string
+  value?: string
+  onClick?: () => void
+  valueColor?: string
+  trailing?: React.ReactNode
 }) {
-  const formatMoney = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-
-  if (estimates.length === 0) {
-    return (
-      <div style={{ marginTop: 10, padding: 14, borderRadius: 16, border: `1px solid ${SIGNAL_GREEN}22`, backgroundColor: "rgba(255,255,255,0.025)", display: "flex", flexDirection: "column", gap: 10 }}>
-        <div>
-          <div style={{ ...TYPE.caption, color: SIGNAL_GREEN }}>ESTIMATE</div>
-          <p style={{ margin: "6px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.45 }}>
-            Build pricing from this job. Customer details will carry over.
-          </p>
-        </div>
-        <button
-          onClick={onCreate}
-          disabled={creating}
-          style={{
-            width: "100%",
-            padding: "12px 16px",
-            borderRadius: 14,
-            border: "none",
-            backgroundColor: SIGNAL_GREEN,
-            color: "#06100a",
-            ...TYPE.subhead,
-            fontWeight: 800,
-            cursor: creating ? "default" : "pointer",
-          }}
-        >
-          {creating ? "Creating estimate..." : "Start Estimate"}
-        </button>
-      </div>
-    )
-  }
-
-  const primaryEstimate = estimates[0]
-
   return (
-    <div style={{ marginTop: 10, padding: 14, borderRadius: 16, border: `1px solid ${SIGNAL_GREEN}22`, backgroundColor: "rgba(255,255,255,0.025)", display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ ...TYPE.caption, color: SIGNAL_GREEN }}>
-        ESTIMATE STARTED
-      </div>
-      <button
-        onClick={() => onOpen(primaryEstimate.id)}
-        style={{
-          width: "100%",
-          padding: "12px 16px",
-          borderRadius: 14,
-          border: "none",
-          backgroundColor: SIGNAL_GREEN,
-          color: "#06100a",
-          ...TYPE.subhead,
-          fontWeight: 800,
-          cursor: "pointer",
-        }}
-      >
-        Continue Estimate
-      </button>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {estimates.map(est => (
-          <button
-            key={est.id}
-            onClick={() => onOpen(est.id)}
-            style={{
-              display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
-              padding: "9px 11px", borderRadius: 12,
-              border: "1px solid rgba(255,255,255,0.06)", backgroundColor: "rgba(255,255,255,0.02)",
-              cursor: "pointer", textAlign: "left",
-            }}
-          >
-            <span style={{ ...TYPE.subhead, color: "white", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {est.title || (est.estimate_number ? `Estimate #${est.estimate_number}` : "Estimate")}
-            </span>
-            <span style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-              <span style={{ ...TYPE.footnote, fontWeight: 700, color: "rgba(255,255,255,0.6)" }}>{formatMoney(est.total)}</span>
-              <span style={{
-                fontSize: 11, fontWeight: 800, padding: "3px 8px", borderRadius: 100,
-                color: ESTIMATE_STATUS_COLORS[est.status] ?? "rgba(255,255,255,0.5)",
-                backgroundColor: `${ESTIMATE_STATUS_COLORS[est.status] ?? "rgba(255,255,255,0.5)"}18`,
-              }}>
-                {ESTIMATE_STATUS_LABELS[est.status] ?? est.status}
-              </span>
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        width: "100%", minHeight: 52, padding: "13px 16px",
+        display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
+        border: "none", borderBottom: "1px solid rgba(255,255,255,0.07)",
+        backgroundColor: "transparent", color: "white", textAlign: "left",
+        cursor: onClick ? "pointer" : "default", fontFamily: "inherit",
+      }}
+    >
+      <span style={{ ...TYPE.body, flexShrink: 0 }}>{label}</span>
+      <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+        {value && (
+          <span style={{ ...TYPE.subhead, color: valueColor ?? `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {value}
+          </span>
+        )}
+        {trailing ?? (onClick ? <ChevronRight /> : null)}
+      </span>
+    </button>
   )
 }
 
 function ProjectsTab({
-  albums, photos, albumLabel, isPro, usesJobs,
-  onShowNew, onOpen, onShare, onUpgrade, onDelete, readOnly = false,
+  albums, photos, estimates, estimatesAccess, albumLabel, usesJobs,
+  onShowNew, onOpen, readOnly = false,
 }: {
   albums: Album[]
   photos: Photo[]
+  estimates: JobEstimate[]
+  estimatesAccess: boolean
   albumLabel: { singular: string; plural: string; create: string }
-  isPro: boolean
   usesJobs: boolean
   onShowNew: () => void
   onOpen: (a: Album) => void
-  onShare: (a: Album) => void
-  onUpgrade: () => void
-  onDelete: (a: Album) => void
   readOnly?: boolean
 }) {
+  const stats = new Map<string, { count: number; latestAt: number; thumb: string | null }>()
+  for (const photo of photos) {
+    if (!photo.album_id) continue
+    const entry = stats.get(photo.album_id) ?? { count: 0, latestAt: 0, thumb: null }
+    entry.count += 1
+    const at = new Date(photo.created_at).getTime()
+    if (at > entry.latestAt) { entry.latestAt = at; entry.thumb = photo.url }
+    stats.set(photo.album_id, entry)
+  }
+  const statFor = (album: Album) => stats.get(album.id) ?? { count: 0, latestAt: 0, thumb: null }
+  const coverFor = (album: Album) => album.cover_url ?? statFor(album).thumb
+  const estimateFor = (album: Album) => estimates.find(e => e.job_id === album.id)
+  const lastActivity = (album: Album) => Math.max(new Date(album.created_at).getTime() || 0, statFor(album).latestAt)
+
+  // "Pick up where you left off": the project worked on most recently in the
+  // last 14 days (new photos, or newly created).
+  const since = Date.now() - 14 * 86400000
+  const pickUp = albums.length > 0
+    ? albums.reduce<Album | null>((best, album) => {
+        if (lastActivity(album) < since) return best
+        return !best || lastActivity(album) > lastActivity(best) ? album : best
+      }, null)
+    : null
+  const others = albums.filter(album => album.id !== pickUp?.id)
+  const word = albumLabel.singular.toLowerCase()
+
+  function statusLine(album: Album) {
+    const count = statFor(album).count
+    const estimate = estimateFor(album)
+    const photosText = count === 0 ? "No photos yet" : `${count} photo${count !== 1 ? "s" : ""}`
+    return estimate ? `${photosText} · ${estimateStatusWord(estimate)}` : photosText
+  }
+
+  function whoLine(album: Album) {
+    return album.customer_name || normalizeAddressText(album.service_address) || ""
+  }
+
+  const sectionLabel: React.CSSProperties = { margin: "22px 4px 8px", ...TYPE.subhead, fontWeight: 600, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div style={{ display: "flex", flexDirection: "column", paddingTop: 4 }}>
       {!readOnly && (
         <button onClick={onShowNew} style={{
-          width: "100%", minHeight: 54, padding: "15px 0", borderRadius: 16,
+          width: "100%", minHeight: 54, borderRadius: 16,
           border: "none", backgroundColor: SIGNAL_GREEN,
-          color: FOUND_BLACK, ...TYPE.headline, fontWeight: 800,
+          color: FOUND_BLACK, ...TYPE.headline, fontWeight: 700,
           cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-          marginBottom: 6,
         }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -2760,92 +2638,284 @@ function ProjectsTab({
 
       {albums.length === 0 ? (
         <div style={{ paddingTop: 40, textAlign: "center" }}>
-          <div style={{ display: "flex", justifyContent: "center", marginBottom: 18 }}>
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/>
-            </svg>
-          </div>
-          <p style={{ margin: "0 0 8px", fontSize: "1.375rem", fontWeight: 300, color: "white", letterSpacing: "-0.03em" }}>Create your first {albumLabel.singular.toLowerCase()}.</p>
-          <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, lineHeight: 1.7 }}>
+          <p style={{ margin: "0 0 8px", ...TYPE.title, fontWeight: 600, color: "white" }}>Create your first {word}.</p>
+          <p style={{ margin: "0 auto", maxWidth: 300, ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.5 }}>
             {readOnly
               ? `The owner has not created any ${albumLabel.plural.toLowerCase()} yet. Photos can still upload for the owner to organize.`
-              : usesJobs ? `Capture the customer, address, and ${albumLabel.singular.toLowerCase()} photos in one place.` : "Group photos by job, client, or event."}
+              : `Keep the customer, the photos and the estimate for each ${word} in one place.`}
           </p>
         </div>
       ) : (
         <>
-          <div style={{ margin: "12px 0 4px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-            Your {albumLabel.plural.toLowerCase()}
-          </div>
-          {albums.map(album => {
-          const count = photos.filter(p => p.album_id === album.id).length
-          const thumb = photos.find(p => p.album_id === album.id)
-          const coverUrl = album.cover_url ?? thumb?.url ?? null
-          const context = albumContextLine(album)
-          return (
-            <div key={album.id} style={{ borderRadius: 18, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}>
-              <div onClick={() => onOpen(album)} style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 16px", cursor: "pointer" }}>
-                <div style={{ width: 52, height: 52, borderRadius: 12, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.08)", flexShrink: 0 }}>
-                  {coverUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={coverUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                  ) : (
-                    <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/>
-                      </svg>
-                    </div>
-                  )}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ ...TYPE.headline, color: "white", marginBottom: 3 }}>{albumDisplayName(album, usesJobs)}</div>
-                  {context && (
-                    <div style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {context}
-                    </div>
-                  )}
-                  {usesJobs && !context && (
-                    <div style={{ ...TYPE.footnote, color: `${SIGNAL_GREEN}aa`, marginBottom: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 700 }}>
-                      Add customer or address
-                    </div>
-                  )}
-                  <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
-                    {count} photo{count !== 1 ? "s" : ""}
-                  </div>
-                </div>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="2.5" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
-              </div>
-              {!readOnly && (
-              <div style={{ display: "flex", borderTop: "1px solid rgba(255,255,255,0.05)" }}>
-                <button onClick={() => isPro ? onShare(album) : onUpgrade()} style={{
-                  flex: 1, padding: "11px 0", border: "none", backgroundColor: "transparent",
-                  color: isPro ? SIGNAL_GREEN : `rgba(255,255,255,${TEXT_OPACITY.tertiary})`,
-                  ...TYPE.caption, cursor: "pointer",
-                  borderRight: "1px solid rgba(255,255,255,0.05)",
-                  display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
+          {pickUp && (() => {
+            const step = projectStepFor(statFor(pickUp).count, estimateFor(pickUp), estimatesAccess)
+            const who = whoLine(pickUp)
+            const count = statFor(pickUp).count
+            return (
+              <>
+                <div style={sectionLabel}>Pick up where you left off</div>
+                <button onClick={() => onOpen(pickUp)} style={{
+                  display: "flex", alignItems: "center", gap: 14, padding: 12, borderRadius: 18,
+                  backgroundColor: "rgba(255,255,255,0.045)", border: `1px solid ${SIGNAL_GREEN}55`,
+                  cursor: "pointer", textAlign: "left", color: "white", fontFamily: "inherit",
                 }}>
-                  {isPro ? (
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-                    </svg>
-                  ) : (
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
-                    </svg>
-                  )}
-                  Share with Client
+                  <ProjectThumb url={coverFor(pickUp)} size={72} />
+                  <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                    <span style={{ ...TYPE.headline, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{albumDisplayName(pickUp, usesJobs)}</span>
+                    <span style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {[who, count === 0 ? "No photos yet" : `${count} photo${count !== 1 ? "s" : ""}`].filter(Boolean).join(" · ")}
+                    </span>
+                    {!readOnly && (
+                      <span style={{ ...TYPE.footnote, fontWeight: 600, color: SIGNAL_GREEN }}>
+                        {step.done ? step.hint : `Next: ${step.label}`}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronRight color="rgba(255,255,255,0.4)" />
                 </button>
-                <button onClick={() => onDelete(album)} style={{
-                  flex: 0, padding: "11px 16px", border: "none", backgroundColor: "transparent",
-                  color: "rgba(255,80,80,0.5)", fontSize: "0.75rem", fontWeight: 700, cursor: "pointer",
-                }}>Delete</button>
+              </>
+            )
+          })()}
+
+          {others.length > 0 && (
+            <>
+              <div style={sectionLabel}>{pickUp ? `All ${albumLabel.plural.toLowerCase()}` : `Your ${albumLabel.plural.toLowerCase()}`}</div>
+              <div style={settingsGroupStyle}>
+                {others.map(album => {
+                  const who = whoLine(album)
+                  return (
+                    <button key={album.id} onClick={() => onOpen(album)} style={{
+                      width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "12px 14px",
+                      border: "none", borderBottom: "1px solid rgba(255,255,255,0.07)",
+                      backgroundColor: "transparent", cursor: "pointer", textAlign: "left", color: "white", fontFamily: "inherit",
+                    }}>
+                      <ProjectThumb url={coverFor(album)} size={48} />
+                      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                        <span style={{ ...TYPE.headline, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{albumDisplayName(album, usesJobs)}</span>
+                        <span style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {[who, statusLine(album)].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                      <ChevronRight />
+                    </button>
+                  )
+                })}
               </div>
-              )}
-            </div>
-          )
-          })}
+            </>
+          )}
         </>
+      )}
+    </div>
+  )
+}
+
+function ProjectPage({
+  album, albumLabel, displayName, photoCount, estimate, estimatesAccess, creatingEstimate, isPro, readOnly,
+  industry, subIndustry, canSelect, children,
+  onBack, onRename, onSaveDetails, onToggleWebsite, onTakePhotos, onSelect, onCreateEstimate, onOpenEstimate, onShare, onDelete,
+}: {
+  album: Album
+  albumLabel: { singular: string; plural: string; create: string }
+  displayName: string
+  photoCount: number
+  estimate: JobEstimate | undefined
+  estimatesAccess: boolean
+  creatingEstimate: boolean
+  isPro: boolean
+  readOnly: boolean
+  industry: string | null
+  subIndustry: string | null
+  canSelect: boolean
+  children?: React.ReactNode
+  onBack: () => void
+  onRename: (album: Album, name: string) => void
+  onSaveDetails: (album: Album, details: Partial<Album>) => Promise<void>
+  onToggleWebsite: (album: Album) => Promise<void>
+  onTakePhotos: () => void
+  onSelect: () => void
+  onCreateEstimate: () => void
+  onOpenEstimate: (id: string) => void
+  onShare: () => void
+  onDelete: () => void
+}) {
+  const [renaming, setRenaming] = useState(false)
+  const [editingDetails, setEditingDetails] = useState(false)
+  const [savingWebsite, setSavingWebsite] = useState(false)
+  useEffect(() => { setRenaming(false); setEditingDetails(false) }, [album.id])
+
+  const word = albumLabel.singular
+  const address = normalizeAddressText(album.service_address)
+  const step = projectStepFor(photoCount, estimate, estimatesAccess)
+  const shownOnWebsite = Boolean(album.show_on_website_gallery)
+  const formatMoney = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+  function runStep() {
+    if (step.action === "photos") onTakePhotos()
+    else if (step.action === "create") onCreateEstimate()
+    else if (step.action === "share") onShare()
+    else if (step.estimateId) onOpenEstimate(step.estimateId)
+  }
+
+  async function toggleWebsite() {
+    if (savingWebsite) return
+    setSavingWebsite(true)
+    await onToggleWebsite(album)
+    setSavingWebsite(false)
+  }
+
+  const linkStyle: React.CSSProperties = { ...TYPE.subhead, color: SIGNAL_GREEN, textDecoration: "none", display: "block", marginTop: 4, overflowWrap: "anywhere" }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      {/* Header: back arrow, centered name (tap to rename) */}
+      <div style={{ display: "grid", gridTemplateColumns: "44px 1fr 44px", alignItems: "center", margin: "6px -10px 0" }}>
+        <button type="button" onClick={onBack} aria-label="Back" style={{ height: 44, border: "none", background: "none", color: SIGNAL_GREEN, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button
+          type="button"
+          onClick={() => { if (!readOnly) setRenaming(true) }}
+          aria-label={readOnly ? undefined : `Rename ${displayName}`}
+          style={{ border: "none", background: "none", color: "white", ...TYPE.headline, fontWeight: 600, textAlign: "center", cursor: readOnly ? "default" : "pointer", padding: "10px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: "inherit" }}
+        >
+          {displayName}
+        </button>
+        <span />
+      </div>
+
+      {renaming && (
+        <AlbumTitleEditor album={album} usesJobs onRename={onRename} initialEditing onDone={() => setRenaming(false)} />
+      )}
+
+      {/* Customer */}
+      {!readOnly && (editingDetails ? (
+        <JobDetailsEditor album={album} word={word} onSave={onSaveDetails} initialEditing onDone={() => setEditingDetails(false)} />
+      ) : (
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+          <div style={{ minWidth: 0 }}>
+            {album.customer_name ? (
+              <div style={{ ...TYPE.headline, color: "white" }}>{album.customer_name}</div>
+            ) : (
+              <button type="button" onClick={() => setEditingDetails(true)} style={{ border: "none", background: "none", padding: 0, ...TYPE.headline, color: SIGNAL_GREEN, cursor: "pointer", fontFamily: "inherit" }}>
+                Add customer
+              </button>
+            )}
+            {address && (
+              <a href={`https://maps.apple.com/?q=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer" style={linkStyle}>{address}</a>
+            )}
+            {album.customer_phone && (
+              <a href={`tel:${album.customer_phone.replace(/[^\d+]/g, "")}`} style={linkStyle}>{album.customer_phone}</a>
+            )}
+            {album.customer_email && (
+              <a href={`mailto:${album.customer_email}`} style={linkStyle}>{album.customer_email}</a>
+            )}
+          </div>
+          {(album.customer_name || address || album.customer_phone || album.customer_email) && (
+            <button type="button" onClick={() => setEditingDetails(true)} style={{ border: "none", background: "none", padding: "2px 0", ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, cursor: "pointer", flexShrink: 0, fontFamily: "inherit" }}>
+              Edit
+            </button>
+          )}
+        </div>
+      ))}
+
+      {/* Photos */}
+      {photoCount === 0 ? (
+        <button type="button" onClick={onTakePhotos} style={{
+          borderRadius: 18, border: "1px dashed rgba(255,255,255,0.2)", backgroundColor: "transparent",
+          padding: "30px 20px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8,
+          color: "white", cursor: "pointer", fontFamily: "inherit",
+        }}>
+          <CameraGlyph size={34} color="rgba(255,255,255,0.45)" strokeWidth={1.6} />
+          <span style={{ ...TYPE.headline }}>Start with photos</span>
+          <span style={{ ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.45, maxWidth: 280 }}>
+            Take pictures of the space, the measurements, anything you&apos;ll need for this {word.toLowerCase()}.
+          </span>
+        </button>
+      ) : (
+        <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
+            <span style={{ ...TYPE.subhead, fontWeight: 600, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>Photos · {photoCount}</span>
+            <span style={{ display: "flex", gap: 18 }}>
+              {canSelect && (
+                <button type="button" onClick={onSelect} style={{ border: "none", background: "none", padding: 0, ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, cursor: "pointer", fontFamily: "inherit" }}>Select</button>
+              )}
+              <button type="button" onClick={onTakePhotos} style={{ border: "none", background: "none", padding: 0, ...TYPE.subhead, color: SIGNAL_GREEN, cursor: "pointer", fontFamily: "inherit" }}>Add more</button>
+            </span>
+          </div>
+          {children}
+        </section>
+      )}
+
+      {/* Settings rows */}
+      {!readOnly && (
+        <>
+          <div style={settingsGroupStyle}>
+            <JobNotesEditor
+              album={album}
+              onSave={onSaveDetails}
+              industry={industry}
+              subIndustry={subIndustry}
+              albumSingular={word}
+              variant="row"
+            />
+            {estimatesAccess && (
+              <SettingsRow
+                label="Estimate"
+                value={creatingEstimate ? "Creating..." : estimate ? `${estimateStatusWord(estimate)} · ${formatMoney(estimate.total)}` : "Not started"}
+                onClick={() => estimate ? onOpenEstimate(estimate.id) : onCreateEstimate()}
+              />
+            )}
+            <SettingsRow
+              label="Share with customer"
+              value={isPro ? undefined : "Pro"}
+              onClick={onShare}
+            />
+            <SettingsRow
+              label="Show on my website"
+              onClick={toggleWebsite}
+              trailing={
+                <span role="switch" aria-checked={shownOnWebsite} style={{
+                  width: 51, height: 31, borderRadius: 999, flexShrink: 0, padding: 2, boxSizing: "border-box",
+                  backgroundColor: shownOnWebsite ? SIGNAL_GREEN : "rgba(255,255,255,0.16)",
+                  display: "flex", justifyContent: shownOnWebsite ? "flex-end" : "flex-start",
+                  transition: "background-color 0.18s ease", opacity: savingWebsite ? 0.6 : 1,
+                }}>
+                  <span style={{ width: 27, height: 27, borderRadius: "50%", backgroundColor: "white", boxShadow: "0 2px 6px rgba(0,0,0,0.25)" }} />
+                </span>
+              }
+            />
+          </div>
+          <button type="button" onClick={onDelete} style={{ alignSelf: "center", border: "none", background: "none", padding: "6px 12px", ...TYPE.subhead, color: "#FF6B6B", cursor: "pointer", fontFamily: "inherit" }}>
+            Delete {word.toLowerCase()}
+          </button>
+        </>
+      )}
+
+      {/* The one next step, pinned above the dock */}
+      {!readOnly && (
+        <div style={{
+          position: "sticky",
+          bottom: "calc(env(safe-area-inset-bottom, 0px) + 72px)",
+          zIndex: 20,
+          margin: "4px -24px 0",
+          padding: "12px 24px 10px",
+          background: "linear-gradient(to top, #080A09 75%, rgba(8,10,9,0))",
+        }}>
+          <button type="button" onClick={runStep} disabled={creatingEstimate} style={{
+            width: "100%", minHeight: 54, borderRadius: 16, border: "none",
+            backgroundColor: step.done ? "rgba(255,255,255,0.1)" : SIGNAL_GREEN,
+            color: step.done ? "white" : FOUND_BLACK,
+            ...TYPE.headline, fontWeight: 700, cursor: creatingEstimate ? "default" : "pointer",
+            display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontFamily: "inherit",
+            opacity: creatingEstimate ? 0.7 : 1,
+          }}>
+            {step.action === "photos" && <CameraGlyph size={20} />}
+            {creatingEstimate ? "Creating estimate..." : step.label}
+          </button>
+          <div style={{ marginTop: 8, textAlign: "center", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
+            {step.hint}
+          </div>
+        </div>
       )}
     </div>
   )
