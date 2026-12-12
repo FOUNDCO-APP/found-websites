@@ -7,13 +7,13 @@
 
 ## [2026-12-12] More page and Organize Dock redesign
 
-- More page: rows run the full width of the screen (like iPhone Mail), thin lines between rows, big bold section titles (Website, Customers, Marketing, Settings) for separation, one soft-white icon color. Green only for Organize Dock.
+- More page: rows run the full width of the screen (like iPhone Mail), thin lines between rows, big bold section titles (Website, Customers, Marketing, Settings) for separation, one soft-white icon color. Organize Dock opens from a green "Edit" at the top left of the More bar (iOS More-tab pattern, approved Dec 12); there is no Organize Dock row.
 - Organize Dock is its own page with a back arrow in the fixed top bar. It shows a live preview of the dock, then "In your dock" and "Other pages". Drag the grip to rearrange or to pull a page up into the dock; tap + to add; swipe a dock row left to remove. When the dock is full, adding a page swaps out the last tab. Changes save at once; no Done button.
 - Removing: swipe left only (team vote 5-0, 1 abstaining). Drag-down-to-remove was dropped because it looks like rearranging the More page.
 - The More page itself stays grouped by section; dragging in Other pages only matters for moving a page into the dock.
 
 ## [2026-12-12] More page row lines
-A row on More gets a gray line under it only when its name alone doesn't say what's inside (Contacts, Business Info, Team, Organize Dock). No lines under section headings. Approved by Shawn after a team vote (option C).
+A row on More gets a gray line under it only when its name alone doesn't say what's inside (updated Dec 12 by Shawn: Contacts only). No lines under section headings. Approved by Shawn after a team vote (option C).
 
 ## December 12 — Glass bars and where the brand shows (Approved by Shawn)
 

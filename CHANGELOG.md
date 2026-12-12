@@ -4,6 +4,14 @@
 - Organize Dock moved to its own page (`/more/dock`): live dock preview, drag to rearrange (dnd-kit), tap + to add, swipe left to remove, back arrow.
 - Dock names come from the industry name list: Estimate Requests shows as "Requests" in the dock (the hidden "Leads" swap is gone). Naming rule added to DESIGN_DECISIONS.
 
+
+## December 12, 2026 - More: "Edit" opens Organize Dock
+
+- Approved team round (Jony leading): green "Edit" at the top left of the More bar opens Organize Dock, like iOS's own More tab; the Organize Dock row is removed so it can never be buried below the dock.
+- Tighter rhythm: 22px above section titles (was 30), 52px rows (was 56).
+- `TabPageHeader` gained an optional `leading` slot that replaces the back arrow.
+- Verified: TypeScript, production build, browser render at iPhone SE and Pro Max sizes. Not viewed on an iPhone.
+
 ## 2026-12-12 - More: only Contacts keeps a second line
 
 - Removed the gray lines under Business Info, Team and Organize Dock (Shawn). Shorter rows keep Organize Dock visible on smaller iPhones.
