@@ -2,6 +2,7 @@
 
 - Removed the `is_test` / `account_kind = test` filter from public company lookup (`src/lib/company.ts`); it had made every demo site and share link 404 since the December 5 spam incident.
 - Kept spam protection: test-business form submissions and lead/reservation emails stay blocked; noindex and sitemap exclusion now cover `account_kind = test` too.
+- Database: `Public can view active companies` and `Public can view published website configs` no longer exclude test businesses (migration 20261212020000, applied to FOUNDCO APP Dec 12). Bookings, photo and lead rules unchanged.
 
 ## 2026-12-12 — Projects redesign (mockup C1–C4) and full workflow for every business
 
