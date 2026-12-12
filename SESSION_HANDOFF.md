@@ -1,5 +1,13 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 12 — Test sites load again (404 fix) + page-frame redesign approved
+
+- Shawn's iPhone test of the Projects screens: share link and Audio Pro's homepage gave "404 page not found".
+- Cause: the December 5 spam emergency hid every test business from the public internet (`src/lib/company.ts`), so demo sites and share links broke.
+- Fix: test businesses' pages load again. Still blocked: Google (noindex + sitemap now also check `account_kind = test`), test-business form submissions (`actions/leads.ts`) and their lead/reservation emails (`emailLog.ts`). Paying clients unaffected.
+- Team round (Steve/Jony leading, all role views written by one assistant), approved by Shawn: one standard inner-page frame (fixed top bar: back arrow + centered title, FOUND/gear bar hidden on inner pages, one bottom action); Notes becomes a full page; Build Estimate cleaned onto that frame; Share becomes a full "Send to customer" page with a preview card and no raw link. Mockups first, then build.
+- Shawn's test after merge: open audiopro.foundco.app and the shared project link; both should load. Contact forms on test sites still say the form is unavailable (intended).
+
 ## December 12 — Projects screens redesigned (mockup C, website)
 
 - Shawn found the PR #24 screens ugly and confusing ("Steve and Jony would be disappointed"). Team round (role views written by one assistant), then mockups A, B and a combined C. Shawn approved C and that every business gets the full customer workflow with its own industry word.

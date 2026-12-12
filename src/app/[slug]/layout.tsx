@@ -97,7 +97,7 @@ export async function generateMetadata(
     // Shawn's own practice/demo companies should never show up in search,
     // even if they got linked to from somewhere and Google finds them
     // outside the sitemap. See src/app/sitemap.ts for the matching filter.
-    ...(company.is_test ? { robots: { index: false, follow: false } } : {}),
+    ...(company.is_test || (company as { account_kind?: string | null }).account_kind === "test" ? { robots: { index: false, follow: false } } : {}),
   }
 }
 
