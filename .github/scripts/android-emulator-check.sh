@@ -35,6 +35,7 @@ adb shell am force-stop app.foundco
 adb shell svc wifi disable; adb shell svc data disable; sleep 3
 adb shell am start -n app.foundco/.MainActivity
 sleep 10; shot 4-offline
+adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -3
 adb shell svc wifi enable; adb shell svc data enable
 
 adb logcat -d > "$OUT/logcat.txt"
@@ -42,5 +43,5 @@ if grep -E "FATAL EXCEPTION|AndroidRuntime: (FATAL|Process: app.foundco)" "$OUT/
   echo "The app crashed"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -60
   exit 1
 fi
-grep -E "FoundCo|Capacitor" "$OUT/logcat.txt" | tail -40
+grep -E "FoundCo|Capacitor|foundco" "$OUT/logcat.txt" | grep -vE "Sandboxed|webview_apk" | tail -60
 echo "Emulator check finished"
