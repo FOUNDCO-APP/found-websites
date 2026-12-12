@@ -97,7 +97,10 @@ export default function DashboardPages({
 
   // View mode: grouped business navigator, powered by the tool registry
   if (mode === "view") {
-    const viewablePages = allPages.filter(p => p.id !== "home" && p.id !== "more")
+    // A page lives in one place (approved Dec 12): if it's in this business's
+    // dock, it is not repeated here. tabIds follows the dock, including any
+    // changes made with Organize Dock, so this list updates by itself.
+    const viewablePages = allPages.filter(p => p.id !== "home" && p.id !== "more" && !tabIds.includes(p.id))
     const groups = DASHBOARD_TOOL_GROUP_ORDER
       .map((group) => ({
         group,

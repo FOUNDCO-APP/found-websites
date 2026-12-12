@@ -1,5 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 12 — More no longer repeats dock pages (approved by Shawn)
+
+- PR #30 (one bar on every page) merged and live. Shawn's iPhone check: tapping Estimates/Clients from More jumped to a dock tab with no way back to More.
+- Approved: a page lives in one place. More lists only pages that aren't in this business's dock, and updates by itself when the dock is changed with Organize Dock. Dock pages never show a back arrow; every page opened from More does.
+- Checked all 23 industries (basic and all add-ons): each dock has 5 valid tabs and no page appears in both the dock and More.
+- Leads bar: the settings icon was a sun; now the standard gear.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: More no longer lists Leads/Estimates/Clients (Audio Pro). Organize Dock: swap Clients out; it appears in More. Open any More page: back arrow returns to More.
+
 ## December 12 — One bar on every page (stage 2, approved by Shawn)
 
 - PR #29 (Photos one bar) merged and live.
