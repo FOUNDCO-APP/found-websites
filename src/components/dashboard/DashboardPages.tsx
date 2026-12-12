@@ -20,8 +20,9 @@ const MORE_HINTS: Partial<Record<string, string>> = {
 }
 
 // More page, full width like iPhone Mail (approved Dec 12 mockup): bold
-// section titles, edge-to-edge rows, one soft-white icon color. Green only
-// for Organize Dock, which opens its own page.
+// section titles, edge-to-edge rows, one soft-white icon color. Organize Dock
+// opens from "Edit" in the top bar, like iOS's own More tab (approved Dec 12),
+// so it is always one tap away on every phone size.
 const ICON_COLOR = "rgba(255,255,255,0.8)"
 const DIVIDER = "1px solid rgba(255,255,255,0.08)"
 
@@ -35,7 +36,7 @@ function Chevron() {
 
 function Row({ href, icon, label, hint, last, prefetch }: { href: string; icon: React.ReactNode; label: string; hint?: string; last: boolean; prefetch?: boolean }) {
   return (
-    <Link href={href} prefetch={prefetch} style={{ textDecoration: "none", color: "white", display: "flex", alignItems: "center", gap: 14, paddingLeft: 20, minHeight: hint ? 64 : 56 }}>
+    <Link href={href} prefetch={prefetch} style={{ textDecoration: "none", color: "white", display: "flex", alignItems: "center", gap: 14, paddingLeft: 20, minHeight: hint ? 62 : 52 }}>
       <span style={{ width: 24, height: 24, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>{icon}</span>
       <span style={{ flex: 1, minWidth: 0, alignSelf: "stretch", display: "flex", alignItems: "center", gap: 12, paddingRight: 20, borderBottom: last ? "none" : DIVIDER }}>
         <span style={{ flex: 1, minWidth: 0 }}>
@@ -68,13 +69,13 @@ export default function DashboardPages(props: {
   const viewablePages = allPages.filter(p => p.id !== "home" && p.id !== "more" && !tabIds.includes(p.id))
   const groups = DASHBOARD_TOOL_GROUP_ORDER
     .map((group) => ({ group, pages: viewablePages.filter((page) => page.group === group) }))
-    .filter((entry) => entry.pages.length > 0 || entry.group === "settings")
+    .filter((entry) => entry.pages.length > 0)
 
   return (
     <section style={{ margin: "0 -20px 20px" }}>
       {groups.map(({ group, pages }: { group: DashboardToolGroup; pages: PageDef[] }, groupIndex) => (
         <div key={group}>
-          <h2 style={{ margin: groupIndex === 0 ? "8px 0 6px" : "30px 0 6px", padding: "0 20px", fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: "white" }}>
+          <h2 style={{ margin: groupIndex === 0 ? "8px 0 4px" : "22px 0 4px", padding: "0 20px", fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: "white" }}>
             {DASHBOARD_TOOL_GROUP_LABELS[group]}
           </h2>
           {pages.map((page, i) => (
@@ -85,26 +86,26 @@ export default function DashboardPages(props: {
               icon={<DashboardToolIcon tool={page} active={false} color={ICON_COLOR} weight={1.8} size={22} />}
               label={page.label}
               hint={MORE_HINTS[page.id]}
-              last={group !== "settings" && i === pages.length - 1}
+              last={i === pages.length - 1}
             />
           ))}
-          {group === "settings" && (
-            <Row
-              href={`${prefix}/more/dock`}
-              icon={
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M4 7h16" />
-                  <path d="M4 17h16" />
-                  <circle cx="9" cy="7" r="2" />
-                  <circle cx="15" cy="17" r="2" />
-                </svg>
-              }
-              label="Organize Dock"
-              last
-            />
-          )}
         </div>
       ))}
     </section>
+  )
+}
+
+/** "Edit" in the More top bar: opens Organize Dock (iOS More-tab pattern). */
+export function EditDockButton() {
+  const pathname = usePathname()
+  const prefix = pathname.startsWith("/dashboard") ? "/dashboard" : ""
+  return (
+    <Link
+      href={`${prefix}/more/dock`}
+      aria-label="Edit dock"
+      style={{ minWidth: 44, height: 44, display: "flex", alignItems: "center", padding: "0 8px", color: GREEN, fontSize: 17, fontWeight: 600, textDecoration: "none" }}
+    >
+      Edit
+    </Link>
   )
 }

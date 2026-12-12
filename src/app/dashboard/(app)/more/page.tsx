@@ -2,7 +2,7 @@ import { requireDashboardAccess } from "@/lib/auth/getAuthUser"
 import { getCompany, requireOwnerAccess, hasMultipleCompanies } from "@/lib/dashboard/getCompany"
 import AccountMenu from "@/components/dashboard/AccountMenu"
 import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
-import DashboardPages from "@/components/dashboard/DashboardPages"
+import DashboardPages, { EditDockButton } from "@/components/dashboard/DashboardPages"
 import { getEffectiveAddons } from "@/lib/featureAccess"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { redirect } from "next/navigation"
@@ -34,8 +34,8 @@ export default async function MorePage() {
   return (
     <main style={{ padding: "0 20px 60px" }}>
       {/* One glass bar (approved Dec 12); the gear lives here too. */}
-      <TabPageHeader bleed={20} gutter={20} title="More" actions={<AccountMenu hasMultiple={hasMultiple} />} />
-      <div style={{ height: 20 }} />
+      <TabPageHeader bleed={20} gutter={20} title="More" leading={<EditDockButton />} actions={<AccountMenu hasMultiple={hasMultiple} />} />
+      <div style={{ height: 12 }} />
 
       <DashboardPages
         companyName={company?.name ?? null}

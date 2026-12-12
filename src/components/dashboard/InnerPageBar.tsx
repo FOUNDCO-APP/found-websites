@@ -147,10 +147,13 @@ export function TabPageHeader({
   children,
   gutter = 24,
   bleed = 0,
+  leading,
 }: {
   title: string
   actions?: React.ReactNode
   children?: React.ReactNode
+  /** Replaces the back arrow on the left (e.g. More's "Edit"). */
+  leading?: React.ReactNode
   /** Page side padding inside the header. */
   gutter?: number
   /** Side padding of the parent, so the glass reaches the screen edges. */
@@ -172,7 +175,7 @@ export function TabPageHeader({
     <>
       <div ref={barRef} className="found-topbar found-glass" style={{ ...barRowStyle, padding: `calc(env(safe-area-inset-top, 0px) + 4px) ${Math.max(gutter - 14, 6)}px 4px`, marginLeft: -bleed, marginRight: -bleed, borderBottomColor: children ? "transparent" : undefined }}>
         <div style={{ display: "flex", justifyContent: "flex-start", alignItems: "center" }}>
-          <button
+          {leading ?? (<button
             type="button"
             className="found-page-back"
             onClick={goBack}
@@ -180,7 +183,7 @@ export function TabPageHeader({
             style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", background: "none", border: "none", color: SIGNAL_GREEN, cursor: "pointer", padding: 0 }}
           >
             <BackArrow />
-          </button>
+          </button>)}
         </div>
         <h1 style={{ ...compactTitleStyle, maxWidth: "52vw" }}>{title}</h1>
         <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>{actions}</div>
