@@ -1,5 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 12 — FOUND bar no longer flashes on page changes
+
+- Shawn: switching to any page except Home briefly showed the FOUND logo, business name and gear before the page's own bar. Felt glitchy.
+- Cause: each page hid the FOUND bar itself, after it had already been drawn, so it showed for a moment on every page change (and during loading).
+- Fix: the FOUND bar is now decided by the page address (`HomeOnlyHeader`): it is only ever drawn on Home, including the cold-start loading screen.
+- Email's compose and "sent" screens (which used the FOUND bar) now have their own bar with a back arrow ("New email", "Sent"). That closes the open follow-up.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: from More, open several pages and dock tabs quickly: no FOUND logo flash. Home still shows the FOUND bar. Email > write an email: "New email" bar with a back arrow.
+
 ## December 12 — Fonts stored with the site (build fix, approved by Shawn)
 
 - The GitHub build check failed on PR #32 because the build couldn't download a Google font in time (same random failure seen on earlier commits). Not caused by that PR.
