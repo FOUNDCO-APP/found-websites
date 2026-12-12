@@ -102,6 +102,7 @@ export function EditDockButton() {
   return (
     <Link
       href={`${prefix}/more/dock`}
+      prefetch={true}
       style={{ minWidth: 44, height: 44, display: "flex", alignItems: "center", padding: "0 8px", color: GREEN, fontSize: 17, fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" }}
     >
       Edit Dock

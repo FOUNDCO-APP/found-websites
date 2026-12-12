@@ -7,6 +7,10 @@
 
 
 
+## December 12 — Edit Dock opens instantly
+
+- The Edit Dock button now preloads the Organize Dock page while More is open, so tapping it no longer waits on the server. Browser test with a slow page: 1,814 ms before, 88 ms after. Not viewed on an iPhone.
+
 ## December 12, 2026 - Organize Dock: instant back arrow
 
 - Shawn felt a delay tapping back after reordering. Saving is local and instant; the delay was the back arrow rebuilding More on the server (`router.push`). Back now uses history (`router.back`) when arriving from inside the app, with More prefetched and `push` as the fallback.
