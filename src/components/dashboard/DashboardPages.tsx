@@ -14,9 +14,9 @@ type PageDef = DashboardTool
 // (approved Dec 12, option C). Keyed by tool id, so it covers every industry:
 // every other page shows its name only.
 const MORE_HINTS: Partial<Record<string, string>> = {
+  // Only Contacts keeps a line (Shawn, Dec 12): the other names say enough,
+  // and shorter rows keep Organize Dock on screen on smaller iPhones.
   contacts: "Vendors, staff, and suppliers",
-  business_info: "Name, phone, address, and hours",
-  team: "Who can use your app",
 }
 
 // More page, full width like iPhone Mail (approved Dec 12 mockup): bold
@@ -100,7 +100,6 @@ export default function DashboardPages(props: {
                 </svg>
               }
               label="Organize Dock"
-              hint="Choose your bottom tabs"
               last
             />
           )}
