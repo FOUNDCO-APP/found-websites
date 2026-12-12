@@ -19,11 +19,11 @@ function pathOnly(path: string) {
   return path.split("?")[0]
 }
 
-export function DashboardToolIcon({ tool, active, muted = false, size = 22 }: { tool: IconInput; active: boolean; muted?: boolean; size?: number }) {
+export function DashboardToolIcon({ tool, active, muted = false, size = 22, color, weight }: { tool: IconInput; active: boolean; muted?: boolean; size?: number; color?: string; weight?: number }) {
   const key = tool.id || pathOnly(tool.path)
   const path = pathOnly(tool.path)
-  const s = iconColor(active, muted)
-  const w = strokeWidth(active)
+  const s = color ?? iconColor(active, muted)
+  const w = weight ?? strokeWidth(active)
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: s, strokeWidth: w, strokeLinecap: "round" as const, strokeLinejoin: "round" as const }
 
   if (path === "/" || key === "home") {

@@ -1,4 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 12 — More page and Organize Dock redesigned (approved by Shawn)
+
+- Built from the approved mockups (canvas: https://claude.ai/artifact/WD2aUU85EnPmBE9LB88t3h).
+- More page: full-width rows like iPhone Mail, big bold section titles, one soft-white icon color, green only for Organize Dock.
+- Organize Dock is now its own page (`/more/dock`) with a back arrow in the fixed bar, so nothing slides under the More bar anymore. Live dock preview at the top; drag the grip (≡) to rearrange or to pull a page up into the dock; tap + to add; swipe a dock row left to remove. Full dock: adding swaps out the last tab. Saves right away.
+- Naming: the dock no longer swaps "Estimate Requests" for "Leads". Each industry name can carry a short dock name in the same list; Estimate Requests shows as "Requests". Rule recorded in DESIGN_DECISIONS.
+- Verified: TypeScript, production build, and a phone-size browser test (add, drag down, drag a page up into the dock, swipe-to-remove all save correctly). Found and fixed: + on a full dock didn't swap. Not viewed on an iPhone.
+- Not done: vibration on pick-up (needs a new app build with a haptics plugin).
+- Shawn's test after merge: More page looks like the mockup. Open Organize Dock: back arrow returns to More. Drag a tab, tap + on a page, swipe a dock tab left and tap Remove; the bottom dock updates each time.
+
 
 ## December 12 — FOUND bar no longer flashes on page changes
 

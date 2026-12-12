@@ -34,6 +34,8 @@
 
 - [ ] Projects redesign (mockup C): live; Shawn tested Dec 12, screens good. Follow-ups approved Dec 12 (mockups first): standard inner-page frame (fixed back bar, FOUND/gear bar hidden on inner pages), Notes as full page, Build Estimate cleaned onto the frame, Share as full "Send to customer" page with preview card and no raw link. Built Dec 12 (PR pending merge): inner-page bar, Notes page, estimate screens, share page; needs Shawn's iPhone test.
 - [x] One bar per page: Photos done (Dec 12): one glass bar, back arrow only off-dock, tabs under it.
+- [x] More page + Organize Dock redesign (built Dec 12, PR pending merge).
+- [ ] Follow-ups from the Organize Dock round: save the dock to the account, not just the phone (Priya); check long dock names like Reservations and Appointments at dock size before the App Store launch (Angela); decide the owner-facing name for businesses with no industry, which still fall back to "Leads"; vibration on drag needs a haptics plugin in the next app build (Chris).
 - [x] Glass bars stage 2 (built Dec 12, PR pending merge): one-bar design for Leads, Estimates, Clients/People, Contacts, More (with gear), Edit My Site, Business Info, Billing, Schedule, Team, Menu, Products, Marketing, Locations. Follow-up: Email compose/sent screens still show the FOUND bar (done Dec 12: own back bar).
 - [ ] AI estimate from a photo (Shawn, Dec 12): paid add-on that drafts and prices an estimate from a photo. "Coming soon" card is live in the builder; the feature itself needs a team round and scoping.
 - [x] Test sites 404 (Dec 12): public lookup no longer hides test businesses; forms/emails for test businesses stay blocked, Google stays blocked.
