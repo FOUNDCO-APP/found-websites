@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 12 — Delete account (built, approved by Shawn)
+
+- Apple requires a delete-account button inside the app (guideline 5.1.1(v)). Team round held; Shawn approved.
+- Where: Business Info → red "Delete account" (owners). Team members: "Delete my account" under Sign Out on their Home. Page: my.foundco.app/delete-account (works in the app and on the website).
+- Screen lists every business that will be deleted and every team the person will leave, explains what happens, a quiet "Just need a break? Contact us" line, then Continue → a 6-digit code emailed to them + type DELETE.
+- Right away: each owned business goes offline (retired), its Found subscription is canceled in Stripe (only that business's subscription if a Stripe customer is shared), its custom domain is removed from Vercel, team memberships are revoked, the person is signed out and gets a confirmation email. Team-member-only accounts: login deleted right away.
+- Undo: signing back in within 30 days shows "Your account is set to be deleted" with Restore. Plan must be restarted and a custom domain reconnected.
+- After 30 days (new daily cron /api/cron/account-purge, 15:45 UTC): photos/videos (company-assets files), leads, contacts, estimates, bookings, emails, site settings and team rows are erased; the company row becomes an anonymous "Deleted business" stub so payment records (billing_*) stay for taxes; the login is deleted if nothing else is left.
+- Database: migration account_deletion_requests applied to FOUNDCO APP (4 new columns on companies).
+- Verified: TypeScript and production build. Not run end to end (no test account deleted yet), not viewed on an iPhone.
+- Shawn's test after merge: on a throwaway test business with its own email, Business Info → Delete account → code → DELETE. Site should go offline. Sign back in: Restore screen; tap Restore, site comes back. Never test on a paying client or on your main login.
+
 ## December 12 — Google Play account live; FoundCo prices decided (Apple session)
 
 - Conversations split: "Foundco Apple" (this one: Apple + website) and "Foundco Android" (Android build in `mobile/`, its own branch).
