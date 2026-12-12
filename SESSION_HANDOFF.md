@@ -1,4 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 12 — Faster pages: server moved next to the database (approved by Shawn)
+
+- Shawn's iPhone test: More and opening the app each took about 2 seconds, with a spinner.
+- Cause: Found's server ran in Virginia (Vercel iad1) while the database is in Oregon (Supabase us-west-2). Each page makes about 8–10 database trips, each crossing the country.
+- Team round (role views written by one assistant), approved: run the server in Oregon (`vercel.json` `"regions": ["pdx1"]`). No data moves, no security change; every page, including client websites, gets the shorter trips.
+- The dock already preloaded its tabs (More included). The preload now refreshes whenever FoundCo comes back on screen and every 4 minutes, because a preloaded page goes stale after a few minutes.
+- Verified: TypeScript and production build. Speed not yet measured live or on an iPhone.
+- Next if still slow to open: keep a copy of the app shell on the phone (needs an app build and its own review).
+- Shawn's test after merge: close and reopen FoundCo (count the seconds), then tap More, then Edit Dock and back.
+
 ## December 12 — More page and Organize Dock redesigned (approved by Shawn)
 
 - Built from the approved mockups (canvas: https://claude.ai/artifact/WD2aUU85EnPmBE9LB88t3h).

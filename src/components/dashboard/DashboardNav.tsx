@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react"
 import Link from "next/link"
-import { usePathname, useSearchParams } from "next/navigation"
+import { usePathname, useSearchParams, useRouter } from "next/navigation"
 import { GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, TEXT_OPACITY, TYPE, albumLabelFor, avatarColorFor } from "@/lib/dashboard/typography"
 import { getAvailableDashboardTools, getDashboardToolStorageKey, getDefaultDashboardTools, type DashboardTool } from "@/lib/dashboard/toolPolicy"
 import CameraSheet, { type UploadedPhoto } from "@/components/dashboard/CameraSheet"
@@ -73,6 +73,21 @@ export default function DashboardNav({
   const jobsTool: Tab = { id: "worker_jobs", path: "/photos?tab=jobs", label: albumLabel.plural, group: "website", description: "Open jobs and add photos" }
   const workerTabs: Tab[] = [homeTool, jobsTool]
   const [tabs, setTabs] = useState<Tab[]>(isWorker ? workerTabs : defaultTabs)
+  const router = useRouter()
+
+  // Keep the dock tabs preloaded. A preloaded page goes stale after a few
+  // minutes, so refresh it whenever FoundCo comes back to the screen and
+  // every few minutes while open, so a tap (More included) opens at once.
+  useEffect(() => {
+    const warm = () => {
+      if (document.visibilityState !== "visible") return
+      for (const tab of tabs) router.prefetch(`${prefix}${tab.path}`)
+    }
+    warm()
+    document.addEventListener("visibilitychange", warm)
+    const timer = window.setInterval(warm, 4 * 60 * 1000)
+    return () => { document.removeEventListener("visibilitychange", warm); window.clearInterval(timer) }
+  }, [tabs, router, prefix])
   const [seenAt, setSeenAt] = useState<Record<BadgeBucket, string | null>>({ leads: null, orders: null, reservations: null })
 
   const [albums, setAlbums]                 = useState<Album[]>([])

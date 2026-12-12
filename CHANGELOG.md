@@ -7,6 +7,10 @@
 
 
 
+## December 12 — Server runs next to the database
+
+- Vercel functions moved from Virginia (iad1) to Oregon (pdx1), next to the Supabase database, cutting each database trip from cross-country to local. The dock refreshes its tab preloads when the app returns to the screen and every 4 minutes.
+
 ## December 12 — Edit Dock opens instantly
 
 - The Edit Dock button now preloads the Organize Dock page while More is open, so tapping it no longer waits on the server. Browser test with a slow page: 1,814 ms before, 88 ms after. Not viewed on an iPhone.
