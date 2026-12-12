@@ -6,6 +6,12 @@
 
 
 
+
+## December 12, 2026 - Organize Dock: instant back arrow
+
+- Shawn felt a delay tapping back after reordering. Saving is local and instant; the delay was the back arrow rebuilding More on the server (`router.push`). Back now uses history (`router.back`) when arriving from inside the app, with More prefetched and `push` as the fallback.
+- Verified: TypeScript, production build, browser test with an artificially slow More page (back in 10 ms). Not viewed on an iPhone.
+
 ## December 12, 2026 - More: "Edit" renamed "Edit Dock"
 
 - Shawn found "Edit" unclear on his iPhone. Team round, approved: the More bar button now reads "Edit Dock". Checked at iPhone SE width: 38px clear of the "More" title. Not viewed on an iPhone.
