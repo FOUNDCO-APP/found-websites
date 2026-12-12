@@ -236,6 +236,15 @@ export default function DashboardNav({
     return effective === cleanPath || effective.startsWith(cleanPath + "/")
   }
 
+  // Tell page bars whether this page lives in the dock (no back arrow) or was
+  // reached another way, like through More (back arrow). Home never shows one.
+  const pageInDock = (pendingSegment ?? segment) === "/" || tabs.some(tab => isActive(tab.path))
+  useEffect(() => {
+    const root = document.documentElement
+    if (pageInDock) root.removeAttribute("data-found-off-dock")
+    else root.setAttribute("data-found-off-dock", "")
+  }, [pageInDock])
+
   function handleCamera(e: React.MouseEvent) {
     e.preventDefault()
     setShowPicker(true)

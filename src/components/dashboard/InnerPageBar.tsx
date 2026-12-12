@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN } from "@/lib/dashboard/typography"
 
 // FoundCo page frame (approved Dec 12, mockups D1-D4 + glass bars).
 // Two kinds of pages besides Home:
-//  - Tab pages (Photos, Leads, ...): large title that shrinks into a locked
-//    glass bar; the page's buttons live in that bar.
+//  - Pages (Photos, Leads, ...): one locked glass bar with the title and the
+//    page's buttons; a back arrow when the page is not in the dock.
 //  - Inner pages (a project, Notes, Share, ...): locked glass bar with a back
 //    arrow and a centered title.
 // The FOUND / business / gear bar only shows on Home. Look and feel live in
@@ -134,23 +135,21 @@ export function InnerPageBar({
 }
 
 /**
- * Tab page header: a locked glass bar with the page's buttons, a large title
- * that scrolls under the bar (the small title fades in), and an optional
- * second locked row (tabs, filters) right under the bar.
+ * Page bar (approved Dec 12): one locked glass bar for every page except Home.
+ * Back arrow on the left (only when the page is not in this business's bottom
+ * dock; the dock publishes that on <html>, see DashboardNav), a centered
+ * title, the page's buttons on the right. An optional second locked row
+ * (tabs, filters) sits right under it. No large title, no subtitle.
  */
 export function TabPageHeader({
   title,
-  subtitle,
   actions,
-  leading,
   children,
   gutter = 24,
   bleed = 0,
 }: {
   title: string
-  subtitle?: React.ReactNode
   actions?: React.ReactNode
-  leading?: React.ReactNode
   children?: React.ReactNode
   /** Page side padding inside the header. */
   gutter?: number
@@ -159,34 +158,32 @@ export function TabPageHeader({
 }) {
   useHideAppHeader()
   const barRef = useRef<HTMLDivElement>(null)
-  const titleRef = useRef<HTMLDivElement>(null)
-  const [collapsed, setCollapsed] = useState(false)
   useTopbarHeight(barRef)
+  const router = useRouter()
+  const pathname = usePathname()
 
-  useEffect(() => {
-    const el = titleRef.current
-    const bar = barRef.current
-    if (!el || !bar) return
-    const observer = new IntersectionObserver(
-      ([entry]) => setCollapsed(!entry.isIntersecting),
-      { rootMargin: `-${bar.offsetHeight}px 0px 0px 0px`, threshold: 0 },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
+  function goBack() {
+    const prefix = pathname.startsWith("/dashboard") ? "/dashboard" : ""
+    if (typeof window !== "undefined" && window.history.length > 1) router.back()
+    else router.push(`${prefix}/more`)
+  }
 
   return (
     <>
-      <div ref={barRef} className="found-topbar found-glass" style={{ ...barRowStyle, padding: `calc(env(safe-area-inset-top, 0px) + 4px) ${Math.max(gutter - 6, 6)}px 4px`, marginLeft: -bleed, marginRight: -bleed, borderBottomColor: collapsed && !children ? undefined : "transparent" }}>
-        <div style={{ display: "flex", justifyContent: "flex-start", alignItems: "center" }}>{leading}</div>
-        <h2 aria-hidden={!collapsed} style={{ ...compactTitleStyle, opacity: collapsed ? 1 : 0, transition: "opacity 160ms ease" }}>{title}</h2>
+      <div ref={barRef} className="found-topbar found-glass" style={{ ...barRowStyle, padding: `calc(env(safe-area-inset-top, 0px) + 4px) ${Math.max(gutter - 14, 6)}px 4px`, marginLeft: -bleed, marginRight: -bleed, borderBottomColor: children ? "transparent" : undefined }}>
+        <div style={{ display: "flex", justifyContent: "flex-start", alignItems: "center" }}>
+          <button
+            type="button"
+            className="found-page-back"
+            onClick={goBack}
+            aria-label="Back"
+            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", background: "none", border: "none", color: SIGNAL_GREEN, cursor: "pointer", padding: 0 }}
+          >
+            <BackArrow />
+          </button>
+        </div>
+        <h1 style={{ ...compactTitleStyle, maxWidth: "52vw" }}>{title}</h1>
         <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>{actions}</div>
-      </div>
-      <div ref={titleRef} style={{ padding: `2px ${gutter}px 10px` }}>
-        <h1 style={{ margin: 0, ...TYPE.largeTitle, color: "white" }}>{title}</h1>
-        {subtitle && (
-          <p style={{ margin: "2px 0 0", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{subtitle}</p>
-        )}
       </div>
       {children && (
         <div className="found-subbar found-glass" style={{ marginLeft: -bleed, marginRight: -bleed, padding: `6px ${gutter}px 10px` }}>

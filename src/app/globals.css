@@ -668,3 +668,8 @@ h1, h2, h3, h4, h5, h6 {
     padding-bottom: 16px;
   }
 }
+
+/* Page bar back arrow: shown only when the current page is not in this
+   business's bottom dock (DashboardNav sets data-found-off-dock on <html>). */
+.found-page-back { display: none; }
+html[data-found-off-dock] .found-page-back { display: flex; }

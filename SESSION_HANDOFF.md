@@ -1,5 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 12 — One bar per page (approved by Shawn)
+
+- Shawn's iPhone test of stage 1: the project page scroll "works perfect", glass look approved. Photos felt overdone: big "Photos" title plus "49 photos" repeated the bar title and the tab count, and there was no back arrow after opening Photos from More.
+- Approved: every page except Home gets one glass bar (back arrow, centered title, buttons right) with tabs locked under it. No large title, no count line. The back arrow shows only when the page is not in this business's bottom dock (dock differs by industry, so it is checked automatically). Back goes to the previous screen, or More.
+- Built for Photos. The dock now tells page bars whether the current page is a dock page.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: More > Photos: one bar with back arrow, "Photos", Select, camera; tabs right under it. Back returns to More. If Photos is in your dock, no back arrow.
+- Next: stage 2 audit list (which bar each page gets), then roll out.
+
 ## December 12 — Glass bars, stage 1 (approved by Shawn)
 
 - Shawn's iPhone test of D1–D4: the back bar scrolled away, "Finish & send estimate" bled and moved, Photos lost Select/camera on scroll. He asked for iOS-style locked glass bars and branding only on Home.

@@ -1103,14 +1103,11 @@ function PhotosPageInner() {
   return (
     <main style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
 
-      {/* Tab page header (glass, approved Dec 12): Select and camera stay in
-          the locked bar; the big title shrinks into it; tabs lock under it. */}
+      {/* One glass bar (approved Dec 12): back arrow when Photos isn't in the
+          dock, title, Select and camera; tabs lock right under it. */}
       {activeAlbum ? null : (
         <TabPageHeader
           title={workerSurface ? albumLabel.plural : "Photos"}
-          subtitle={workerSurface
-            ? `${albums.length} ${albumLabel.singular.toLowerCase()}${albums.length !== 1 ? "s" : ""}`
-            : photos.length === 0 ? "Your work, beautifully organized" : `${photos.length} photo${photos.length !== 1 ? "s" : ""}`}
           actions={<>
             {!workerSurface && !selectMode && photos.length > 0 && (
               <button onClick={() => setSelectMode(true)} style={{
