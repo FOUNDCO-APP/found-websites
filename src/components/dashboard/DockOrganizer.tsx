@@ -10,6 +10,7 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragOverEvent,
   type Modifier,
 } from "@dnd-kit/core"
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
@@ -19,6 +20,7 @@ import type { DashboardTool } from "@/lib/dashboard/toolPolicy"
 import { DashboardToolIcon } from "@/components/dashboard/DashboardToolIcon"
 import { InnerPageBar } from "@/components/dashboard/InnerPageBar"
 import { useDockTabs, type DockTabsInput } from "@/components/dashboard/useDockTabs"
+import { tapLight, tapMedium, tickSelection } from "@/lib/nativeHaptics"
 
 // Organize Dock (approved Dec 12 mockup): its own page with a back arrow, a
 // live preview of the dock, and one list split into "In your dock" and
@@ -292,9 +294,25 @@ export default function DockOrganizer(props: DockTabsInput) {
     if (target) setFlash(f => ({ id: target, n: (f?.n ?? 0) + 1 }))
   }
 
+  // Vibration (in the iPhone app only): a light tap on pick-up, a tick as the
+  // row passes each spot, a firmer tap when it drops into a new place.
+  const lastOverRef = useRef<string | null>(null)
+  function onDragStart(event: { active: { id: string | number } }) {
+    setOpenSwipe(null)
+    lastOverRef.current = String(event.active.id)
+    tapLight()
+  }
+  function onDragOver(event: DragOverEvent) {
+    const overId = event.over ? String(event.over.id) : null
+    if (overId && overId !== lastOverRef.current) tickSelection()
+    lastOverRef.current = overId
+  }
+
   function onDragEnd(event: DragEndEvent) {
     const { active, over } = event
+    lastOverRef.current = null
     if (!over || active.id === over.id) return
+    tapMedium()
     const from = order.indexOf(String(active.id))
     const to = order.indexOf(String(over.id))
     if (from < 0 || to < 0) return
@@ -302,6 +320,7 @@ export default function DockOrganizer(props: DockTabsInput) {
   }
 
   function add(id: string) {
+    tapLight()
     const split = order.indexOf(DIVIDER_ID)
     let dock = order.slice(0, split)
     let others = order.slice(split + 1).filter(o => o !== id)
@@ -314,6 +333,7 @@ export default function DockOrganizer(props: DockTabsInput) {
   }
 
   function remove(id: string) {
+    tapLight()
     setOpenSwipe(null)
     const split = order.indexOf(DIVIDER_ID)
     const dock = order.slice(0, split).filter(o => o !== id)
@@ -347,7 +367,7 @@ export default function DockOrganizer(props: DockTabsInput) {
         <p style={{ margin: "4px 20px 0", fontSize: 14, color: "rgba(255,255,255,0.5)" }}>No tabs between Home and More yet. Add up to three below.</p>
       )}
 
-      <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragStart={() => setOpenSwipe(null)} onDragEnd={onDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
           {order.map((id, index) => {
             if (id === DIVIDER_ID) return <DividerItem key={id} dockFull={dockFull} />

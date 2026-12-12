@@ -8,6 +8,7 @@
 
 - Preview dock flashes the slot that changed green with a small pop, then fades back. Applies to drag, +, swipe-remove and full-dock swap. Reduce Motion: color only.
 - Preview dock pinned under the top bar while scrolling (glass). Slot labels spaced so long names truncate instead of colliding.
+- Vibration in the iPhone app (Capacitor Haptics): pick-up, passing each spot, drop, add, remove. No effect on website/PWA. Needs the new app build.
 
 ## December 12, 2026 - FOUND bar shows on Home only, without flashing
 
