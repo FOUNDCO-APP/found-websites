@@ -1,5 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 12 — More: one line under a row only when needed (option C, approved by Shawn)
+
+- Team round (role views written by one assistant), 5 votes for option C, 1 abstaining. Shawn approved it for every business.
+- More now shows page names only. Kept lines: Contacts "Vendors, staff, and suppliers", Business Info "Name, phone, address, and hours", Team "Who can use your app", Organize Dock "Choose your bottom tabs".
+- The gray line under each section heading (Website, Customers, ...) is removed. Rows are shorter.
+- Edit My Site now has a pencil icon (it had a people icon).
+- Lines are set by page, not by template, so every business gets them. Checked all 23 industries on Starter and Business, with and without add-ons: only those pages carry a line.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: open More. Only Contacts, Business Info, Team and Organize Dock have a gray line. Edit My Site shows a pencil.
+
 ## December 12 — More no longer repeats dock pages (approved by Shawn)
 
 - PR #30 (one bar on every page) merged and live. Shawn's iPhone check: tapping Estimates/Clients from More jumped to a dock tab with no way back to More.
