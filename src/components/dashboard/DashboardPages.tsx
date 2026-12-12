@@ -21,7 +21,7 @@ const MORE_HINTS: Partial<Record<string, string>> = {
 
 // More page, full width like iPhone Mail (approved Dec 12 mockup): bold
 // section titles, edge-to-edge rows, one soft-white icon color. Organize Dock
-// opens from "Edit" in the top bar, like iOS's own More tab (approved Dec 12),
+// opens from "Edit Dock" in the top bar, like iOS's own More tab (approved Dec 12),
 // so it is always one tap away on every phone size.
 const ICON_COLOR = "rgba(255,255,255,0.8)"
 const DIVIDER = "1px solid rgba(255,255,255,0.08)"
@@ -95,17 +95,16 @@ export default function DashboardPages(props: {
   )
 }
 
-/** "Edit" in the More top bar: opens Organize Dock (iOS More-tab pattern). */
+/** "Edit Dock" in the More top bar: opens Organize Dock (iOS More-tab pattern). */
 export function EditDockButton() {
   const pathname = usePathname()
   const prefix = pathname.startsWith("/dashboard") ? "/dashboard" : ""
   return (
     <Link
       href={`${prefix}/more/dock`}
-      aria-label="Edit dock"
-      style={{ minWidth: 44, height: 44, display: "flex", alignItems: "center", padding: "0 8px", color: GREEN, fontSize: 17, fontWeight: 600, textDecoration: "none" }}
+      style={{ minWidth: 44, height: 44, display: "flex", alignItems: "center", padding: "0 8px", color: GREEN, fontSize: 17, fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" }}
     >
-      Edit
+      Edit Dock
     </Link>
   )
 }
