@@ -40,6 +40,9 @@ android {
         release {
             if (uploadKeystore) {
                 signingConfig signingConfigs.upload
+            } else if (project.hasProperty('foundDebugSigned')) {
+                // Emulator check in GitHub only (installable release build); never uploaded.
+                signingConfig signingConfigs.debug
             }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
