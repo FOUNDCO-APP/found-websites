@@ -1,5 +1,5 @@
 "use client"
-import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
+import { InnerPageBar, TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 import { useState, useEffect } from "react"
 import { createPortal } from "react-dom"
@@ -376,7 +376,9 @@ export default function MarketingClient({
   // ═══ SENT ════════════════════════════════════════════════════════
   if (step === "sent") {
     return (
-      <main style={{ padding: "40px 20px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
+      <main style={{ padding: "0 20px 40px" }}>
+        <InnerPageBar bleed={20} title="Sent" onBack={reset} />
+        <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
         <div style={{ width: 64, height: 64, borderRadius: "50%", backgroundColor: `${GREEN}18`, border: `1px solid ${GREEN}35`, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 20 }}>
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
@@ -385,6 +387,7 @@ export default function MarketingClient({
         <button onClick={reset} style={{ padding: "12px 28px", borderRadius: 999, backgroundColor: `${GREEN}18`, color: GREEN, border: `1px solid ${GREEN}35`, ...TYPE.subhead, fontWeight: 700, cursor: "pointer" }}>
           Write Another
         </button>
+        </div>
       </main>
     )
   }
@@ -392,18 +395,9 @@ export default function MarketingClient({
   // ═══ COMPOSE ═════════════════════════════════════════════════════
   if (step === "compose") {
     return (
-      <main style={{ padding: "20px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
-          <button onClick={reset} style={{ background: "none", border: "none", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, cursor: "pointer", padding: 0, ...TYPE.footnote, display: "flex", alignItems: "center", gap: 4 }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
-            Back
-          </button>
-          {(customTemplateName ?? selectedTemplate?.label) && (
-            <span style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-              {customTemplateName ?? selectedTemplate?.label}
-            </span>
-          )}
-        </div>
+      <main style={{ padding: "0 20px 20px" }}>
+        <InnerPageBar bleed={20} title="New email" subtitle={customTemplateName ?? selectedTemplate?.label ?? null} onBack={reset} />
+        <div style={{ height: 16 }} />
 
         {/* TO: row */}
         <button onClick={() => setShowAudience(true)}

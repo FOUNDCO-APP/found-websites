@@ -1,4 +1,5 @@
 import { requireDashboardAccess } from "@/lib/auth/getAuthUser"
+import HomeOnlyHeader from "@/components/dashboard/HomeOnlyHeader"
 import { getCompany, hasMultipleCompanies, isAdminOverrideActive, getCompanyRole } from "@/lib/dashboard/getCompany"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { redirect } from "next/navigation"
@@ -26,6 +27,7 @@ export const revalidate = 0
 function DashboardShellFallback() {
   return (
     <div style={{ minHeight: "100dvh", backgroundColor: BLACK, fontFamily: "var(--font-inter, system-ui, sans-serif)" }}>
+      <HomeOnlyHeader>
       <header className="found-dashboard-header" style={{
         position: "sticky", top: 0, zIndex: 40,
         backgroundColor: "rgba(8,10,9,0.92)",
@@ -49,6 +51,7 @@ function DashboardShellFallback() {
           }} />
         </div>
       </header>
+      </HomeOnlyHeader>
       <main style={{ maxWidth: 760, margin: "0 auto", padding: "28px 20px 120px" }}>
         <DashboardLaunchLoader compact />
       </main>
@@ -112,6 +115,7 @@ async function DashboardChrome({ children }: { children: React.ReactNode }) {
       <div className="found-dashboard-main">
 
         {/* Header hidden on desktop; sidebar carries wordmark and company name */}
+        <HomeOnlyHeader>
         <header className="found-dashboard-header" style={{
           position: "sticky", top: 0, zIndex: 40,
           backgroundColor: "rgba(8,10,9,0.92)",
@@ -152,6 +156,7 @@ async function DashboardChrome({ children }: { children: React.ReactNode }) {
             )}
           </div>
         </header>
+        </HomeOnlyHeader>
 
 
         {/* Viewing-as-admin banner - always visible while active, never silent */}

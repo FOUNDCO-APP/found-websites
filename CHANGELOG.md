@@ -1,3 +1,7 @@
+## December 12, 2026 - FOUND bar shows on Home only, without flashing
+
+- The FOUND / business / gear bar is now shown by page address, so it never flashes on other pages. Email compose and sent screens get their own back bar.
+
 ## December 12, 2026 - Fonts stored with the site
 
 - Replaced Google-downloaded fonts with local copies in `src/app/fonts` so builds stop failing when the font download times out. No visual change intended.
