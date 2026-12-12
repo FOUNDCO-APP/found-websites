@@ -9,6 +9,13 @@
 - Checks: TypeScript and production build pass. Not viewed on an iPhone.
 
 
+
+## December 12, 2026 - One bar on every page (stage 2)
+- One glass page bar rolled out to Leads, Estimates, People, Contacts, More (with gear), Business Info, Billing, Schedule, Team, Locations, Menu/Products (CatalogManager), Email (MarketingClient) and Edit My Site.
+- Filter/tab rows locked under the bar on Estimates, Contacts and Schedule.
+- Edit My Site hides the FOUND header; section BackHeader sits at the top with safe-area padding.
+- New `BarAddButton` in InnerPageBar.
+
 ## December 12, 2026 - One bar per page (Photos)
 - Photos header simplified to one locked glass bar: back arrow (only when Photos is not in the dock), centered title, Select and camera; tabs locked under it. Large title and photo count removed.
 - DashboardNav sets `data-found-off-dock` on `<html>` when the current page is not a dock tab; `.found-page-back` shows only then (globals.css).

@@ -9,6 +9,7 @@ import PlacesInput from "@/components/dashboard/PlacesInput"
 import DashboardLaunchLoader from "@/components/dashboard/DashboardLaunchLoader"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
 import { normalizeAddressText } from "@/lib/addressNormalization"
+import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -501,49 +502,35 @@ function EstimatesPageInner() {
   }
 
   return (
-    <main style={{ padding: "32px 24px 120px" }}>
+    <main style={{ padding: "0 24px 120px" }}>
 
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 24 }}>
-        <div>
-          <h1 style={{ margin: "0 0 4px", color: "white", ...TYPE.largeTitle }}>Estimates</h1>
-          {estimates.length > 0 && (
-            <p style={{ margin: 0, color: "white", opacity: TEXT_OPACITY.disabled, ...TYPE.footnote }}>
-              {counts.open} open
-              {counts.needsPayment ? ` - ${counts.needsPayment} need payment` : counts.won ? ` - ${counts.won} won` : ""}
-            </p>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+      {/* One glass bar (approved Dec 12): title, Services, add; filters lock under it. */}
+      <TabPageHeader
+        bleed={24}
+        title="Estimates"
+        actions={<>
           <button onClick={() => setShowRateSheet(true)} title="My Services" style={{
-            height: 38, padding: "0 14px", borderRadius: 12,
-            backgroundColor: "rgba(255,255,255,0.06)",
-            border: "1px solid rgba(255,255,255,0.1)",
-            cursor: "pointer", display: "flex", alignItems: "center", gap: 6,
-            color: "rgba(255,255,255,0.45)", fontSize: 13, fontWeight: 600,
+            height: 34, padding: "0 12px", borderRadius: 100,
+            backgroundColor: "rgba(255,255,255,0.08)",
+            border: "1px solid rgba(255,255,255,0.12)",
+            cursor: "pointer", display: "flex", alignItems: "center",
+            color: "rgba(255,255,255,0.8)", fontSize: 13, fontWeight: 700,
           }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
-              <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
-            </svg>
             Services
           </button>
-          <button onClick={() => { setBuilderLead(null); setShowBuilder(true) }} style={{
-            width: 44, height: 44, borderRadius: "50%",
+          <button onClick={() => { setBuilderLead(null); setShowBuilder(true) }} aria-label="New estimate" style={{
+            width: 38, height: 38, borderRadius: "50%",
             backgroundColor: SIGNAL_GREEN, border: "none", cursor: "pointer",
             display: "flex", alignItems: "center", justifyContent: "center",
-            boxShadow: `0 4px 16px ${SIGNAL_GREEN}44`,
           }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={FOUND_BLACK} strokeWidth="3" strokeLinecap="round">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={FOUND_BLACK} strokeWidth="3" strokeLinecap="round">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
           </button>
-        </div>
-      </div>
-
-      {/* Status filters */}
-      {estimates.length > 0 && (
-        <div style={{ display: "flex", gap: 8, marginBottom: 24, overflowX: "auto", paddingBottom: 2 }}>
+        </>}
+      >
+        {estimates.length > 0 ? (
+        <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2 }}>
           {([
             { key: "open" as const, label: "Open", count: counts.open, color: "rgba(255,255,255,0.62)" },
             { key: "needs_payment" as const, label: "Needs payment", count: counts.needsPayment, color: PAYMENT_PENDING },
@@ -567,7 +554,9 @@ function EstimatesPageInner() {
             )
           })}
         </div>
-      )}
+        ) : null}
+      </TabPageHeader>
+      <div style={{ height: 20 }} />
 
       {/* List */}
       {loading ? (

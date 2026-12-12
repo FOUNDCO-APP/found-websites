@@ -1,4 +1,5 @@
 "use client"
+import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 import { useState } from "react"
 import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
@@ -160,10 +161,10 @@ export default function LocationsClient({
   const primaryLine = [primaryCity, primaryState].filter(Boolean).join(", ")
 
   return (
-    <main style={{ padding: "28px 20px 60px" }}>
+    <main style={{ padding: "0 20px 60px" }}>
       {confirmElement}
-      <h1 style={{ margin: "0 0 6px", ...TYPE.largeTitle, color: "white" }}>Locations</h1>
-      <p style={{ margin: "0 0 28px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
+      <TabPageHeader bleed={20} gutter={20} title="Locations" />
+      <p style={{ margin: "16px 0 28px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
         Both locations will appear in a "Find Us" section on your website.
       </p>
 

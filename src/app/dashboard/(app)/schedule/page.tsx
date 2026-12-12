@@ -1,4 +1,5 @@
 "use client"
+import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 import React, { useState, useEffect } from "react"
 import { TYPE, TEXT_OPACITY, GREEN } from "@/lib/dashboard/typography"
@@ -327,32 +328,10 @@ export default function SchedulePage() {
   }
 
   return (
-    <div style={{ maxWidth: 640, margin: "0 auto", padding: "28px 16px 112px" }}>
-      {/* Header */}
-      <div style={{ marginBottom: 26 }}>
-        <p style={{ margin: "0 0 8px", ...TYPE.caption, color: GREEN }}>Schedule</p>
-        <h1 style={{ margin: 0, ...TYPE.largeTitle, color: "white" }}>My Schedule</h1>
-        <p style={{ margin: "10px 0 0", ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-          See what is booked. Adjust hours only when something changes.
-        </p>
-      </div>
-
-      {/* Tabs */}
-      <div style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 20,
-        display: "flex",
-        gap: 4,
-        marginBottom: 26,
-        background: "rgba(8,10,9,0.88)",
-        border: "1px solid rgba(255,255,255,0.06)",
-        borderRadius: 14,
-        padding: 4,
-        backdropFilter: "blur(18px)",
-        WebkitBackdropFilter: "blur(18px)",
-        boxShadow: "0 12px 28px rgba(0,0,0,0.18)",
-      }}>
+    <div style={{ maxWidth: 640, margin: "0 auto", padding: "0 16px 112px" }}>
+      {/* One glass bar (approved Dec 12); tabs lock under it. */}
+      <TabPageHeader bleed={16} gutter={16} title="Schedule">
+        <div style={{ display: "flex", gap: 4, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 14, padding: 4 }}>
         {(["calendar", "bookings", "hours"] as const).map(t => (
           <button
             key={t}
@@ -367,7 +346,9 @@ export default function SchedulePage() {
             {t === "calendar" ? "Calendar" : t === "bookings" ? "Bookings" : "Hours"}
           </button>
         ))}
-      </div>
+        </div>
+      </TabPageHeader>
+      <div style={{ height: 20 }} />
 
       {/* Calendar */}
       {tab === "calendar" && (

@@ -1,4 +1,5 @@
 "use client"
+import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 import { useState, useMemo, useEffect } from "react"
 import { createPortal } from "react-dom"
@@ -420,16 +421,9 @@ export default function PeopleClient({
   }, [people, search])
 
   return (
-    <main style={{ padding: "32px 24px" }}>
-      {/* Header */}
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ margin: 0, color: "white", ...TYPE.largeTitle }}>{tabLabel}</h1>
-        {people.length > 0 && (
-          <p style={{ margin: "6px 0 0", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.caption }}>
-            {people.length} {people.length === 1 ? tabLabelSingular.toLowerCase() : tabLabel.toLowerCase()}
-          </p>
-        )}
-      </div>
+    <main style={{ padding: "0 24px 32px" }}>
+      <TabPageHeader bleed={24} title={tabLabel} />
+      <div style={{ height: 16 }} />
 
       {/* Search */}
       {people.length > 0 && (

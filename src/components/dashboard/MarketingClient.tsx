@@ -1,4 +1,5 @@
 "use client"
+import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 import { useState, useEffect } from "react"
 import { createPortal } from "react-dom"
@@ -465,8 +466,9 @@ export default function MarketingClient({
 
   // ═══ HOME ═════════════════════════════════════════════════════════
   return (
-    <main style={{ padding: "24px 20px 40px" }}>
-      <p style={{ margin: "0 0 4px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
+    <main style={{ padding: "0 20px 40px" }}>
+      <TabPageHeader bleed={20} gutter={20} title="Email" />
+      <p style={{ margin: "16px 0 4px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
         <span style={{ color: "white", fontWeight: 700 }}>{contacts.length}</span> subscribers
         &nbsp;·&nbsp;
         <span style={{ color: "white", fontWeight: 700 }}>{campaigns.length}</span> campaigns sent

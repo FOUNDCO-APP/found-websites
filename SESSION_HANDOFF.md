@@ -1,5 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 12 — One bar on every page (stage 2, approved by Shawn)
+
+- PR #29 (Photos one bar) merged and live.
+- Stage 2 built: one glass bar (back arrow only when the page isn't in the dock, centered title, buttons right) on Leads/Requests, Estimates (filters locked under the bar), Customers/People, Contacts (categories locked under), More (gear added), Business Info, Plan & Billing, Schedule (Calendar/Bookings/Hours locked under), Team, Locations, Menu/Products, Email, Edit My Site.
+- Edit My Site no longer shows the FOUND bar; its section bar (with the page switcher) now sits at the very top. The switcher design itself is unchanged.
+- Large titles and count lines removed. Explanations that help (Team, Locations, Catalog) kept as plain text.
+- Not changed: Email's compose and "sent" screens still show the FOUND bar.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: open each page from More: one bar with a back arrow that returns to More. Dock pages: no back arrow. More shows the gear. Edit My Site: no FOUND bar.
+
 ## December 12 — One bar per page (approved by Shawn)
 
 - Shawn's iPhone test of stage 1: the project page scroll "works perfect", glass look approved. Photos felt overdone: big "Photos" title plus "49 photos" repeated the bar title and the tab count, and there was no back arrow after opening Photos from More.
