@@ -20,6 +20,7 @@ print("SCREENSHOT-BEGIN " + sys.argv[2]); print(base64.b64encode(b.getvalue()).d
 PY
 }
 
+adb shell wm size; adb shell wm density
 adb install -r "$APK"
 adb logcat -c
 adb shell am start -n app.foundco/.MainActivity

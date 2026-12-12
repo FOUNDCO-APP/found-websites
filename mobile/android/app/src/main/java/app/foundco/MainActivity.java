@@ -44,7 +44,17 @@ public class MainActivity extends BridgeActivity {
             if (openingScreen != null && icon != null && icon.getWidth() > 0) {
                 // The wordmark is 60% of the launch icon image (res/drawable-*/splash_wordmark.png).
                 openingScreen.setWordmarkWidth(icon.getWidth() * 0.6f);
-                Log.d("FoundCo", "launch icon " + icon.getWidth() + "px, wordmark " + icon.getWidth() * 0.6f + "px");
+                int[] at = new int[2];
+                icon.getLocationOnScreen(at);
+                int[] ov = new int[2];
+                openingScreen.getLocationOnScreen(ov);
+                Log.d("FoundCo", "launch icon " + icon.getWidth() + "x" + icon.getHeight() + " at " + at[0] + "," + at[1]
+                    + " class " + icon.getClass().getName()
+                    + " drawable " + (icon instanceof android.widget.ImageView && ((android.widget.ImageView) icon).getDrawable() != null
+                        ? ((android.widget.ImageView) icon).getDrawable().getBounds().toString() : "-")
+                    + " screen " + getResources().getDisplayMetrics().widthPixels + "x" + getResources().getDisplayMetrics().heightPixels
+                    + " density " + getResources().getDisplayMetrics().density
+                    + " overlay " + openingScreen.getWidth() + "x" + openingScreen.getHeight() + " at " + ov[0] + "," + ov[1]);
             }
             provider.remove();
         });
