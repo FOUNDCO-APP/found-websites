@@ -1114,3 +1114,5 @@ Gotcha worth remembering: nesting page content inside a persistent sidebar break
 
 ## One bar per page (Dec 12, 2026, approved by Shawn)
 Every dashboard page except Home has exactly one glass top bar: back arrow left, centered title, actions right, and an optional locked tab row under it. No large collapsing title and no subtitle counts (tab badges carry counts). The back arrow appears only on pages that are not in this business's bottom dock; dock pages are switched with the dock, like iPhone tab apps. Back returns to the previous screen, or More.
+
+**Addendum (Dec 12, approved by Shawn):** a page lives in one place. More lists only pages not in this business's dock, and follows Organize Dock changes automatically. So dock pages never have a back arrow and every page reached from More does.

@@ -10,6 +10,12 @@
 
 
 
+
+## December 12, 2026 - More hides dock pages
+- `DashboardPages` view mode filters out pages already in the dock (same `tabIds` the dock uses), so More and the dock never repeat each other; updates live with Organize Dock.
+- Verified dock/More split for all 23 industries, with and without add-ons.
+- Leads bar settings icon changed from a sun-like glyph to the standard gear.
+
 ## December 12, 2026 - One bar on every page (stage 2)
 - One glass page bar rolled out to Leads, Estimates, People, Contacts, More (with gear), Business Info, Billing, Schedule, Team, Locations, Menu/Products (CatalogManager), Email (MarketingClient) and Edit My Site.
 - Filter/tab rows locked under the bar on Estimates, Contacts and Schedule.
