@@ -1,3 +1,8 @@
+## December 12, 2026 - Google Play account, pricing decision
+
+- Added Google Search Console verification file for foundco.app (keep permanently).
+- Recorded approved prices ($29/$49/$79, same on web and in the app stores) and the app-store payment direction in DECISIONS.
+
 ## December 12, 2026 - More page and Organize Dock redesign
 
 - More page rows now run full width with big section titles and one icon color.

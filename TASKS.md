@@ -1,5 +1,17 @@
 # Found Task Board
 
+## December 12 — Apple submission and pricing
+
+- [x] Google Play organization account verified; FoundCo app created (`app.foundco`).
+- [x] Prices approved: $29 / $49 / $79, same everywhere.
+- [ ] Shawn: upgrade Supabase FOUND to Pro (storage near the 1 GB free limit, no backups).
+- [ ] Switch Play public profile email to hello@foundco.app.
+- [ ] Stripe: new live prices for $29/$49/$79; update site and app price copy (plan first).
+- [ ] Apple: in-app "Activate on foundco.app" button + Apple in-app purchase.
+- [ ] Apple: account deletion inside the app.
+- [ ] Apple: Face ID sign-in, new-lead push, reviewer demo login, store page, privacy form.
+- [ ] Plan limits and add-ons (texts, marketing emails, storage) with usage counter; Twilio texting setup.
+
 ## December 11 — FoundCo iPhone beta
 
 - [x] Register `app.foundco` and create the FoundCo App Store Connect listing.

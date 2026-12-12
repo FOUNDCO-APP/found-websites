@@ -1,4 +1,13 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 12 — Google Play account live; FoundCo prices decided (Apple session)
+
+- Conversations split: "Foundco Apple" (this one: Apple + website) and "Foundco Android" (Android build in `mobile/`, its own branch).
+- Google Play: Found Co Apps LLC organization account created and verified (organization, identity, website, trader status). FoundCo app created, package `app.foundco`. Public profile email to switch from shawn@ to hello@foundco.app.
+- `public/google9116159f1346a00a.html` is Google Search Console's ownership file for foundco.app. Never delete it, or Google Play loses website verification.
+- Prices approved (see DECISIONS): $29 / $49 / $79, same on web, Apple and Android. Stripe prices and copy not changed yet.
+- Costs checked: Vercel Pro (paid). Supabase FOUND org is on Free, storage 0.66 of 1 GB, no backups: upgrade to Pro ($25) recommended now; Shawn must do it in billing.
+- Apple submission still needs: account deletion in the app, payment flow (web button + Apple in-app purchase), Face ID sign-in, new-lead push, reviewer demo login, store page and privacy form.
+
 ## December 12 — Animated opening screen in the iPhone app (approved by Shawn)
 
 - Shawn's test after the server move: More, Edit Dock and back are instant. Opening the app from closed still showed about 2 seconds of black (the app loads my.foundco.app).
