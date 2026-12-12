@@ -78,6 +78,22 @@ export default async function BusinessInfoPage() {
         </div>
       </section>
 
+      {user && (
+        <section style={{ marginBottom: 24 }}>
+          <Link href="/delete-account" style={{ textDecoration: "none", display: "block" }}>
+            <div style={{
+              borderRadius: 14, backgroundColor: "rgba(255,69,58,0.08)",
+              border: "1px solid rgba(255,69,58,0.22)", padding: "15px 18px",
+            }}>
+              <p style={{ margin: 0, ...TYPE.subhead, color: "#FF453A", fontWeight: 600 }}>Delete account</p>
+              <p style={{ margin: "2px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
+                Takes your site offline and erases your data after 30 days
+              </p>
+            </div>
+          </Link>
+        </section>
+      )}
+
       <p style={{ textAlign: "center", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, padding: "8px 0 0" }}>
         v2026.5
       </p>

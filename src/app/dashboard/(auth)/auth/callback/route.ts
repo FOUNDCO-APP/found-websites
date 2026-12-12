@@ -73,7 +73,9 @@ export async function GET(request: NextRequest) {
       if (userError || !user) return NextResponse.redirect(`${appBase}/login?error=auth_failed`)
       const companies = await withTimeout(getAllCompanies(user.id, user.email ?? ""))
       if (companies.length === 0) {
-        return NextResponse.redirect(`${appBase}/login?error=no_company`)
+        // /select offers Restore to an account set to be deleted, and sends
+        // everyone else back to login with no_company.
+        return NextResponse.redirect(`${appBase}/select`)
       }
       return NextResponse.redirect(`${appBase}${next ?? "/select"}`)
     } catch {
