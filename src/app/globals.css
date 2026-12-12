@@ -616,3 +616,55 @@ h1, h2, h3, h4, h5, h6 {
     display: none;
   }
 }
+
+/* ── FoundCo owner app: glass bars (approved Dec 12) ──────────────────────
+   One place controls the look of every top bar, bottom action bar and the
+   dock. Change a value here and every page updates. */
+:root {
+  --found-glass-bg: rgba(10, 13, 11, 0.72);
+  --found-glass-filter: saturate(180%) blur(22px);
+  --found-glass-border: rgba(255, 255, 255, 0.08);
+  --found-dock-h: calc(env(safe-area-inset-bottom, 0px) + 66px);
+  --found-topbar-h: calc(env(safe-area-inset-top, 0px) + 56px);
+}
+.found-glass {
+  background: var(--found-glass-bg) !important;
+  backdrop-filter: var(--found-glass-filter);
+  -webkit-backdrop-filter: var(--found-glass-filter);
+}
+.found-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  border-bottom: 1px solid var(--found-glass-border);
+}
+.found-subbar {
+  position: sticky;
+  top: var(--found-topbar-h);
+  z-index: 34;
+  border-bottom: 1px solid var(--found-glass-border);
+}
+.found-bottom-action {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--found-dock-h);
+  z-index: 45;
+  padding: 10px 20px 10px;
+  border-top: 1px solid var(--found-glass-border);
+}
+.found-bottom-action.is-edge {
+  bottom: 0;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+}
+.found-bottom-action-inner {
+  max-width: 720px;
+  margin: 0 auto;
+}
+@media (min-width: 768px) {
+  .found-bottom-action:not(.is-edge) {
+    left: 220px;
+    bottom: 0;
+    padding-bottom: 16px;
+  }
+}

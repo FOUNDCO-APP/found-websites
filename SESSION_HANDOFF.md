@@ -1,5 +1,13 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 12 — Glass bars, stage 1 (approved by Shawn)
+
+- Shawn's iPhone test of D1–D4: the back bar scrolled away, "Finish & send estimate" bled and moved, Photos lost Select/camera on scroll. He asked for iOS-style locked glass bars and branding only on Home.
+- Team plan approved: Home keeps FOUND/business/gear; tab pages get a large title that shrinks into a locked glass bar; inner pages get a locked back bar; one pinned glass action bar; dock stays docked with glass. All looks in globals.css.
+- Stage 1 built: project page, Photos, Share, Notes, dock. Stage 2 (all other pages) next.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: open a project and scroll; back arrow stays, photos blur under the bar, green button stays still even when pulling. Photos tab: scroll; Select and camera stay up top, tabs lock under them.
+
 ## December 12 — Inner pages rebuilt (D1–D4, approved by Shawn)
 
 - Built on branch `claude/site-customers-billing-kt9xt0`, draft PR pending Shawn's merge approval.

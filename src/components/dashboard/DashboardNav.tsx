@@ -396,11 +396,9 @@ export default function DashboardNav({
       )}
 
       {/* â”€â”€ Mobile bottom tab bar â€” 5 equal tabs â”€â”€ */}
-      <nav className="found-mobile-nav" style={{
+      <nav className="found-mobile-nav found-glass" style={{
         position: "fixed", bottom: 0, left: 0, right: 0,
-        backgroundColor: "#080A09",
-        backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
-        borderTop: "1px solid rgba(255,255,255,0.1)",
+        borderTop: "1px solid var(--found-glass-border)",
         display: "flex", alignItems: "flex-end",
         paddingBottom: "env(safe-area-inset-bottom, 0px)",
         zIndex: 50,

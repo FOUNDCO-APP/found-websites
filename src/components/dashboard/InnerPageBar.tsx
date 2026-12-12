@@ -1,12 +1,18 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN } from "@/lib/dashboard/typography"
 
-// Approved Dec 12 (Shawn, mockups D1-D4): every inner page uses one standard
-// top bar - back arrow, centered title, optional action on the right. While an
-// inner page is open, the FOUND / business / gear bar is hidden so the owner
-// always has an obvious way back.
+// FoundCo page frame (approved Dec 12, mockups D1-D4 + glass bars).
+// Two kinds of pages besides Home:
+//  - Tab pages (Photos, Leads, ...): large title that shrinks into a locked
+//    glass bar; the page's buttons live in that bar.
+//  - Inner pages (a project, Notes, Share, ...): locked glass bar with a back
+//    arrow and a centered title.
+// The FOUND / business / gear bar only shows on Home. Look and feel live in
+// globals.css (.found-glass, .found-topbar, .found-subbar, .found-bottom-action).
+
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
 let hideCount = 0
 
@@ -20,6 +26,24 @@ export function useHideAppHeader(active = true) {
       if (hideCount === 0) document.documentElement.classList.remove("found-hide-app-header")
     }
   }, [active])
+}
+
+// Publishes the real top bar height so a second locked row (like the Photos
+// tabs) can sit right under it.
+function useTopbarHeight(ref: React.RefObject<HTMLElement | null>) {
+  useIsoLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement
+    const update = () => root.style.setProperty("--found-topbar-h", `${el.offsetHeight}px`)
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      root.style.removeProperty("--found-topbar-h")
+    }
+  }, [])
 }
 
 export function BackArrow() {
@@ -40,130 +64,221 @@ export function ShareGlyph({ size = 20 }: { size?: number }) {
   )
 }
 
+const barRowStyle: React.CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "minmax(48px, 1fr) minmax(0, auto) minmax(48px, 1fr)",
+  alignItems: "center",
+  minHeight: 48,
+  padding: "calc(env(safe-area-inset-top, 0px) + 4px) 6px 4px",
+}
+
+const compactTitleStyle: React.CSSProperties = {
+  margin: 0,
+  ...TYPE.headline,
+  fontWeight: 700,
+  color: "white",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  textAlign: "center",
+}
+
 export function InnerPageBar({
   title,
   subtitle,
   onBack,
   onTitleClick,
   right,
-  background = "#0B0F0D",
-  sticky = true,
+  bleed = 0,
 }: {
   title: string
   subtitle?: string | null
   onBack: () => void
   onTitleClick?: () => void
   right?: React.ReactNode
-  background?: string
-  sticky?: boolean
+  /** Horizontal padding of the page around the bar, so it reaches the edges. */
+  bleed?: number
 }) {
   useHideAppHeader()
-  const titleStyle: React.CSSProperties = {
-    margin: 0,
-    ...TYPE.headline,
-    fontWeight: 700,
-    color: "white",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  }
+  const ref = useRef<HTMLDivElement>(null)
+  useTopbarHeight(ref)
   return (
-    <div
-      style={{
-        position: sticky ? "sticky" : "relative",
-        top: 0,
-        zIndex: 35,
-        background,
-        padding: "calc(env(safe-area-inset-top, 0px) + 6px) 6px 8px",
-        borderBottom: "1px solid rgba(255,255,255,0.06)",
-        display: "grid",
-        gridTemplateColumns: "48px minmax(0, 1fr) 48px",
-        alignItems: "center",
-        flexShrink: 0,
-      }}
-    >
-      <button
-        type="button"
-        onClick={onBack}
-        aria-label="Back"
-        style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", color: SIGNAL_GREEN, cursor: "pointer", padding: 0 }}
-      >
-        <BackArrow />
-      </button>
-      <div style={{ textAlign: "center", minWidth: 0 }}>
+    <div ref={ref} className="found-topbar found-glass" style={{ ...barRowStyle, marginLeft: -bleed, marginRight: -bleed, flexShrink: 0 }}>
+      <div style={{ display: "flex", justifyContent: "flex-start" }}>
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back"
+          style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", color: SIGNAL_GREEN, cursor: "pointer", padding: 0 }}
+        >
+          <BackArrow />
+        </button>
+      </div>
+      <div style={{ minWidth: 0, maxWidth: "62vw" }}>
         {onTitleClick ? (
-          <button type="button" onClick={onTitleClick} style={{ ...titleStyle, display: "block", width: "100%", border: "none", background: "none", padding: 0, cursor: "pointer", fontFamily: "inherit" }}>
+          <button type="button" onClick={onTitleClick} style={{ ...compactTitleStyle, display: "block", width: "100%", border: "none", background: "none", padding: 0, cursor: "pointer", fontFamily: "inherit" }}>
             {title}
           </button>
         ) : (
-          <h2 style={titleStyle}>{title}</h2>
+          <h2 style={compactTitleStyle}>{title}</h2>
         )}
         {subtitle && (
-          <div style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 1 }}>
+          <div style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "center", marginTop: 1 }}>
             {subtitle}
           </div>
         )}
       </div>
-      <div style={{ display: "flex", justifyContent: "center" }}>{right}</div>
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>{right}</div>
     </div>
   )
 }
 
-// One big green button pinned to the bottom of an inner page.
-export function InnerPageAction({
+/**
+ * Tab page header: a locked glass bar with the page's buttons, a large title
+ * that scrolls under the bar (the small title fades in), and an optional
+ * second locked row (tabs, filters) right under the bar.
+ */
+export function TabPageHeader({
+  title,
+  subtitle,
+  actions,
+  leading,
+  children,
+  gutter = 24,
+  bleed = 0,
+}: {
+  title: string
+  subtitle?: React.ReactNode
+  actions?: React.ReactNode
+  leading?: React.ReactNode
+  children?: React.ReactNode
+  /** Page side padding inside the header. */
+  gutter?: number
+  /** Side padding of the parent, so the glass reaches the screen edges. */
+  bleed?: number
+}) {
+  useHideAppHeader()
+  const barRef = useRef<HTMLDivElement>(null)
+  const titleRef = useRef<HTMLDivElement>(null)
+  const [collapsed, setCollapsed] = useState(false)
+  useTopbarHeight(barRef)
+
+  useEffect(() => {
+    const el = titleRef.current
+    const bar = barRef.current
+    if (!el || !bar) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setCollapsed(!entry.isIntersecting),
+      { rootMargin: `-${bar.offsetHeight}px 0px 0px 0px`, threshold: 0 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <>
+      <div ref={barRef} className="found-topbar found-glass" style={{ ...barRowStyle, padding: `calc(env(safe-area-inset-top, 0px) + 4px) ${Math.max(gutter - 6, 6)}px 4px`, marginLeft: -bleed, marginRight: -bleed, borderBottomColor: collapsed && !children ? undefined : "transparent" }}>
+        <div style={{ display: "flex", justifyContent: "flex-start", alignItems: "center" }}>{leading}</div>
+        <h2 aria-hidden={!collapsed} style={{ ...compactTitleStyle, opacity: collapsed ? 1 : 0, transition: "opacity 160ms ease" }}>{title}</h2>
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>{actions}</div>
+      </div>
+      <div ref={titleRef} style={{ padding: `2px ${gutter}px 10px` }}>
+        <h1 style={{ margin: 0, ...TYPE.largeTitle, color: "white" }}>{title}</h1>
+        {subtitle && (
+          <p style={{ margin: "2px 0 0", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{subtitle}</p>
+        )}
+      </div>
+      {children && (
+        <div className="found-subbar found-glass" style={{ marginLeft: -bleed, marginRight: -bleed, padding: `6px ${gutter}px 10px` }}>
+          {children}
+        </div>
+      )}
+    </>
+  )
+}
+
+/**
+ * The one main action, pinned to the screen in a glass bar. It never moves
+ * with scrolling or pull-to-stretch. `aboveDock` sits it right on top of the
+ * tab dock; otherwise it sits at the bottom edge (full-screen pages).
+ * Pages using it should leave room at the bottom (see BottomActionSpacer).
+ */
+export function BottomActionBar({ children, aboveDock = false }: { children: React.ReactNode; aboveDock?: boolean }) {
+  return (
+    <div className={`found-bottom-action found-glass${aboveDock ? "" : " is-edge"}`}>
+      <div className="found-bottom-action-inner">{children}</div>
+    </div>
+  )
+}
+
+export function BottomActionSpacer({ height = 120 }: { height?: number }) {
+  return <div aria-hidden="true" style={{ height, flexShrink: 0 }} />
+}
+
+export function PrimaryActionButton({
   label,
   onClick,
   disabled,
-  hint,
-  bottomOffset = "0px",
-  background = "#0B0F0D",
   icon,
+  muted,
 }: {
   label: string
   onClick: () => void
   disabled?: boolean
+  icon?: React.ReactNode
+  muted?: boolean
+}) {
+  const off = disabled && !muted
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        width: "100%",
+        minHeight: 54,
+        borderRadius: 16,
+        border: "none",
+        backgroundColor: off ? "rgba(255,255,255,0.08)" : muted ? "rgba(255,255,255,0.12)" : SIGNAL_GREEN,
+        color: off ? "rgba(255,255,255,0.28)" : muted ? "white" : "#080A09",
+        ...TYPE.headline,
+        fontWeight: 800,
+        cursor: disabled ? "default" : "pointer",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        fontFamily: "inherit",
+        opacity: disabled && muted ? 0.7 : 1,
+      }}
+    >
+      {icon}
+      {label}
+    </button>
+  )
+}
+
+export function ActionHint({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{ textAlign: "center", marginTop: 7, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{children}</div>
+  )
+}
+
+// Kept for full-screen pages built earlier today (Notes).
+export function InnerPageAction({ label, onClick, disabled, hint, icon }: {
+  label: string
+  onClick: () => void
+  disabled?: boolean
   hint?: string
-  bottomOffset?: string
-  background?: string
   icon?: React.ReactNode
 }) {
   return (
-    <div
-      style={{
-        position: "sticky",
-        bottom: bottomOffset,
-        zIndex: 20,
-        padding: "12px 0 calc(env(safe-area-inset-bottom, 0px) + 12px)",
-        background: `linear-gradient(180deg, rgba(11,15,13,0), ${background} 26%)`,
-      }}
-    >
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={disabled}
-        style={{
-          width: "100%",
-          minHeight: 56,
-          borderRadius: 16,
-          border: "none",
-          backgroundColor: disabled ? "rgba(255,255,255,0.08)" : SIGNAL_GREEN,
-          color: disabled ? "rgba(255,255,255,0.28)" : "#080A09",
-          ...TYPE.headline,
-          fontWeight: 800,
-          cursor: disabled ? "default" : "pointer",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 8,
-          fontFamily: "inherit",
-        }}
-      >
-        {icon}
-        {label}
-      </button>
-      {hint && (
-        <div style={{ textAlign: "center", marginTop: 8, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{hint}</div>
-      )}
-    </div>
+    <>
+      <BottomActionSpacer height={hint ? 120 : 96} />
+      <BottomActionBar>
+        <PrimaryActionButton label={label} onClick={onClick} disabled={disabled} icon={icon} />
+        {hint && <ActionHint>{hint}</ActionHint>}
+      </BottomActionBar>
+    </>
   )
 }
