@@ -116,40 +116,69 @@ async function releaseCustomDomain(admin: SupabaseClient, companyId: string) {
 
 export type DeletionResult = { companies: string[]; leftBusinesses: string[]; purgeAfter: string; problems: string[] }
 
+function purgeAfterFrom(now: Date) {
+  return new Date(now.getTime() + DELETION_GRACE_DAYS * 86_400_000).toISOString()
+}
+
+/** Takes one business offline, stops its billing, releases its domain. Nothing is erased yet. */
+async function retireCompanyForDeletion(admin: SupabaseClient, company: DeletableCompany, userId: string, now: Date, purgeAfter: string, problems: string[]) {
+  try {
+    await cancelFoundSubscriptions(company)
+  } catch (err) {
+    problems.push(`billing:${company.id}`)
+    console.error("[accountDeletion] subscription cancel failed", company.id, err instanceof Error ? err.message : err)
+  }
+  try {
+    await releaseCustomDomain(admin, company.id)
+  } catch {
+    problems.push(`domain:${company.id}`)
+  }
+  const { error } = await admin.from("companies").update({
+    retired_at: now.toISOString(),
+    active: false,
+    deletion_requested_at: now.toISOString(),
+    deletion_purge_after: purgeAfter,
+    deletion_requested_by: userId,
+    updated_at: now.toISOString(),
+  }).eq("id", company.id).is("retired_at", null)
+  if (error) throw new Error("Couldn't delete this business. Please try again.")
+}
+
 /**
- * Takes every business this person owns offline, stops billing, releases
- * custom domains and removes them from any team they belong to. Nothing is
+ * Deletes ONE business the person owns. Their login and every other
+ * business stay exactly as they are. Restorable for 30 days.
+ */
+export async function requestBusinessDeletion(admin: SupabaseClient, userId: string, email: string, companyId: string): Promise<DeletionResult> {
+  const owned = await getOwnedLiveCompanies(admin, userId, email)
+  const company = owned.find(c => c.id === companyId)
+  if (!company) throw new Error("Only the owner can delete this business.")
+  const now = new Date()
+  const purgeAfter = purgeAfterFrom(now)
+  const problems: string[] = []
+  await retireCompanyForDeletion(admin, company, userId, now, purgeAfter, problems)
+  return { companies: [company.name], leftBusinesses: [], purgeAfter, problems }
+}
+
+/**
+ * Deletes the whole account: every business this person owns goes offline,
+ * billing stops, domains are released and they leave every team. Nothing is
  * erased yet; restoreAccount() undoes it within 30 days.
  */
-export async function requestAccountDeletion(admin: SupabaseClient, userId: string, email: string): Promise<DeletionResult> {
+export async function requestAccountDeletion(admin: SupabaseClient, userId: string, email: string, expectedOwnedCount?: number): Promise<DeletionResult> {
   const now = new Date()
-  const purgeAfter = new Date(now.getTime() + DELETION_GRACE_DAYS * 86_400_000).toISOString()
+  const purgeAfter = purgeAfterFrom(now)
   const owned = await getOwnedLiveCompanies(admin, userId, email)
+  // The person confirmed a specific number of businesses. If that changed
+  // since the screen loaded, stop rather than delete something they didn't see.
+  if (expectedOwnedCount !== undefined && expectedOwnedCount !== owned.length) {
+    throw new Error("Your businesses changed while this screen was open. Go back and try again.")
+  }
   const memberships = await getActiveMemberships(admin, userId, email)
   const ownedIds = new Set(owned.map(c => c.id))
   const problems: string[] = []
 
   for (const company of owned) {
-    try {
-      await cancelFoundSubscriptions(company)
-    } catch (err) {
-      problems.push(`billing:${company.id}`)
-      console.error("[accountDeletion] subscription cancel failed", company.id, err instanceof Error ? err.message : err)
-    }
-    try {
-      await releaseCustomDomain(admin, company.id)
-    } catch {
-      problems.push(`domain:${company.id}`)
-    }
-    const { error } = await admin.from("companies").update({
-      retired_at: now.toISOString(),
-      active: false,
-      deletion_requested_at: now.toISOString(),
-      deletion_purge_after: purgeAfter,
-      deletion_requested_by: userId,
-      updated_at: now.toISOString(),
-    }).eq("id", company.id)
-    if (error) throw new Error("Couldn't delete your account. Please try again.")
+    await retireCompanyForDeletion(admin, company, userId, now, purgeAfter, problems)
   }
 
   const leaving = memberships.filter(m => !ownedIds.has(m.companyId))
@@ -166,9 +195,7 @@ export async function requestAccountDeletion(admin: SupabaseClient, userId: stri
   return { companies: owned.map(c => c.name), leftBusinesses: leaving.map(m => m.name), purgeAfter, problems }
 }
 
-/** Brings back businesses within the 30 days. Billing must be restarted. */
-export async function restoreAccount(admin: SupabaseClient, userId: string, email: string) {
-  const companies = await getRestorableCompanies(admin, userId, email)
+async function restoreCompanies(admin: SupabaseClient, companies: DeletableCompany[]) {
   if (!companies.length) return []
   const { error } = await admin.from("companies").update({
     retired_at: null,
@@ -178,8 +205,19 @@ export async function restoreAccount(admin: SupabaseClient, userId: string, emai
     deletion_requested_by: null,
     updated_at: new Date().toISOString(),
   }).in("id", companies.map(c => c.id))
-  if (error) throw new Error("Couldn't restore your account. Please try again.")
+  if (error) throw new Error("Couldn't restore. Please try again.")
   return companies
+}
+
+/** Brings back every deleted business within the 30 days. Billing must be restarted. */
+export async function restoreAccount(admin: SupabaseClient, userId: string, email: string) {
+  return restoreCompanies(admin, await getRestorableCompanies(admin, userId, email))
+}
+
+/** Brings back one deleted business within the 30 days. */
+export async function restoreBusiness(admin: SupabaseClient, userId: string, email: string, companyId: string) {
+  const companies = (await getRestorableCompanies(admin, userId, email)).filter(c => c.id === companyId)
+  return restoreCompanies(admin, companies)
 }
 
 async function listAllPaths(admin: SupabaseClient, prefix: string): Promise<string[]> {

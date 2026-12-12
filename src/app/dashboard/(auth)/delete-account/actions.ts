@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { sendTrackedEmail } from "@/lib/emailLog"
-import { requestAccountDeletion } from "@/lib/accountDeletion"
+import { requestAccountDeletion, requestBusinessDeletion, getOwnedLiveCompanies } from "@/lib/accountDeletion"
 import { headers } from "next/headers"
 import { checkPublicRateLimit } from "@/lib/security/rateLimit"
 
@@ -48,15 +48,31 @@ export async function sendDeletionCode(): Promise<{ ok: true; email: string } | 
   return { ok: true, email: session.email }
 }
 
-export async function confirmAccountDeletion(input: { code: string; typed: string }): Promise<
-  { ok: true; purgeAfter: string; companies: string[] } | { ok: false; error: string }
+export type DeletionScope = { kind: "business"; businessId: string } | { kind: "account" }
+
+/** What the person must type: DELETE, or the number of businesses when deleting several at once. */
+function requiredConfirmation(ownedCount: number, scope: DeletionScope["kind"]) {
+  return scope === "account" && ownedCount >= 2 ? String(ownedCount) : "DELETE"
+}
+
+export async function confirmAccountDeletion(input: { code: string; typed: string; scope: DeletionScope; expectedCount?: number }): Promise<
+  { ok: true; purgeAfter: string; companies: string[]; scope: DeletionScope["kind"] } | { ok: false; error: string }
 > {
   const session = await currentUser()
-  if (!session) return { ok: false, error: "Sign in again to delete your account." }
-  if (input.typed.trim().toUpperCase() !== "DELETE") return { ok: false, error: "Type DELETE to confirm." }
+  if (!session) return { ok: false, error: "Sign in again to continue." }
 
   const limit = checkPublicRateLimit(await headers(), { key: `delete-confirm:${session.user.id}`, limit: 8, windowMs: 15 * 60 * 1000 })
   if (!limit.allowed) return { ok: false, error: "Too many tries. Wait a few minutes and try again." }
+
+  const admin = createAdminClient()
+  const owned = await getOwnedLiveCompanies(admin, session.user.id, session.email)
+  const expectedTyped = requiredConfirmation(owned.length, input.scope.kind)
+  if (input.typed.trim().toUpperCase() !== expectedTyped) {
+    return { ok: false, error: expectedTyped === "DELETE" ? "Type DELETE to confirm." : `Type ${expectedTyped} to confirm.` }
+  }
+  if (input.scope.kind === "business" && !owned.some(c => c.id === (input.scope as { businessId: string }).businessId)) {
+    return { ok: false, error: "Only the owner can delete this business." }
+  }
 
   const token = input.code.replace(/\D/g, "")
   if (token.length < 6) return { ok: false, error: "Enter the code from your email." }
@@ -65,36 +81,39 @@ export async function confirmAccountDeletion(input: { code: string; typed: strin
     return { ok: false, error: "That code didn't work. Check it, or send a new one." }
   }
 
-  const admin = createAdminClient()
   let result
   try {
-    result = await requestAccountDeletion(admin, session.user.id, session.email)
+    result = input.scope.kind === "business"
+      ? await requestBusinessDeletion(admin, session.user.id, session.email, input.scope.businessId)
+      : await requestAccountDeletion(admin, session.user.id, session.email, input.expectedCount ?? owned.length)
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Couldn't delete your account. Please try again." }
+    return { ok: false, error: err instanceof Error ? err.message : "Couldn't delete. Please try again." }
   }
 
   const until = new Date(result.purgeAfter).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Phoenix" })
-  const names = result.companies.length ? result.companies.join(", ") : "your account"
+  const names = result.companies.join(", ")
+  const isBusiness = input.scope.kind === "business"
+  const subject = isBusiness ? `${result.companies[0]} is deleted` : "Your Found account is deleted"
+  const html = isBusiness
+    ? `We took <strong style="color:#ffffff;">${escapeHtml(names)}</strong> offline and stopped its Found billing. Your other businesses and your login are not affected.<br><br>It will be permanently erased on <strong style="color:#ffffff;">${until}</strong>. Changed your mind? Open Found, go to Business Info, and tap Restore before then.<br><br>Payment records are kept for taxes.`
+    : result.companies.length
+      ? `We took ${escapeHtml(names)} offline and stopped your Found billing.<br><br>Everything will be permanently erased on <strong style="color:#ffffff;">${until}</strong>. Changed your mind? Sign in at my.${ROOT_DOMAIN} before then and tap Restore.<br><br>Payment records are kept for taxes.`
+      : "You've been removed from every team on Found and your login is deleted."
+  const text = html.replace(/<br>/g, "\n").replace(/<[^>]+>/g, "")
   await sendTrackedEmail({
     to: session.email,
-    subject: "Your Found account is deleted",
-    html: simpleEmail(
-      "Your account is deleted",
-      result.companies.length
-        ? `We took ${escapeHtml(names)} offline and stopped your Found billing.<br><br>Everything will be permanently erased on <strong style="color:#ffffff;">${until}</strong>. Changed your mind? Sign in at my.${ROOT_DOMAIN} before then and tap Restore.<br><br>Payment records are kept for taxes.`
-        : `You've been removed from every team on Found and your login is deleted.`,
-    ),
-    text: result.companies.length
-      ? `We took ${names} offline and stopped your Found billing. Everything will be permanently erased on ${until}. Changed your mind? Sign in at my.${ROOT_DOMAIN} before then and tap Restore. Payment records are kept for taxes.`
-      : "You've been removed from every team on Found and your login is deleted.",
+    subject,
+    html: simpleEmail(isBusiness ? "Business deleted" : "Your account is deleted", html),
+    text,
     recipientType: "client_owner",
-    emailType: "account_deletion_confirmation",
+    emailType: isBusiness ? "business_deletion_confirmation" : "account_deletion_confirmation",
     source: "dashboard/delete-account",
     admin,
   }).catch(() => null)
 
-  await session.supabase.auth.signOut().catch(() => null)
-  return { ok: true, purgeAfter: result.purgeAfter, companies: result.companies }
+  // Deleting one business keeps you signed in to the rest.
+  if (!isBusiness) await session.supabase.auth.signOut().catch(() => null)
+  return { ok: true, purgeAfter: result.purgeAfter, companies: result.companies, scope: input.scope.kind }
 }
 
 function escapeHtml(value: string) {
