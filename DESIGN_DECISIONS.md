@@ -1133,3 +1133,6 @@ Gotcha worth remembering: nesting page content inside a persistent sidebar break
 Every dashboard page except Home has exactly one glass top bar: back arrow left, centered title, actions right, and an optional locked tab row under it. No large collapsing title and no subtitle counts (tab badges carry counts). The back arrow appears only on pages that are not in this business's bottom dock; dock pages are switched with the dock, like iPhone tab apps. Back returns to the previous screen, or More.
 
 **Addendum (Dec 12, approved by Shawn):** a page lives in one place. More lists only pages not in this business's dock, and follows Organize Dock changes automatically. So dock pages never have a back arrow and every page reached from More does.
+
+## [2026-12-12] FoundCo app opening screen
+The iPhone app opens on Found Black with the white FOUND wordmark centred (52% of width, max 230pt) and slowly drifting Signal Green light, fading into the app as soon as the first page has loaded. It never adds waiting time. Approved by Shawn from the animated mockup.

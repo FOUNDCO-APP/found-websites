@@ -1,4 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 12 — Animated opening screen in the iPhone app (approved by Shawn)
+
+- Shawn's test after the server move: More, Edit Dock and back are instant. Opening the app from closed still showed about 2 seconds of black (the app loads my.foundco.app).
+- Shawn compared Fresha: same ~2 s from closed, but a moving branded screen. Team round (role views written by one assistant), animated mockup approved: https://claude.ai/artifact/QQqwUDXTVWA857riDxBWSx
+- Built (app only, `mobile/`): the iPhone launch screen now shows the white FOUND wordmark on Found Black; then a native animated screen (drifting Signal Green light, wordmark breathing) continues it and fades out (0.45 s) the moment the first page finishes loading. Never longer than 8 s, so the offline "Try again" page still shows. Reduce Motion: no drift.
+- Files: `LaunchScreen.storyboard`, `Assets.xcassets/LaunchWordmark.imageset`, `CapacitorView.swift`. Website and the clients' PWA unchanged.
+- Verified: storyboard XML valid; Swift not compiled here (first compile is the Xcode Cloud build after merge). Not viewed on an iPhone.
+- Merging starts an Xcode Cloud build; add it to FoundCo Testing if it does not appear.
+- Shawn's test after the build installs: close FoundCo, open it: FOUND wordmark right away, green light drifting, then Home fades in.
+
 ## December 12 — Faster pages: server moved next to the database (approved by Shawn)
 
 - Shawn's iPhone test: More and opening the app each took about 2 seconds, with a spinner.

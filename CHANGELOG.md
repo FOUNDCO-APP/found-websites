@@ -7,6 +7,10 @@
 
 
 
+## December 12 — Animated opening screen (iPhone app)
+
+- Launch screen shows the FOUND wordmark; a native animated screen (drifting Signal Green light) continues it and fades out when the first page has loaded (8 s cap). Needs an Xcode Cloud build.
+
 ## December 12 — Server runs next to the database
 
 - Vercel functions moved from Virginia (iad1) to Oregon (pdx1), next to the Supabase database, cutting each database trip from cross-country to local. The dock refreshes its tab preloads when the app returns to the screen and every 4 minutes.
