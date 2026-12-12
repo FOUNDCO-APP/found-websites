@@ -273,6 +273,19 @@ export default function DockOrganizer(props: DockTabsInput) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [middleKey, candidates])
 
+  // Back should feel instant (Shawn, Dec 12). Saving the dock is already
+  // instant (it lives on the phone), but push("/more") asked the server to
+  // rebuild More from scratch. Going back in history reuses the More page
+  // the app already has; push stays as the fallback for direct visits.
+  useEffect(() => { router.prefetch(`${prefix}/more`) }, [router, prefix])
+  function goBack() {
+    const cameFromApp = typeof window !== "undefined"
+      && window.history.length > 1
+      && (!document.referrer || new URL(document.referrer).origin === window.location.origin)
+    if (cameFromApp) router.back()
+    else router.push(`${prefix}/more`)
+  }
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -347,7 +360,7 @@ export default function DockOrganizer(props: DockTabsInput) {
 
   return (
     <main style={{ padding: "0 0 60px", minHeight: "100%" }} onClick={() => { if (openSwipe) setOpenSwipe(null) }}>
-      <InnerPageBar title="Organize Dock" onBack={() => router.push(`${prefix}/more`)} />
+      <InnerPageBar title="Organize Dock" onBack={goBack} />
 
       {/* The preview dock stays pinned under the top bar (glass) while you
           scroll, so you can always see the change land. Only the dock pins;
