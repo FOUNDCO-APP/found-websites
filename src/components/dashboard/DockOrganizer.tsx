@@ -10,6 +10,7 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragOverEvent,
   type Modifier,
 } from "@dnd-kit/core"
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
@@ -19,6 +20,7 @@ import type { DashboardTool } from "@/lib/dashboard/toolPolicy"
 import { DashboardToolIcon } from "@/components/dashboard/DashboardToolIcon"
 import { InnerPageBar } from "@/components/dashboard/InnerPageBar"
 import { useDockTabs, type DockTabsInput } from "@/components/dashboard/useDockTabs"
+import { tapLight, tapMedium, tickSelection } from "@/lib/nativeHaptics"
 
 // Organize Dock (approved Dec 12 mockup): its own page with a back arrow, a
 // live preview of the dock, and one list split into "In your dock" and
@@ -46,15 +48,41 @@ function GripIcon({ strong }: { strong?: boolean }) {
   )
 }
 
-function DockPreview({ tools }: { tools: DashboardTool[] }) {
+// A quick green flash with a tiny pop on the preview slot that just changed,
+// fading back over about a second. Reduce Motion keeps the color, drops the pop.
+const FLASH_CSS = `
+@keyframes dockSlotFlash {
+  0% { color: ${GREEN}; transform: scale(1); }
+  18% { color: ${GREEN}; transform: scale(1.14); }
+  40% { color: ${GREEN}; transform: scale(1); }
+  100% { color: #fff; transform: scale(1); }
+}
+.dock-slot-flash { animation: dockSlotFlash 1.1s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes dockSlotFlash {
+    0%, 40% { color: ${GREEN}; }
+    100% { color: #fff; }
+  }
+}
+`
+
+function DockPreview({ tools, flash }: { tools: DashboardTool[]; flash: { id: string; n: number } | null }) {
   return (
     <div aria-label="Your dock" style={{ borderRadius: 22, background: "#121514", border: "1px solid rgba(255,255,255,0.08)", padding: "14px 6px 12px", display: "grid", gridTemplateColumns: `repeat(${tools.length}, minmax(0, 1fr))` }}>
+      <style>{FLASH_CSS}</style>
       {tools.map(tool => {
         const fixed = tool.id === "home" || tool.id === "more"
+        const flashing = !fixed && flash?.id === tool.id
+        const tone = fixed ? "rgba(255,255,255,0.4)" : "#fff"
         return (
-          <div key={tool.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0 }}>
-            <DashboardToolIcon tool={tool} active={false} color={fixed ? "rgba(255,255,255,0.4)" : "#fff"} weight={1.8} size={20} />
-            <span style={{ maxWidth: "100%", fontSize: 9, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: fixed ? "rgba(255,255,255,0.4)" : "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <div
+            // Changing the key restarts the animation on every new change.
+            key={flashing ? `${tool.id}-${flash!.n}` : tool.id}
+            className={flashing ? "dock-slot-flash" : undefined}
+            style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0, padding: "0 3px", color: tone }}
+          >
+            <DashboardToolIcon tool={tool} active={false} color="currentColor" weight={1.8} size={20} />
+            <span style={{ maxWidth: "100%", fontSize: 9, fontWeight: 800, letterSpacing: "0.03em", textTransform: "uppercase", color: "currentColor", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {dockName(tool)}
             </span>
           </div>
@@ -62,6 +90,17 @@ function DockPreview({ tools }: { tools: DashboardTool[] }) {
       })}
     </div>
   )
+}
+
+// Which preview slot to flash after a change: the tab that was moved or added,
+// or, when a tab left the dock, the tab that slid into its place.
+function slotToFlash(prevDock: string[], nextDock: string[], movedId: string | null): string | null {
+  if (movedId && nextDock.includes(movedId)) return movedId
+  const added = nextDock.find(id => !prevDock.includes(id))
+  if (added) return added
+  const gone = prevDock.findIndex(id => !nextDock.includes(id))
+  if (gone >= 0) return nextDock[gone] ?? null
+  return null
 }
 
 function SectionHeader({ title, caption, top }: { title: string; caption?: string; top: number }) {
@@ -221,6 +260,7 @@ export default function DockOrganizer(props: DockTabsInput) {
   const candidates = useMemo(() => allPages.filter(p => p.id !== "home" && p.id !== "more").map(p => p.id), [allPages])
   const [order, setOrder] = useState<string[]>([])
   const [openSwipe, setOpenSwipe] = useState<string | null>(null)
+  const [flash, setFlash] = useState<{ id: string; n: number } | null>(null)
 
   // Rebuild the working list whenever the saved dock changes.
   const middleKey = middleIds.join("|")
@@ -238,7 +278,8 @@ export default function DockOrganizer(props: DockTabsInput) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
-  function commit(next: string[]) {
+  function commit(next: string[], movedId: string | null = null) {
+    const prevDock = order.slice(0, order.indexOf(DIVIDER_ID))
     const split = next.indexOf(DIVIDER_ID)
     let dock = next.slice(0, split)
     let others = next.slice(split + 1)
@@ -249,18 +290,37 @@ export default function DockOrganizer(props: DockTabsInput) {
     }
     setOrder([...dock, DIVIDER_ID, ...others])
     saveMiddle(dock)
+    const target = slotToFlash(prevDock, dock, movedId)
+    if (target) setFlash(f => ({ id: target, n: (f?.n ?? 0) + 1 }))
+  }
+
+  // Vibration (in the iPhone app only): a light tap on pick-up, a tick as the
+  // row passes each spot, a firmer tap when it drops into a new place.
+  const lastOverRef = useRef<string | null>(null)
+  function onDragStart(event: { active: { id: string | number } }) {
+    setOpenSwipe(null)
+    lastOverRef.current = String(event.active.id)
+    tapLight()
+  }
+  function onDragOver(event: DragOverEvent) {
+    const overId = event.over ? String(event.over.id) : null
+    if (overId && overId !== lastOverRef.current) tickSelection()
+    lastOverRef.current = overId
   }
 
   function onDragEnd(event: DragEndEvent) {
     const { active, over } = event
+    lastOverRef.current = null
     if (!over || active.id === over.id) return
+    tapMedium()
     const from = order.indexOf(String(active.id))
     const to = order.indexOf(String(over.id))
     if (from < 0 || to < 0) return
-    commit(arrayMove(order, from, to))
+    commit(arrayMove(order, from, to), String(active.id))
   }
 
   function add(id: string) {
+    tapLight()
     const split = order.indexOf(DIVIDER_ID)
     let dock = order.slice(0, split)
     let others = order.slice(split + 1).filter(o => o !== id)
@@ -269,10 +329,11 @@ export default function DockOrganizer(props: DockTabsInput) {
       others = [...dock.slice(MAX_MIDDLE - 1), ...others]
       dock = dock.slice(0, MAX_MIDDLE - 1)
     }
-    commit([...dock, id, DIVIDER_ID, ...others])
+    commit([...dock, id, DIVIDER_ID, ...others], id)
   }
 
   function remove(id: string) {
+    tapLight()
     setOpenSwipe(null)
     const split = order.indexOf(DIVIDER_ID)
     const dock = order.slice(0, split).filter(o => o !== id)
@@ -288,8 +349,13 @@ export default function DockOrganizer(props: DockTabsInput) {
     <main style={{ padding: "0 0 60px", minHeight: "100%" }} onClick={() => { if (openSwipe) setOpenSwipe(null) }}>
       <InnerPageBar title="Organize Dock" onBack={() => router.push(`${prefix}/more`)} />
 
-      <div style={{ padding: "20px 20px 0" }}>
-        <DockPreview tools={previewTools} />
+      {/* The preview dock stays pinned under the top bar (glass) while you
+          scroll, so you can always see the change land. Only the dock pins;
+          the instructions scroll away. */}
+      <div className="found-subbar found-glass" style={{ padding: "10px 20px 10px" }}>
+        <DockPreview tools={previewTools} flash={flash} />
+      </div>
+      <div style={{ padding: "0 20px" }}>
         <p style={{ margin: "12px 4px 0", fontSize: 14, lineHeight: 1.45, color: "rgba(255,255,255,0.6)" }}>
           Hold the grip and drag to rearrange your dock. Tap <span style={{ color: GREEN, fontWeight: 700 }}>+</span> or drag a page up to add it. Swipe left to remove.
         </p>
@@ -301,7 +367,7 @@ export default function DockOrganizer(props: DockTabsInput) {
         <p style={{ margin: "4px 20px 0", fontSize: 14, color: "rgba(255,255,255,0.5)" }}>No tabs between Home and More yet. Add up to three below.</p>
       )}
 
-      <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragStart={() => setOpenSwipe(null)} onDragEnd={onDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
           {order.map((id, index) => {
             if (id === DIVIDER_ID) return <DividerItem key={id} dockFull={dockFull} />
