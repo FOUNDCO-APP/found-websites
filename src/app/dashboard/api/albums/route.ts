@@ -256,6 +256,12 @@ export async function DELETE(req: Request) {
   if (!id) return NextResponse.json({ error: "No id" }, { status: 400 })
 
   const admin = createAdminClient()
+  // Deleting a project never deletes photos or estimates: move them out first
+  // so they stay in the library, whatever the database's foreign-key rule is.
+  const { error: photosError } = await admin.from("company_photos").update({ album_id: null }).eq("album_id", id).eq("company_id", company.id)
+  if (photosError) return NextResponse.json({ error: "Couldn't move the photos out. Nothing was deleted." }, { status: 500 })
+  const { error: estimatesError } = await admin.from("estimates").update({ job_id: null }).eq("job_id", id).eq("company_id", company.id)
+  if (estimatesError) return NextResponse.json({ error: "Couldn't unlink the estimate. Nothing was deleted." }, { status: 500 })
   await admin.from("photo_albums").delete().eq("id", id).eq("company_id", company.id)
 
   await recordCustomerActivity({

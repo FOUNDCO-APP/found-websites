@@ -1,5 +1,18 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 12 — Projects screens redesigned (mockup C, website)
+
+- Shawn found the PR #24 screens ugly and confusing ("Steve and Jony would be disappointed"). Team round (role views written by one assistant), then mockups A, B and a combined C. Shawn approved C and that every business gets the full customer workflow with its own industry word.
+- Built:
+  1. Home tile: "Projects · 3 open" (or Jobs/Events/... by industry). Never names one project. The Continue row is gone.
+  2. Projects list: big green + New first, then "Pick up where you left off" with the next step, then all projects as plain rows. Share/Delete moved inside.
+  3. Project page: back arrow, centered name, customer with tappable address/phone, photos, rows for Notes, Estimate, Share with customer, Show on my website, then Delete. One green button pinned at the bottom walks through Take photos → Create estimate → Finish & send estimate.
+  4. Every industry now gets this (before, only Job/Project businesses did). RC Bicycles and Hiram will now see a Collections / Cases tile on Home instead of Share My Site / My Photos / Edit My Site; Edit My Site stays in the row below.
+  5. Deleting a project asks first (FoundCo pop-up) and keeps all photos and estimates.
+- Businesses without the estimate tool skip the estimate step: Take photos → Share with customer.
+- Verified: TypeScript and production build pass. Not viewed in a browser or on an iPhone.
+- Shawn's test after merge: Home shows "Projects · N open". Tap it: + New Project on top, your last project under "Pick up where you left off". Open a project with no photos: green "Take photos" at the bottom. Add photos: it changes to "Create estimate". Try Delete on a test project: the pop-up says photos stay.
+
 ## December 11 — Jobs: one tile for new or continue, full-screen New Job (website)
 
 - Stage 1 (full-screen Add Photos, branded pop-up) is live via PR #23. Shawn tested it on his iPhone and asked for five changes; team round held (Jony and Steve leading, role views written by one assistant). Shawn approved all five plus an iOS Settings-style header.

@@ -1,3 +1,12 @@
+## 2026-12-12 — Projects redesign (mockup C1–C4) and full workflow for every business
+
+- Home: the second tile always shows the business's word (Jobs, Projects, Events...) with "N open" (projects without a fully paid estimate) or "Start your first". It never names one project. The "Continue: <job>" row is removed; the Home page no longer runs the two continue-job queries.
+- Every industry now gets the project workflow (customer details, photos, notes, estimate, share, website switch). `usesJobs` is always true; the Home tile no longer falls back to Share / My Photos / Edit My Site.
+- Projects list: big green "+ New <word>" on top, then "Pick up where you left off" (most recent project in the last 14 days, with its next step), then the rest as plain rows (photo, name, customer · photo count · estimate status). Share and Delete moved inside the project.
+- Project page (new `ProjectPage`): back arrow + centered name (tap to rename), customer with tappable address/phone/email and an Edit link, "Start with photos" box or photo grid with Add more/Select, then settings rows: Notes (preview), Estimate (status · total), Share with customer, Show on my website (switch), then Delete. One green next-step button pinned above the dock: Take photos → Create estimate → Finish & send estimate → View estimate. Without the estimate tool it is Take photos → Share with customer.
+- Delete asks with the branded pop-up. The albums API now moves photos and estimates out of the project before deleting it, so they are never lost.
+- Removed the old `JobEstimatesCard`, `JobWebsiteVisibilityCard`, `JobEstimateAccessNotice` and the all-caps labels they used.
+
 ## 2026-12-11 — Jobs tile, full-screen New Job, Continue shortcut, bottom Add button
 
 - Home: the "Start Job" tile is now "Jobs" (or the industry word, e.g. Projects) with "New or continue", and opens the Jobs list instead of a new-job form. A "Continue: <job>" row appears under the tiles for the job worked on most recently in the last 14 days (newest job photo or newest job).

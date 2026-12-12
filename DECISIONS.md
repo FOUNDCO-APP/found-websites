@@ -1,3 +1,10 @@
+## December 12, 2026 — Industry words stay; every business gets the full customer workflow (Approved)
+
+Shawn approved after the team round:
+- Keep the industry-aware folder word (Jobs for trades/HVAC/plumbing, Projects for audio/visual and home & property, Shoots for photographers, Events for balloon/event businesses, etc.). Use that one word consistently on every screen for that business.
+- Every business gets the same full customer workflow (customer name/contact/address, photos, notes with measurements, estimate, share with customer), no matter what its folder is called. Previously only "Job"/"Project" businesses got it. Example: a balloon decorator quotes like a contractor: customer name, photos of the wall/location, measurements.
+- Still open: the redesign of Home, the project list and the project page (team split on the Home tile and on where the next-step button sits).
+
 ## December 5, 2026 — Emergency security containment (Approved)
 
 Shawn authorized emergency containment and fixes, explicitly requiring all businesses owned by his personal account to be private and customer spam protection strengthened. Seven test flags corrected; no customer records deleted. Public lookup and lead/reservation guards reject test flags and test account kind; shared email guard blocks test lead/reservation automation. Direct main commits under emergency authorization without normal independent review; deployment and regression verification remain mandatory. Turnstile and durable rate limiting are proposed, not yet implemented. No paid service or customer communication authorized here.

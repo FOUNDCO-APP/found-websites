@@ -1,3 +1,11 @@
+## December 12 — Projects screens: one next step, plain rows (Approved by Shawn)
+
+Shawn reviewed mockups A, B and a combined version C and approved C:
+- Home tile always says the industry word plus how many are open. It never shows one project's name, so starting a new one is never confusing.
+- The list page puts "+ New <word>" first, then "Pick up where you left off", then all projects as plain rows. Kept compact so it fits small phones.
+- Inside a project: settings-style rows and one green next-step button pinned at the bottom that walks the owner through photos, estimate, send, without saying so.
+- Sentence case, no all-caps labels. Mockups: claude.ai artifact "FoundCo projects redesign".
+
 ## December 11 — No slide-ups in the dashboard (Approved by Shawn)
 
 After a written team round (Jony and Steve leading; all role views written by one assistant), Shawn approved this rule for the owner dashboard, the same direction as Mambo Studio:
