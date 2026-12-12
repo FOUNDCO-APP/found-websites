@@ -34,7 +34,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 2; shot 3-after-back
 adb shell am force-stop app.foundco
 adb shell svc wifi disable; adb shell svc data disable; sleep 3
 adb shell am start -n app.foundco/.MainActivity
-sleep 10; shot 4-offline
+sleep 15; shot 4-offline
 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -3
 adb shell svc wifi enable; adb shell svc data enable
 

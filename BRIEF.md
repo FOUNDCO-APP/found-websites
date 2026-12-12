@@ -1,5 +1,9 @@
 # BRIEF.md - Found Co. / found-websites
 
+## December 12 — FoundCo Android app
+
+The Android app lives in `mobile/android` (same Capacitor app, opens `my.foundco.app`). GitHub builds the Google Play file; see the [mobile runbook](mobile/README.md). Upload key secrets and the first internal-testing upload are pending.
+
 ## December 11 — FoundCo iPhone beta
 
 The iPhone app lives in `mobile/` on `main`. It opens the live `my.foundco.app` dashboard, so website releases reach the app instantly; only changes under `mobile/` start a new TestFlight build (automatically, via Codemagic). Read the current [handoff](SESSION_HANDOFF.md), the [mobile runbook](mobile/README.md) and the [store audit](docs/foundco-store-readiness.md).

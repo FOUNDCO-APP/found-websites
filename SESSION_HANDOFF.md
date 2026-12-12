@@ -1,4 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 12 — FoundCo Android app built (Google Play internal testing)
+
+- Shawn's request: Android version of the FoundCo app in `mobile/`, the same way as the iPhone app; Google Play account (Found Co Apps LLC) and the FoundCo listing already exist. Goal: a file to upload to internal testing. iPhone app, website and plan/payment screens left alone.
+- Built on branch `claude/intelligent-clarke-vues0l` (draft PR): Capacitor Android project `mobile/android`, package `app.foundco`, opens `https://my.foundco.app`. Same launch screen (FOUND wordmark on Found Black) handing over to the same animated opening screen (drifting green light, 0.45 s fade when the first page loads, 8 s cap, no motion with "Remove animations"). Offline "Try again" page. Website camera with camera/microphone permissions. Back button goes back inside the dashboard. Portrait, white status bar icons, app icon from the iPhone icon.
+- This session could not download Google's Android SDK, so GitHub builds the app: `.github/workflows/android.yml` makes the signed .aab and runs an emulator check. Verified on the emulator (Android 14): launch screen to opening screen hand-off is pixel-identical, the sign-in page loads, the offline page shows with no signal, no crash. Not tested on a real Android phone.
+- Blocking the first upload: the upload key must be added as 4 GitHub secrets (this session can't set secrets). Key file and values were given to Shawn privately; never in the repo.
+- Merging to main also starts an Xcode Cloud iPhone build (files in `mobile/` changed: package.json/lock only; iPhone code untouched). Codemagic may too if its webhook is ever connected.
+- Open for Play review: Google Play's payments policy for selling plans inside the app (decide alongside the Apple session); Play Console app content forms (privacy policy, data safety, app access login for reviewers) before a public release.
+- Shawn's test: add the 4 secrets, GitHub > Actions > Android app > Run workflow on the branch (or after merge), download the .aab from the run's Artifacts, upload it to Play Console > Internal testing, install from the testing link on an Android phone: opening screen, sign in, switch business, camera photo + video, offline screen.
+
 ## December 12 — Animated opening screen in the iPhone app (approved by Shawn)
 
 - Shawn's test after the server move: More, Edit Dock and back are instant. Opening the app from closed still showed about 2 seconds of black (the app loads my.foundco.app).

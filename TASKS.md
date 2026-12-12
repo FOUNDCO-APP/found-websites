@@ -1,5 +1,13 @@
 # Found Task Board
 
+## December 12 — FoundCo Android app (Google Play)
+
+- [x] Android app in `mobile/android` (opens my.foundco.app, same opening screen and offline page, website camera); GitHub builds the .aab and runs an emulator check.
+- [ ] Shawn: add the 4 upload-key secrets in GitHub, run the Android app workflow, upload the .aab to Play Console internal testing.
+- [ ] Test on a real Android phone: opening screen, sign in, business switcher, camera photo + video, library upload, offline screen, Back button.
+- [ ] Decide in-app plan payments for Google Play together with the Apple decision (plan screens untouched for now).
+- [ ] Before public release: Play Console app content (privacy policy, data safety, reviewer login), store screenshots.
+
 ## December 11 — FoundCo iPhone beta
 
 - [x] Register `app.foundco` and create the FoundCo App Store Connect listing.

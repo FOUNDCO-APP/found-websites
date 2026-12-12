@@ -1,3 +1,7 @@
+## December 12 — FoundCo Android app
+
+- New Capacitor Android app (`mobile/android`, package `app.foundco`) that opens my.foundco.app with the same launch and animated opening screen, offline page and website camera as the iPhone app. GitHub workflow builds the Google Play .aab and checks the app on an emulator.
+
 ## December 12, 2026 - More page and Organize Dock redesign
 
 - More page rows now run full width with big section titles and one icon color.
