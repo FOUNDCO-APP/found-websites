@@ -57,7 +57,7 @@ export function activationPriceDisplay(plan: string | null | undefined, summary:
   const monthly = `${formatCurrency(summary.discountedAmount, summary.currency)}/month`
   const details = FOUND_PLAN_OPTIONS.find((option) => option.key === plan)
   // Use the returned base amount, not today's date: founding members retain eligibility.
-  const intro = summary.currency.toLowerCase() === "usd" && !!details && summary.originalAmount === details.price * 100
+  const intro = summary.currency.toLowerCase() === "usd" && !!details && details.price !== details.normalPrice && summary.originalAmount === details.price * 100
   const regular = summary.currency.toLowerCase() === "usd" && !!details && summary.originalAmount === details.normalPrice * 100
   const baseLabel = intro ? "Intro rate" : regular ? "Regular rate" : "Monthly rate"
   const terms = intro

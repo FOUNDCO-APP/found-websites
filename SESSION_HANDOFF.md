@@ -4,7 +4,10 @@
 - Conversations split: "Foundco Apple" (this one: Apple + website) and "Foundco Android" (Android build in `mobile/`, its own branch).
 - Google Play: Found Co Apps LLC organization account created and verified (organization, identity, website, trader status). FoundCo app created, package `app.foundco`. Public profile email to switch from shawn@ to hello@foundco.app.
 - `public/google9116159f1346a00a.html` is Google Search Console's ownership file for foundco.app. Never delete it, or Google Play loses website verification.
-- Prices approved (see DECISIONS): $29 / $49 / $79, same on web, Apple and Android. Stripe prices and copy not changed yet.
+- Prices approved (see DECISIONS): $29 / $49 / $79, same on web, Apple and Android.
+- New live Stripe prices: Starter price_1UlySKIA6YgoJYxskLzjzIEG ($29), Pro price_1UlySLIA6YgoJYxs77bvdvHv ($49), Business price_1UlySLIA6YgoJYxsSBdYsK2N ($79); lookup keys moved to them; metadata plan set on old and new prices. Vercel STRIPE_PRICE_ID_FOUND/_PRO/_BUSINESS now point to them. Old regular prices had no subscribers; founding prices unchanged for the 4 clients.
+- Phone app: no card form in the app. ActivateOverlay, plan upgrade, add-on and card-update buttons show a sheet that opens foundco.app in Safari (window.open → Safari in Capacitor); FoundCo reloads when the owner comes back. Website/PWA unchanged. Not viewed on an iPhone.
+- Shawn's test after merge: on foundco.app, plans show $29/$49/$79. In the FoundCo app on a test business that isn't active, tap Activate: a sheet says "Activate your plan on foundco.app"; the button opens Safari.
 - Costs checked: Vercel Pro (paid). Supabase FOUND org is on Free, storage 0.66 of 1 GB, no backups: upgrade to Pro ($25) recommended now; Shawn must do it in billing.
 - Apple submission still needs: account deletion in the app, payment flow (web button + Apple in-app purchase), Face ID sign-in, new-lead push, reviewer demo login, store page and privacy form.
 

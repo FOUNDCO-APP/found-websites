@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { confirmPlanUpgrade, previewPlanUpgrade } from "@/app/dashboard/(app)/more/actions"
 import { GREEN, BLACK, TYPE, TEXT_OPACITY } from "@/lib/dashboard/typography"
+import NativeWebCheckoutSheet from "@/components/NativeWebCheckoutSheet"
+import { isFoundNativeApp } from "@/lib/nativeApp"
 
 function formatCurrency(amount?: number, currency = "usd") {
   return new Intl.NumberFormat("en-US", {
@@ -34,6 +36,7 @@ export default function PlanUpgradeButton({
   variant?: "green" | "black"
 }) {
   const [open, setOpen] = useState(false)
+  const [nativeOpen, setNativeOpen] = useState(false)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -97,7 +100,7 @@ export default function PlanUpgradeButton({
     <>
       <button
         type="button"
-        onClick={() => { setSuccess(false); setOpen(true) }}
+        onClick={() => { if (isFoundNativeApp()) { setNativeOpen(true); return } setSuccess(false); setOpen(true) }}
         style={{
           width: "100%",
           minHeight: 52,
@@ -114,6 +117,14 @@ export default function PlanUpgradeButton({
       >
         {children}
       </button>
+
+      {nativeOpen && (
+        <NativeWebCheckoutSheet
+          url="https://my.foundco.app/billing"
+          headline={`Upgrade to ${targetLabel} on foundco.app`}
+          onClose={() => setNativeOpen(false)}
+        />
+      )}
 
       {open && createPortal(
         <div

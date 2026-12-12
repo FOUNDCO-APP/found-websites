@@ -35,7 +35,7 @@ export const FOUND_PLAN_OPTIONS: FoundPlanOption[] = [
     line: "A polished website you can update from your phone.",
     shortLine: "Your site, photos, gallery, and leads - easy to update from your phone.",
     price: 29,
-    normalPrice: 39,
+    normalPrice: 29,
     cta: "Continue with Found Starter",
     bullets: [
       "Website built for you",
@@ -66,7 +66,7 @@ export const FOUND_PLAN_OPTIONS: FoundPlanOption[] = [
     line: "Everything in Starter, plus automatic lead follow-up that keeps inquiries from going cold.",
     shortLine: "Everything in Starter, plus automatic lead follow-up and one included growth tool.",
     price: 39,
-    normalPrice: 69,
+    normalPrice: 49,
     cta: "Continue with Found Pro",
     featured: true,
     bullets: [
@@ -98,7 +98,7 @@ export const FOUND_PLAN_OPTIONS: FoundPlanOption[] = [
     line: "Everything in Pro, plus the full operating system for bookings, estimates, payments, email marketing, and team work.",
     shortLine: "Everything in Pro, plus the full Found system for customers, tools, team, and growth.",
     price: 69,
-    normalPrice: 99,
+    normalPrice: 79,
     cta: "Continue with Found Business",
     bullets: [
       "Everything in Pro",

@@ -5,6 +5,8 @@ import { createPortal } from "react-dom"
 import { loadStripe } from "@stripe/stripe-js"
 import { Elements, ExpressCheckoutElement, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js"
 import { createActivationSetup } from "@/app/activate/activateActions"
+import NativeWebCheckoutSheet from "@/components/NativeWebCheckoutSheet"
+import { isFoundNativeApp } from "@/lib/nativeApp"
 import FoundPlanSelector from "@/components/FoundPlanSelector"
 import { captureFoundFunnelEvent } from "@/lib/foundFunnelTracking"
 import { activationPriceDisplay, formatCurrency } from "@/lib/pricingDisplay"
@@ -306,7 +308,7 @@ function CardForm({
 type CinPhase = "text" | "iris" | "fading" | "done"
 type PaymentStep = "plans" | "loading" | "payment"
 
-export default function ActivateOverlay({
+function ActivateOverlayWeb({
   slug,
   companyName: initialName,
   targetPlan,
@@ -531,4 +533,23 @@ export default function ActivateOverlay({
     </div>,
     document.body
   )
+}
+
+const WEB_APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://foundco.app"
+
+// In the FoundCo phone app, plans are paid on the website (Safari), never in the app.
+export default function ActivateOverlay(props: React.ComponentProps<typeof ActivateOverlayWeb>) {
+  if (isFoundNativeApp()) {
+    const url = props.targetAddonSlug
+      ? "https://my.foundco.app/billing"
+      : `${WEB_APP_URL}/activate?slug=${encodeURIComponent(props.slug)}`
+    return (
+      <NativeWebCheckoutSheet
+        url={url}
+        headline={props.targetAddonSlug ? "Add this on foundco.app" : "Activate your plan on foundco.app"}
+        onClose={props.onClose}
+      />
+    )
+  }
+  return <ActivateOverlayWeb {...props} />
 }

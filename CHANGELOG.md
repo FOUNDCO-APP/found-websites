@@ -1,5 +1,7 @@
 ## December 12, 2026 - Google Play account, pricing decision
 
+- New permanent prices live in Stripe and on the website: $29 / $49 / $79 (existing clients keep founding prices).
+- Phone app: plan activation, upgrades, add-ons and card updates continue on foundco.app in Safari.
 - Added Google Search Console verification file for foundco.app (keep permanently).
 - Recorded approved prices ($29/$49/$79, same on web and in the app stores) and the app-store payment direction in DECISIONS.
 

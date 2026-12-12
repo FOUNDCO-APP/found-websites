@@ -4,6 +4,8 @@ import { useState } from "react"
 import { createPortal } from "react-dom"
 import { purchaseAddon } from "@/app/dashboard/(app)/more/actions"
 import { GREEN, BLACK } from "@/lib/dashboard/typography"
+import NativeWebCheckoutSheet from "@/components/NativeWebCheckoutSheet"
+import { isFoundNativeApp } from "@/lib/nativeApp"
 
 export default function AddonActivateButton({
   companyId,
@@ -22,6 +24,7 @@ export default function AddonActivateButton({
   emphasis?: "bold" | "quiet"
 }) {
   const [open, setOpen] = useState(false)
+  const [nativeOpen, setNativeOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
@@ -46,7 +49,7 @@ export default function AddonActivateButton({
     <>
       <button
         type="button"
-        onClick={() => { setError(null); setSuccess(false); setOpen(true) }}
+        onClick={() => { if (isFoundNativeApp()) { setNativeOpen(true); return } setError(null); setSuccess(false); setOpen(true) }}
         style={emphasis === "quiet" ? {
           background: "none",
           border: "none",
@@ -73,6 +76,14 @@ export default function AddonActivateButton({
       >
         {emphasis === "quiet" ? `Add for $${addonPrice}/mo` : "Add"}
       </button>
+
+      {nativeOpen && (
+        <NativeWebCheckoutSheet
+          url="https://my.foundco.app/billing"
+          headline={`Add ${addonLabel} on foundco.app`}
+          onClose={() => setNativeOpen(false)}
+        />
+      )}
 
       {open && createPortal(
         <div
