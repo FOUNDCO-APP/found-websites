@@ -1,3 +1,7 @@
+## December 12, 2026 - More page: fewer description lines
+
+- More rows show the name only, except Contacts, Business Info, Team and Organize Dock (option C, team vote 5-0, approved by Shawn). Section-heading descriptions removed; rows shortened. Edit My Site icon is now a pencil. Applies to every industry.
+
 ## 2026-12-12 — Glass bars, stage 1 (project page, Photos, dock)
 
 - New global glass styles in `globals.css` (`--found-glass-*`, `.found-glass`, `.found-topbar`, `.found-subbar`, `.found-bottom-action`): one place changes every bar.

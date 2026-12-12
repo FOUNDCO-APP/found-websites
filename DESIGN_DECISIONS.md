@@ -1,3 +1,6 @@
+## [2026-12-12] More page row lines
+A row on More gets a gray line under it only when its name alone doesn't say what's inside (Contacts, Business Info, Team, Organize Dock). No lines under section headings. Approved by Shawn after a team vote (option C).
+
 ## December 12 — Glass bars and where the brand shows (Approved by Shawn)
 
 - FOUND + business name + gear only on Home (gear also planned for the More tab in stage 2).

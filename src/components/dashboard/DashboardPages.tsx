@@ -9,14 +9,13 @@ import { DashboardToolIcon } from "@/components/dashboard/DashboardToolIcon"
 
 type PageDef = DashboardTool
 
-const GROUP_META: Record<DashboardToolGroup, string> = {
-  website: "What customers see online",
-  get_paid: "Estimates, orders, and payment work",
-  customers: "People and incoming requests",
-  work_schedule: "Calendar, bookings, and job timing",
-  marketing: "Updates that bring customers back",
-  insights: "How the business is doing",
-  settings: "Account, billing, team, and your Dock",
+// One line under a row only when the name alone doesn't say what's inside
+// (approved Dec 12, option C). Keyed by tool id, so it covers every industry:
+// every other page shows its name only.
+const MORE_HINTS: Partial<Record<string, string>> = {
+  contacts: "Vendors, staff, and suppliers",
+  business_info: "Name, phone, address, and hours",
+  team: "Who can use your app",
 }
 
 export default function DashboardPages({
@@ -114,11 +113,8 @@ export default function DashboardPages({
           {groups.map(({ group, pages }: { group: DashboardToolGroup; pages: PageDef[] }) => (
             <div key={group}>
               <div style={{ marginBottom: 10 }}>
-                <p style={{ margin: "0 0 3px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+                <p style={{ margin: 0, ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
                   {DASHBOARD_TOOL_GROUP_LABELS[group]}
-                </p>
-                <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
-                  {GROUP_META[group]}
                 </p>
               </div>
               <div style={{
@@ -131,8 +127,8 @@ export default function DashboardPages({
                   return (
                     <Link key={page.id} href={`${prefix}${page.path}`} prefetch={page.id === "site" ? true : undefined} style={{ textDecoration: "none" }}>
                       <div style={{
-                        minHeight: 72,
-                        padding: "14px 0",
+                        minHeight: 56,
+                        padding: "12px 0",
                         borderTop: page === pages[0] ? "none" : "1px solid rgba(255,255,255,0.06)",
                         display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
                       }}>
@@ -140,8 +136,8 @@ export default function DashboardPages({
                           <span style={{ width: 24, height: 24, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}><DashboardToolIcon tool={page} active={pinned} muted={!pinned} size={21} /></span>
                           <span style={{ minWidth: 0 }}>
                             <span style={{ display: "block", ...TYPE.subhead, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{page.label}</span>
-                            {page.description && (
-                              <span style={{ display: "block", marginTop: 2, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{page.description}</span>
+                            {MORE_HINTS[page.id] && (
+                              <span style={{ display: "block", marginTop: 2, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{MORE_HINTS[page.id]}</span>
                             )}
                           </span>
                         </div>
@@ -158,8 +154,8 @@ export default function DashboardPages({
                     onClick={() => setMode("edit")}
                     style={{
                       width: "100%",
-                      minHeight: 72,
-                      padding: "14px 0",
+                      minHeight: 56,
+                      padding: "12px 0",
                       border: "none",
                       borderTop: pages.length > 0 ? "1px solid rgba(255,255,255,0.06)" : "none",
                       background: "transparent",
@@ -182,7 +178,7 @@ export default function DashboardPages({
                       </span>
                       <span style={{ minWidth: 0 }}>
                         <span style={{ display: "block", ...TYPE.subhead, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Organize Dock</span>
-                        <span style={{ display: "block", marginTop: 2, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Choose the tabs at the bottom of your app</span>
+                        <span style={{ display: "block", marginTop: 2, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Choose your bottom tabs</span>
                       </span>
                     </div>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={`rgba(255,255,255,${TEXT_OPACITY.disabled})`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
