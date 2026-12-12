@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ launch screen icon: the white FOUND wordmark on Found Black.
+     The system shows a 288dp icon and keeps what sits inside the central 192dp circle,
+     so the wordmark is 180dp wide. MainActivity measures it and the animated opening
+     screen draws the wordmark at exactly the same size and place. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="288dp" android:height="288dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/transparent" />
+        </shape>
+    </item>
+    <item android:width="180dp" android:height="29.5dp" android:gravity="center"
+        android:drawable="@drawable/found_wordmark" />
+</layer-list>

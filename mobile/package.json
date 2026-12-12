@@ -1,5 +1,5 @@
 {
-  "name": "foundco-ios",
+  "name": "foundco-mobile",
   "private": true,
   "version": "0.1.0",
   "engines": {
@@ -7,9 +7,12 @@
   },
   "scripts": {
     "sync:ios": "cap sync ios",
-    "open:ios": "cap open ios"
+    "open:ios": "cap open ios",
+    "sync:android": "cap sync android",
+    "open:android": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "9.1.1",
     "@capacitor/core": "9.1.1",
     "@capacitor/haptics": "9.0.0",
     "@capacitor/ios": "9.1.1",

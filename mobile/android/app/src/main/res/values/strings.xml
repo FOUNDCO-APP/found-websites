@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FoundCo</string>
+    <string name="title_activity_main">FoundCo</string>
+    <string name="package_name">app.foundco</string>
+    <string name="custom_url_scheme">app.foundco</string>
+</resources>
