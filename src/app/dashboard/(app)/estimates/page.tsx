@@ -115,6 +115,38 @@ function CloseIconButton({ onClick, label = "Close" }: { onClick: () => void; la
     </button>
   )
 }
+// Coming soon (Shawn, Dec 12): AI that drafts an estimate from a photo.
+// Display only for now - no AI runs and nothing is charged.
+function AiEstimateComingSoon() {
+  return (
+    <div aria-disabled="true" style={{ display: "flex", alignItems: "center", gap: 12, padding: "13px 14px", borderRadius: 16, border: "1px dashed rgba(255,255,255,0.16)", backgroundColor: "rgba(255,255,255,0.02)", marginBottom: 14 }}>
+      <div aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: `${SIGNAL_GREEN}14`, color: SIGNAL_GREEN, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+      </div>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ color: "white", fontSize: 15, fontWeight: 750 }}>Build with AI</div>
+        <div style={{ color: "rgba(255,255,255,0.42)", fontSize: 13, lineHeight: 1.35, marginTop: 2 }}>Snap a photo and we&apos;ll draft the estimate for you.</div>
+      </div>
+      <span style={{ flexShrink: 0, padding: "4px 9px", borderRadius: 100, backgroundColor: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.55)", fontSize: 11, fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase" }}>Coming soon</span>
+    </div>
+  )
+}
+
+function BackBar({ title, subtitle, onBack }: { title: string; subtitle?: string | null; onBack: () => void }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0, 1fr) 44px", alignItems: "center", gap: 4 }}>
+      <button type="button" onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", color: SIGNAL_GREEN, cursor: "pointer", padding: 0, marginLeft: -10 }}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+      </button>
+      <div style={{ textAlign: "center", minWidth: 0 }}>
+        <h2 style={{ margin: 0, color: "white", fontSize: 17, lineHeight: 1.2, fontWeight: 750, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</h2>
+        {subtitle && <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{subtitle}</div>}
+      </div>
+      <span aria-hidden="true" />
+    </div>
+  )
+}
+
 const PAYMENT_PENDING = "#FFB340"
 const PAYMENT_SENT = "#64A8FF"
 
@@ -978,14 +1010,13 @@ function BuilderSheet({ rateSheet, leads, initialLead, defaultTaxRate, locationB
           content above it show through. This can't desync from the top. */}
       <header ref={headerRef} style={{
         position: "fixed", top: 0, left: 0, right: 0, zIndex: 10,
-        padding: "max(env(safe-area-inset-top), 18px) 18px 12px",
+        padding: "calc(env(safe-area-inset-top, 0px) + 6px) 18px 12px",
         backgroundColor: "#0B0F0C",
         borderBottom: "1px solid rgba(255,255,255,0.045)",
       }}>
         <div style={{ maxWidth: 680, margin: "0 auto" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 12 }}>
-            <h2 style={{ margin: 0, color: "white", fontSize: 20, lineHeight: 1.15, fontWeight: 800, letterSpacing: 0, minWidth: 0 }}>New estimate</h2>
-            <CloseIconButton onClick={onClose} />
+          <div style={{ marginBottom: 10 }}>
+            <BackBar title="New estimate" subtitle={jobId ? (jobs.find(j => j.id === jobId)?.name ?? null) : null} onBack={onClose} />
           </div>
           <div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
@@ -1093,6 +1124,7 @@ function BuilderSheet({ rateSheet, leads, initialLead, defaultTaxRate, locationB
 
         <section ref={el => { sectionRefs.current[2] = el }} style={sectionBlockStyle}>
           {sectionAnchor("3", "Work", lineItems.length ? `${lineItems.length} added` : undefined)}
+          <AiEstimateComingSoon />
 
           {rateSheet.length > 0 && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
@@ -1263,8 +1295,9 @@ function BuilderSheet({ rateSheet, leads, initialLead, defaultTaxRate, locationB
               boxShadow: canSave ? `0 12px 30px ${SIGNAL_GREEN}20` : "none",
             }}
           >
-            {saving ? "Saving..." : "Save Estimate"}
+            {saving ? "Saving..." : "Review & send"}
           </button>
+          <div style={{ textAlign: "center", marginTop: 8, color: "rgba(255,255,255,0.36)", fontSize: 13 }}>You can check everything before it goes out.</div>
         </div>
       </div>
       </div>
@@ -1298,6 +1331,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   const [editTax, setEditTax] = useState(() => Number(estimate.tax_rate) || 0)
   const [editTaxInput, setEditTaxInput] = useState(() => taxInputFromRate(Number(estimate.tax_rate) || 0))
   const [editName, setEditName] = useState(() => estimate.client_name ?? "")
+  const [editingCustomer, setEditingCustomer] = useState(() => !(estimate.client_name ?? "").trim())
   const [editPhone, setEditPhone] = useState(() => estimate.client_phone ?? "")
   const [editEmail, setEditEmail] = useState(() => estimate.client_email ?? "")
   const [editAddress, setEditAddress] = useState(() => normalizeAddressText(estimate.property_address))
@@ -1909,13 +1943,25 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
         {/* Edit mode */}
         {mode === "edit" && (
           <>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 22 }}>
-              <h2 style={{ margin: 0, color: "white", ...TYPE.title }}>Build Estimate</h2>
-              <CloseIconButton onClick={() => returnToJob ? onClose() : setMode("view")} />
+            <div style={{ margin: "-8px 0 18px" }}>
+              <BackBar title="Estimate" subtitle={editName.trim() || null} onBack={() => returnToJob ? onClose() : setMode("view")} />
             </div>
 
+            <AiEstimateComingSoon />
+
             <div style={{ marginBottom: 20 }}>
-              <p style={{ ...labelStyle }}>Client</p>
+              <p style={{ ...labelStyle }}>Customer</p>
+              {!editingCustomer && editName.trim() ? (
+                <button type="button" onClick={() => setEditingCustomer(true)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 16px", borderRadius: 16, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.04)", textAlign: "left", cursor: "pointer" }}>
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: "block", color: "white", fontSize: 16, fontWeight: 750, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{editName}</span>
+                    {(editAddress || editPhone || editEmail) && (
+                      <span style={{ display: "block", color: "rgba(255,255,255,0.42)", fontSize: 13, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{editAddress || editPhone || editEmail}</span>
+                    )}
+                  </span>
+                  <span style={{ color: SIGNAL_GREEN, fontSize: 14, fontWeight: 750, flexShrink: 0 }}>Edit</span>
+                </button>
+              ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <input value={editName} onChange={e => setEditName(e.target.value)} placeholder="Full name *" style={inputStyle} />
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -1924,11 +1970,12 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
                 </div>
                 <PlacesInput value={editAddress} onChange={setEditAddress} locationBias={locationBias} placeholder="Property / Job address" style={inputStyle} />
               </div>
+              )}
             </div>
 
             <div style={{ marginBottom: 8 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                <p style={{ ...labelStyle, margin: 0 }}>Work & pricing</p>
+                <p style={{ ...labelStyle, margin: 0 }}>Work</p>
                 <button onClick={() => setAddingItem(v => !v)} style={{ padding: "8px 13px", borderRadius: 100, border: `1px solid ${SIGNAL_GREEN}55`, backgroundColor: `${SIGNAL_GREEN}14`, color: SIGNAL_GREEN, fontSize: 13, fontWeight: 820, cursor: "pointer" }}>+ Add work</button>
               </div>
               {rateSheet.length > 0 && (
@@ -1994,11 +2041,11 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
             {saveError && (
               <div style={{ marginBottom: 12, padding: "11px 14px", borderRadius: 12, backgroundColor: "rgba(255,69,58,0.08)", border: "1px solid rgba(255,69,58,0.18)", color: "#FF453A", fontSize: 13 }}>{saveError}</div>
             )}
-            <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => returnToJob ? onClose() : setMode("view")} style={{ flex: 1, padding: "14px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "transparent", color: "rgba(255,255,255,0.4)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-              <button onClick={handleSaveEdit} disabled={saving || !editName.trim()} style={{ flex: 2, padding: "14px 0", borderRadius: 14, border: "none", backgroundColor: editName.trim() ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: editName.trim() ? FOUND_BLACK : "rgba(255,255,255,0.2)", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
-                {saving ? "Saving..." : "Save & Review"}
+            <div style={{ position: "sticky", bottom: "calc(-36px - env(safe-area-inset-bottom, 0px))", margin: "0 -22px", padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)` }}>
+              <button onClick={handleSaveEdit} disabled={saving || !editName.trim()} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: editName.trim() ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: editName.trim() ? FOUND_BLACK : "rgba(255,255,255,0.2)", fontSize: 16, fontWeight: 850, cursor: editName.trim() ? "pointer" : "default" }}>
+                {saving ? "Saving..." : "Review & send"}
               </button>
+              <div style={{ textAlign: "center", marginTop: 8, color: "rgba(255,255,255,0.36)", fontSize: 13 }}>You can check everything before it goes out.</div>
             </div>
           </>
         )}

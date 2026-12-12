@@ -1,3 +1,13 @@
+## 2026-12-12 — Inner pages: back bar, Notes page, cleaner estimate, share page
+
+- New shared `InnerPageBar` (`src/components/dashboard/InnerPageBar.tsx`): back arrow, centered title, optional right action. While it is on screen the FOUND / business / gear bar hides (`html.found-hide-app-header`).
+- Project page uses the bar, pinned at the top; tap the name to rename; share icon on the right.
+- Notes is a full page (no slide-up): one grouped list of the industry's note sections, "Save notes" at the bottom; Back saves anything changed.
+- New estimate and edit estimate: back arrow + centered title instead of the X; customer shows as one row with Edit (edit screen); one green "Review & send" button with "You can check everything before it goes out"; the extra Cancel is gone.
+- "Build with AI · Coming soon" card on both estimate screens (display only; no AI runs, nothing charged).
+- Share is a full "Show off your work" page: preview card (photos, business initials in brand color, project name, business, photo count), "No login needed · Only this project", "Preview as customer", green "Send to customer" (phone share sheet; copies on desktop), "Copy link". No raw link shown.
+- Checks: TypeScript and production build pass. Not viewed in a browser or on an iPhone.
+
 ## 2026-12-12 — Test sites viewable again (404 fix)
 
 - Removed the `is_test` / `account_kind = test` filter from public company lookup (`src/lib/company.ts`); it had made every demo site and share link 404 since the December 5 spam incident.

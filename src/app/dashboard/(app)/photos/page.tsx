@@ -1,5 +1,6 @@
 "use client"
 
+import { InnerPageBar, InnerPageAction, ShareGlyph } from "@/components/dashboard/InnerPageBar"
 import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "react"
 import { forgetTabCache, loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
 import { useSearchParams, useRouter } from "next/navigation"
@@ -372,6 +373,8 @@ function PhotosPageInner() {
   const [industry, setIndustry] = useState<string | null>(null)
   const [subIndustry, setSubIndustry] = useState<string | null>(null)
   const [customDomain, setCustomDomain] = useState<string | null>(null)
+  const [businessName, setBusinessName] = useState("")
+  const [brandColor, setBrandColor] = useState<string | null>(null)
   const [memberRole, setMemberRole] = useState<"owner" | "worker" | null>(null)
   const [isPro, setIsPro] = useState(false)
   const [showUpgrade, setShowUpgrade] = useState(false)
@@ -485,6 +488,8 @@ function PhotosPageInner() {
     setIndustry(sd.industry ?? null)
     setSubIndustry(sd.subIndustry ?? null)
     setCustomDomain(sd.customDomain ?? null)
+    setBusinessName(sd.name ?? "")
+    setBrandColor(sd.primaryColor ?? null)
     setMemberRole(worker ? "worker" : "owner")
     setIsPro(sd.isPro ?? false)
     setEstimatesAccess(ed.estimates !== null)
@@ -941,17 +946,28 @@ function PhotosPageInner() {
     if (activeAlbum?.id === album.id) setActiveAlbum(prev => prev ? { ...prev, ...data.album } : prev)
   }
 
-  async function handleShare(album: Album) {
-    const title = albumDisplayName(album, usesJobs)
-    const url = `${getPublicSiteOrigin(siteSlug, customDomain)}/gallery/${albumPublicSlug(album, usesJobs)}`
-    if (navigator.share) {
-      await navigator.share({ title, url }).catch(() => {})
-    } else {
-      await navigator.clipboard.writeText(url)
+  function shareUrlFor(album: Album) {
+    return `${getPublicSiteOrigin(siteSlug, customDomain)}/gallery/${albumPublicSlug(album, usesJobs)}`
+  }
+
+  async function copyShareLink(album: Album) {
+    try {
+      await navigator.clipboard.writeText(shareUrlFor(album))
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Clipboard blocked: nothing else to do quietly.
     }
-    setShareAlbum(null)
+  }
+
+  async function handleShare(album: Album) {
+    const title = albumDisplayName(album, usesJobs)
+    const url = shareUrlFor(album)
+    if (navigator.share) {
+      await navigator.share({ title, text: businessName ? `${title} · ${businessName}` : title, url }).catch(() => {})
+    } else {
+      await copyShareLink(album)
+    }
   }
 
   async function handleSharePhoto(photo: Photo) {
@@ -1402,13 +1418,17 @@ function PhotosPageInner() {
 
       {/* Share album sheet */}
       {shareAlbum && (
-        <ShareSheet
+        <SharePage
           album={shareAlbum}
           siteSlug={siteSlug}
           customDomain={customDomain}
           usesJobs={usesJobs}
+          businessName={businessName}
+          brandColor={brandColor}
+          photoUrls={photos.filter(p => p.album_id === shareAlbum.id).map(p => p.url)}
           copied={copied}
-          onShare={handleShare}
+          onSend={handleShare}
+          onCopy={copyShareLink}
           onClose={() => setShareAlbum(null)}
         />
       )}
@@ -2267,24 +2287,6 @@ function JobNotesEditor({
     setEditing(false)
   }
 
-  const fieldStyle: React.CSSProperties = {
-    width: "100%",
-    height: 108,
-    padding: "16px",
-    borderRadius: 16,
-    border: "1px solid rgba(255,255,255,0.14)",
-    backgroundColor: "rgba(255,255,255,0.055)",
-    color: "white",
-    ...TYPE.subhead,
-    lineHeight: 1.48,
-    outline: "none",
-    boxSizing: "border-box",
-    resize: "none",
-    overflowY: "hidden",
-    fontFamily: "inherit",
-    touchAction: "manipulation",
-  }
-
   if (!editing && variant === "row") {
     const preview = filledSections[0]?.value.replace(/\s+/g, " ") ?? ""
     return <SettingsRow label="Notes" value={preview || "Add"} onClick={() => setEditing(true)} />
@@ -2341,115 +2343,67 @@ function JobNotesEditor({
     )
   }
 
+  // Full Notes page (D2, approved Dec 12): no slide-up. Back saves anything
+  // changed, so notes are never lost by tapping back.
+  const dirty = copy.sections.some(section => (fields[section.key] ?? "") !== (currentFields[section.key] ?? ""))
+  async function goBack() {
+    if (saving) return
+    if (dirty) await save()
+    else setEditing(false)
+  }
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={copy.label}
+      aria-label="Notes"
       style={{
         position: "fixed",
         inset: 0,
         zIndex: 130,
-        backgroundColor: "rgba(0,0,0,0.66)",
-        display: "flex",
-        alignItems: "flex-end",
-        justifyContent: "center",
-        padding: "max(env(safe-area-inset-top), 6px) 0 0",
-        boxSizing: "border-box",
-        overflow: "hidden",
-      }}
-    >
-      <div style={{
-        width: "100%",
-        maxWidth: 620,
-        height: "calc(100dvh - max(env(safe-area-inset-top), 6px))",
-        maxHeight: "calc(100dvh - max(env(safe-area-inset-top), 6px))",
-        overflow: "hidden",
-        minHeight: 0,
-        borderRadius: "26px 26px 0 0",
-        border: "1px solid rgba(255,255,255,0.1)",
-        borderBottom: "none",
-        backgroundColor: "#101311",
-        boxShadow: "0 24px 80px rgba(0,0,0,0.55)",
+        backgroundColor: "#0B0F0D",
+        overflowY: "auto",
+        WebkitOverflowScrolling: "touch",
+        overscrollBehavior: "contain",
         display: "flex",
         flexDirection: "column",
-      }}>
-        <div style={{
-          flexShrink: 0,
-          padding: "16px 18px 12px",
-          borderBottom: "1px solid rgba(255,255,255,0.07)",
-          backgroundColor: "#101311",
-          display: "flex",
-          alignItems: "flex-start",
-          justifyContent: "space-between",
-          gap: 14,
-        }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ ...TYPE.caption, color: SIGNAL_GREEN }}>{copy.label.toUpperCase()}</div>
-            <p style={{ margin: "6px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.45 }}>
-              {copy.helper}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setEditing(false)}
-            disabled={saving}
-            aria-label="Close notes"
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: "50%",
-              border: "1px solid rgba(255,255,255,0.1)",
-              backgroundColor: "rgba(255,255,255,0.06)",
-              color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: saving ? "default" : "pointer",
-              flexShrink: 0,
-              opacity: saving ? 0.5 : 1,
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
+      } as React.CSSProperties}
+    >
+      <InnerPageBar title="Notes" subtitle={album.name} onBack={goBack} />
+      <div style={{ flex: 1, width: "100%", maxWidth: 620, margin: "0 auto", padding: "16px 20px 0", boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
+        <p style={{ margin: "0 0 16px", ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.45 }}>
+          Jot down what you see. It fills in your estimate later.
+        </p>
+        <div style={{ borderRadius: 16, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.035)", overflow: "hidden" }}>
+          {copy.sections.map((section, index) => (
+            <label key={section.key} style={{ display: "flex", flexDirection: "column", gap: 4, padding: "14px 16px", borderTop: index === 0 ? "none" : "1px solid rgba(255,255,255,0.07)" }}>
+              <span style={{ ...TYPE.footnote, fontWeight: 700, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+                {section.label}
+              </span>
+              <textarea
+                value={fields[section.key]}
+                onChange={e => updateField(section.key, e.target.value)}
+                placeholder={section.placeholder}
+                rows={index === 0 ? 4 : 3}
+                style={{
+                  width: "100%",
+                  border: "none",
+                  background: "transparent",
+                  color: "white",
+                  ...TYPE.body,
+                  lineHeight: 1.45,
+                  outline: "none",
+                  resize: "none",
+                  padding: 0,
+                  fontFamily: "inherit",
+                  boxSizing: "border-box",
+                }}
+              />
+            </label>
+          ))}
         </div>
-        <div style={{
-          flex: 1,
-          minHeight: 0,
-          overflowY: "auto",
-          WebkitOverflowScrolling: "touch",
-          overscrollBehavior: "contain",
-          touchAction: "pan-y",
-          padding: "14px 18px calc(env(safe-area-inset-bottom) + 18px)",
-          display: "flex",
-          flexDirection: "column",
-          gap: 14,
-        }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {copy.sections.map((section, index) => (
-              <label key={section.key} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span style={{ ...TYPE.caption, color: index === 0 ? SIGNAL_GREEN : `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-                  {section.label.toUpperCase()}
-                </span>
-                <textarea
-                  value={fields[section.key]}
-                  onChange={e => updateField(section.key, e.target.value)}
-                  placeholder={section.placeholder}
-                  style={{ ...fieldStyle, height: index === 0 ? 126 : 94 }}
-                />
-              </label>
-            ))}
-          </div>
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 18, paddingTop: 2 }}>
-            <button onClick={() => setEditing(false)} disabled={saving} style={{ border: "none", background: "none", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.caption, cursor: "pointer", padding: "10px 0" }}>Cancel</button>
-            <button onClick={save} disabled={saving} style={{ border: "none", background: "none", color: SIGNAL_GREEN, ...TYPE.caption, cursor: "pointer", padding: "10px 0" }}>
-              {saving ? "Saving..." : "Save"}
-            </button>
-          </div>
-        </div>
+        <div style={{ flex: 1, minHeight: 24 }} />
+        <InnerPageAction label={saving ? "Saving..." : "Save notes"} onClick={save} disabled={saving} />
       </div>
     </div>
   )
@@ -2767,20 +2721,20 @@ function ProjectPage({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      {/* Header: back arrow, centered name (tap to rename) */}
-      <div style={{ display: "grid", gridTemplateColumns: "44px 1fr 44px", alignItems: "center", margin: "6px -10px 0" }}>
-        <button type="button" onClick={onBack} aria-label="Back" style={{ height: 44, border: "none", background: "none", color: SIGNAL_GREEN, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
-        <button
-          type="button"
-          onClick={() => { if (!readOnly) setRenaming(true) }}
-          aria-label={readOnly ? undefined : `Rename ${displayName}`}
-          style={{ border: "none", background: "none", color: "white", ...TYPE.headline, fontWeight: 600, textAlign: "center", cursor: readOnly ? "default" : "pointer", padding: "10px 4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: "inherit" }}
-        >
-          {displayName}
-        </button>
-        <span />
+      {/* Standard inner-page bar (D1): back, centered name (tap to rename),
+          share on the right. Stays pinned; the FOUND bar hides meanwhile. */}
+      <div style={{ margin: "0 -24px" }}>
+        <InnerPageBar
+          title={displayName}
+          onBack={onBack}
+          onTitleClick={readOnly ? undefined : () => setRenaming(true)}
+          background="#080A09"
+          right={!readOnly ? (
+            <button type="button" onClick={onShare} aria-label={`Share ${displayName}`} style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", border: "none", background: "none", color: SIGNAL_GREEN, cursor: "pointer", padding: 0 }}>
+              <ShareGlyph />
+            </button>
+          ) : undefined}
+        />
       </div>
 
       {renaming && (
@@ -3730,43 +3684,95 @@ function AddPhotosPage({ album, albumWord, photos, albums, onTakePhoto, onUpload
 }
 
 // â”€â”€ Share sheet â”€â”€
-function ShareSheet({ album, siteSlug, customDomain, usesJobs, copied, onShare, onClose }: {
+// Full "Show off your work" page (D4, approved Dec 12): a preview of what
+// the customer sees, no raw link, one obvious Send button.
+function SharePage({ album, siteSlug, customDomain, usesJobs, businessName, brandColor, photoUrls, copied, onSend, onCopy, onClose }: {
   album: Album
   siteSlug: string
   customDomain: string | null
   usesJobs: boolean
+  businessName: string
+  brandColor: string | null
+  photoUrls: string[]
   copied: boolean
-  onShare: (album: Album) => void
+  onSend: (album: Album) => void
+  onCopy: (album: Album) => void
   onClose: () => void
 }) {
   const displayName = albumDisplayName(album, usesJobs)
   const url = siteSlug ? `${getPublicSiteOrigin(siteSlug, customDomain)}/gallery/${albumPublicSlug(album, usesJobs)}` : null
+  const cover = album.cover_url ?? photoUrls[0] ?? null
+  const extra = photoUrls.filter(u => u !== cover).slice(0, 2)
+  const initials = (businessName || "F").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join("")
+  const count = photoUrls.length
+  const tile = (src: string, key: string, style: React.CSSProperties) => (
+    <div key={key} style={{ overflow: "hidden", backgroundColor: "rgba(255,255,255,0.06)", ...style }}>
+      {isVideoMedia(src) ? <VideoPreviewTile src={src} /> : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+      )}
+    </div>
+  )
 
   return (
-    <>
-      <div onClick={onClose} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.65)", zIndex: 60, backdropFilter: "blur(4px)" }}/>
-      <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 70, backgroundColor: "#101411", borderTop: "1px solid rgba(255,255,255,0.1)", borderRadius: "28px 28px 0 0", padding: "14px 24px 40px" }}>
-        <div style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.15)", margin: "0 auto 22px" }}/>
-        <h3 style={{ margin: "0 0 6px", ...TYPE.title, color: "white" }}>Share with Client</h3>
-        <p style={{ margin: "0 0 22px", ...TYPE.subhead, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-          Send this link to your client. They&apos;ll see only photos from <strong style={{ color: "white", fontWeight: 700 }}>{displayName}</strong>.
+    <div role="dialog" aria-modal="true" aria-label="Share with customer" style={{ position: "fixed", inset: 0, zIndex: 90, backgroundColor: "#0B0F0D", overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", display: "flex", flexDirection: "column" } as React.CSSProperties}>
+      <InnerPageBar title="Share with customer" onBack={onClose} />
+      <div style={{ flex: 1, width: "100%", maxWidth: 560, margin: "0 auto", padding: "22px 20px 0", boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
+        <h1 style={{ margin: 0, ...TYPE.title, color: "white" }}>Show off your work</h1>
+        <p style={{ margin: "6px 0 18px", ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.45 }}>
+          Your customer gets a private page with just this {usesJobs ? "job" : "project"}&apos;s photos.
         </p>
-        {url && (
-          <div style={{ borderRadius: 14, backgroundColor: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", padding: "14px 16px", marginBottom: 16, overflow: "hidden" }}>
-            <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, wordBreak: "break-all" }}>
-              {url}
-            </p>
+
+        {/* Preview card: what the customer sees */}
+        <div style={{ borderRadius: 18, overflow: "hidden", border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.04)" }}>
+          {cover ? (
+            <div style={{ display: "grid", gridTemplateColumns: extra.length ? "2fr 1fr" : "1fr", gridTemplateRows: "1fr 1fr", gap: 2, height: 200 }}>
+              {tile(cover, "cover", { gridRow: "1 / span 2" })}
+              {extra.map((src, i) => tile(src, `x${i}`, extra.length === 1 ? { gridRow: "1 / span 2" } : {}))}
+            </div>
+          ) : (
+            <div style={{ height: 140, display: "flex", alignItems: "center", justifyContent: "center", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.subhead }}>
+              Add photos to make this shine
+            </div>
+          )}
+          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px" }}>
+            <div aria-hidden="true" style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: brandColor || SIGNAL_GREEN, color: "#080A09", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 15, flexShrink: 0 }}>
+              {initials}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ ...TYPE.headline, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayName}</div>
+              <div style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+                {[businessName, `${count} photo${count === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
+              </div>
+            </div>
           </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 18, flexWrap: "wrap", margin: "14px 2px 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+          <span><span style={{ color: SIGNAL_GREEN }}>✓</span> No login needed</span>
+          <span><span style={{ color: SIGNAL_GREEN }}>✓</span> Only this {usesJobs ? "job" : "project"}</span>
+        </div>
+
+        {url && (
+          <a href={url} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 18, ...TYPE.subhead, fontWeight: 600, color: SIGNAL_GREEN, textDecoration: "none" }}>
+            Preview as customer
+          </a>
         )}
-        <button onClick={() => onShare(album)} style={{
-          width: "100%", padding: "16px 0", borderRadius: 14, border: "none",
-          backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK,
-          ...TYPE.subhead, fontWeight: 700, cursor: "pointer",
-          boxShadow: `0 0 24px ${SIGNAL_GREEN}33`,
-        }}>
-          {copied ? "Link Copied ✓" : "Copy & Share Link"}
-        </button>
+
+        <div style={{ flex: 1, minHeight: 28 }} />
+        <p style={{ margin: "0 0 4px", textAlign: "center", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
+          Happy customers share this. It&apos;s free advertising.
+        </p>
+        <div style={{ position: "sticky", bottom: 0, padding: "10px 0 calc(env(safe-area-inset-bottom, 0px) + 12px)", background: "linear-gradient(180deg, rgba(11,15,13,0), #0B0F0D 22%)", display: "flex", flexDirection: "column", gap: 10 }}>
+          <button type="button" onClick={() => onSend(album)} disabled={!url} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: url ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: url ? "#080A09" : "rgba(255,255,255,0.28)", ...TYPE.headline, fontWeight: 800, cursor: url ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontFamily: "inherit" }}>
+            <ShareGlyph size={18} />
+            Send to customer
+          </button>
+          <button type="button" onClick={() => onCopy(album)} disabled={!url} style={{ width: "100%", minHeight: 50, borderRadius: 16, border: "1px solid rgba(255,255,255,0.14)", background: "transparent", color: "white", ...TYPE.subhead, fontWeight: 700, cursor: url ? "pointer" : "default", fontFamily: "inherit" }}>
+            {copied ? "Link copied ✓" : "Copy link"}
+          </button>
+        </div>
       </div>
-    </>
+    </div>
   )
 }
