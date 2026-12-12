@@ -1,3 +1,8 @@
+## 2026-12-12 — Test sites viewable again (404 fix)
+
+- Removed the `is_test` / `account_kind = test` filter from public company lookup (`src/lib/company.ts`); it had made every demo site and share link 404 since the December 5 spam incident.
+- Kept spam protection: test-business form submissions and lead/reservation emails stay blocked; noindex and sitemap exclusion now cover `account_kind = test` too.
+
 ## 2026-12-12 — Projects redesign (mockup C1–C4) and full workflow for every business
 
 - Home: the second tile always shows the business's word (Jobs, Projects, Events...) with "N open" (projects without a fully paid estimate) or "Start your first". It never names one project. The "Continue: <job>" row is removed; the Home page no longer runs the two continue-job queries.

@@ -34,6 +34,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .select("slug, updated_at")
     .eq("active", true)
     .eq("is_test", false)
+    .or("account_kind.is.null,account_kind.neq.test")
 
   const rootEntries: MetadataRoute.Sitemap = ROOT_PAGES.map(page => ({
     url: `https://${ROOT_DOMAIN}${page.path}`,

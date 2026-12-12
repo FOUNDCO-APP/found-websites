@@ -28,8 +28,11 @@ export const getCompanyBySlug = cache(async function getCompanyBySlug(slug: stri
     .select('*, website_config(*)')
     .eq('slug', slug)
     .eq('active', true)
-    .eq('is_test', false)
-    .or('account_kind.is.null,account_kind.neq.test')
+    // Test/demo businesses stay viewable (so share links and demo sites work)
+    // but are hidden from search: [slug]/layout.tsx sets noindex for is_test
+    // and the sitemap excludes them. Spam protection stays where it belongs:
+    // actions/leads.ts rejects test-business form submissions and emailLog.ts
+    // blocks their lead/reservation emails (December 5 incident).
     .is('retired_at', null)
     .single()
   if (error) console.error('[getCompanyBySlug] error:', JSON.stringify(error))
@@ -55,8 +58,11 @@ export const getCompanyByDomain = cache(async function getCompanyByDomain(domain
     .from('companies')
     .select('*, website_config!inner(*)')
     .eq('active', true)
-    .eq('is_test', false)
-    .or('account_kind.is.null,account_kind.neq.test')
+    // Test/demo businesses stay viewable (so share links and demo sites work)
+    // but are hidden from search: [slug]/layout.tsx sets noindex for is_test
+    // and the sitemap excludes them. Spam protection stays where it belongs:
+    // actions/leads.ts rejects test-business form submissions and emailLog.ts
+    // blocks their lead/reservation emails (December 5 incident).
     .is('retired_at', null)
     .eq('website_config.custom_domain', domain)
     .maybeSingle()
