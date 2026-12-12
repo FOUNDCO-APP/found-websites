@@ -23,7 +23,10 @@ PY
 adb install -r "$APK"
 adb logcat -c
 adb shell am start -n app.foundco/.MainActivity
-sleep 1.5; shot 1-opening
+sleep 0.5; shot 1a-launch
+sleep 0.7; shot 1b-launch
+sleep 0.8; shot 1c-opening
+sleep 1.5; shot 1d-opening
 sleep 12; shot 2-dashboard
 adb shell input keyevent KEYCODE_BACK; sleep 2; shot 3-after-back
 
@@ -38,5 +41,5 @@ if grep -E "FATAL EXCEPTION|AndroidRuntime: (FATAL|Process: app.foundco)" "$OUT/
   echo "The app crashed"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -60
   exit 1
 fi
-grep -E "Capacitor|chromium" "$OUT/logcat.txt" | tail -40
+grep -E "FoundCo|Capacitor" "$OUT/logcat.txt" | tail -40
 echo "Emulator check finished"

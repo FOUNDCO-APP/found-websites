@@ -1,15 +1,20 @@
 package app.foundco;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.util.Log;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.splashscreen.SplashScreen;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
@@ -24,6 +29,7 @@ public class MainActivity extends BridgeActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private FoundOpeningView openingScreen;
+    private final Runnable openingScreenLimit = this::hideOpeningScreen;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,8 +42,9 @@ public class MainActivity extends BridgeActivity {
         splash.setOnExitAnimationListener(provider -> {
             View icon = provider.getIconView();
             if (openingScreen != null && icon != null && icon.getWidth() > 0) {
-                // The wordmark is 180dp of the 288dp launch icon (res/drawable/splash_wordmark.xml).
-                openingScreen.setWordmarkWidth(icon.getWidth() * 180f / 288f);
+                // The wordmark is 60% of the launch icon image (res/drawable-*/splash_wordmark.png).
+                openingScreen.setWordmarkWidth(icon.getWidth() * 0.6f);
+                Log.d("FoundCo", "launch icon " + icon.getWidth() + "px, wordmark " + icon.getWidth() * 0.6f + "px");
             }
             provider.remove();
         });
@@ -47,6 +54,24 @@ public class MainActivity extends BridgeActivity {
 
         showOpeningScreen();
         handleBackButton();
+        useLightSystemBarIcons();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        useLightSystemBarIcons();
+    }
+
+    /** White status and navigation bar icons: the dashboard is Found Black. */
+    private void useLightSystemBarIcons() {
+        // After Capacitor's own system bar setup, which runs on the next turn of the main thread.
+        handler.post(() -> {
+            Window window = getWindow();
+            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+            controller.setAppearanceLightStatusBars(false);
+            controller.setAppearanceLightNavigationBars(false);
+        });
     }
 
     private void showOpeningScreen() {
@@ -64,17 +89,18 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public void onPageLoaded(WebView webView) {
                     hideOpeningScreen();
+                    useLightSystemBarIcons();
                 }
             }
         );
-        handler.postDelayed(this::hideOpeningScreen, OPENING_SCREEN_LIMIT_MS);
+        handler.postDelayed(openingScreenLimit, OPENING_SCREEN_LIMIT_MS);
     }
 
     private void hideOpeningScreen() {
         FoundOpeningView opening = openingScreen;
         if (opening == null) return;
         openingScreen = null;
-        handler.removeCallbacksAndMessages(null);
+        handler.removeCallbacks(openingScreenLimit);
         opening.setClickable(false);
         opening
             .animate()
