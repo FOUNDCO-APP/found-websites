@@ -1,4 +1,5 @@
 ﻿"use client"
+import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 import React, { useEffect, useState } from "react"
 import Link from "next/link"
@@ -463,14 +464,13 @@ export default function CatalogManager({ mode, companyName, slug, initialCategor
   }
 
   return (
-    <main style={{ minHeight: embedded ? undefined : "100dvh", backgroundColor: embedded ? "transparent" : BLACK, padding: embedded ? "18px 0 0" : "28px 20px 140px" }}>
+    <main style={{ minHeight: embedded ? undefined : "100dvh", backgroundColor: embedded ? "transparent" : BLACK, padding: embedded ? "18px 0 0" : "0 20px 140px" }}>
+      {!embedded && <TabPageHeader bleed={20} gutter={20} title={copy.title} />}
       <div style={{ maxWidth: embedded ? undefined : 820, margin: embedded ? undefined : "0 auto" }}>
         {!embedded && (
           <>
-            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, marginBottom: 28 }}>
+            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, margin: "16px 0 28px" }}>
               <div>
-                <p style={{ margin: "0 0 8px", ...TYPE.caption, color: GREEN }}>{copy.eyebrow}</p>
-                <h1 style={{ margin: "0 0 8px", ...TYPE.largeTitle, color: "white" }}>{copy.title}</h1>
                 <p style={{ margin: 0, ...TYPE.body, lineHeight: 1.5, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{copy.body}</p>
               </div>
               {saved && <div style={{ flexShrink: 0, borderRadius: 100, padding: "7px 12px", backgroundColor: `${GREEN}16`, color: GREEN, ...TYPE.footnote, fontWeight: 800 }}>Saved</div>}

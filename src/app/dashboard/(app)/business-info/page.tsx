@@ -1,3 +1,4 @@
+import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 import { requireDashboardAccess } from "@/lib/auth/getAuthUser"
 import { getCompany, requireOwnerAccess } from "@/lib/dashboard/getCompany"
 import { redirect } from "next/navigation"
@@ -41,10 +42,9 @@ export default async function BusinessInfoPage() {
   if (!(await requireOwnerAccess(user?.id ?? "", user?.email ?? "", company))) redirect("/photos")
 
   return (
-    <main style={{ padding: "28px 20px 60px" }}>
-      <h1 style={{ margin: "0 0 24px", ...TYPE.largeTitle, color: "white" }}>
-        Business Info
-      </h1>
+    <main style={{ padding: "0 20px 60px" }}>
+      <TabPageHeader bleed={20} gutter={20} title="Business Info" />
+      <div style={{ height: 20 }} />
 
       <section style={{ marginBottom: 24 }}>
         <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>

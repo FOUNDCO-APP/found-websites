@@ -1,4 +1,5 @@
 "use client"
+import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 import { useState } from "react"
 import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
@@ -65,10 +66,10 @@ export default function TeamClient({ initialMembers }: { initialMembers: TeamMem
   const activeMembers = members.filter(m => m.status === "active")
 
   return (
-    <main style={{ padding: "28px 20px 60px" }}>
+    <main style={{ padding: "0 20px 60px" }}>
       {confirmElement}
-      <h1 style={{ margin: "0 0 6px", ...TYPE.largeTitle, color: "white" }}>Team</h1>
-      <p style={{ margin: "0 0 28px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
+      <TabPageHeader bleed={20} gutter={20} title="Team" />
+      <p style={{ margin: "16px 0 28px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
         Add crew members who can capture job photos. They can't see your leads, contacts, estimates, or edit your website.
       </p>
 

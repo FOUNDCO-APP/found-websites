@@ -1,4 +1,5 @@
 "use client"
+import { TabPageHeader, useHideAppHeader } from "@/components/dashboard/InnerPageBar"
 
 import React, { useEffect, useRef, useState, useTransition } from "react"
 import { createPortal } from "react-dom"
@@ -391,19 +392,13 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
   const [isPending, startTransition] = useTransition()
   const sheetOpen = Boolean(editing || photoPickerSlot || editingService !== null || newService || confirmAction)
 
+  // Edit My Site never shows the FOUND bar (approved Dec 12). The page's own
+  // bars sit at the very top, so the old header offset is zero.
+  useHideAppHeader()
   useEffect(() => {
     const root = document.documentElement
-    const header = document.querySelector<HTMLElement>(".found-dashboard-header")
-    if (!header) return
-
-    const updateHeaderHeight = () => {
-      root.style.setProperty("--found-header-h", `${header.getBoundingClientRect().height}px`)
-    }
-
-    updateHeaderHeight()
-    const observer = new ResizeObserver(updateHeaderHeight)
-    observer.observe(header)
-    return () => observer.disconnect()
+    root.style.setProperty("--found-header-h", "0px")
+    return () => { root.style.removeProperty("--found-header-h") }
   }, [])
 
   useEffect(() => {
@@ -1189,10 +1184,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
     <div style={{ backgroundColor: BLACK, minHeight: "100dvh", paddingBottom: "140px", overflowX: "clip" as const }}>
       {view === "hub" && (
         <>
-          <div style={{ padding: "28px 20px 0" }}>
-            <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>Your site</div>
-            <h1 style={{ margin: 0, fontSize: 40, lineHeight: 1.02, fontWeight: 300, color: "white", letterSpacing: 0 }}>Edit website</h1>
-          </div>
+          <TabPageHeader gutter={20} title="Edit My Site" />
 
           <a href={publicSiteOrigin} target="_blank" rel="noopener noreferrer" style={{ margin: "14px 20px 0", display: "inline-flex", alignItems: "center", gap: 5, textDecoration: "none" }}>
             <span style={{ ...TYPE.footnote, color: GREEN }}>View live site</span>
@@ -2895,7 +2887,7 @@ function BackHeader({ label, onBack, pages, currentView, onNavigate }: {
       backgroundColor: BLACK,
       borderBottom: "1px solid rgba(255,255,255,0.06)",
     }}>
-      <div ref={rowRef} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 20px" }}>
+      <div ref={rowRef} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 12px" }}>
         <button type="button" onClick={onBack} style={{ width: 34, height: 34, borderRadius: 10, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.035)", display: "flex", alignItems: "center", justifyContent: "center", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, cursor: "pointer", flexShrink: 0 }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
         </button>

@@ -194,6 +194,20 @@ export function TabPageHeader({
   )
 }
 
+/** Green round "+" for a page bar. */
+export function BarAddButton({ onClick, label = "Add" }: { onClick: () => void; label?: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} style={{
+      width: 38, height: 38, borderRadius: "50%", backgroundColor: SIGNAL_GREEN, border: "none", cursor: "pointer",
+      display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0,
+    }}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#080A09" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+        <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+    </button>
+  )
+}
+
 /**
  * The one main action, pinned to the screen in a glass bar. It never moves
  * with scrolling or pull-to-stretch. `aboveDock` sits it right on top of the

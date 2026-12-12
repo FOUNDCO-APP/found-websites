@@ -1,9 +1,10 @@
 import { requireDashboardAccess } from "@/lib/auth/getAuthUser"
-import { getCompany, requireOwnerAccess } from "@/lib/dashboard/getCompany"
+import { getCompany, requireOwnerAccess, hasMultipleCompanies } from "@/lib/dashboard/getCompany"
+import AccountMenu from "@/components/dashboard/AccountMenu"
+import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 import DashboardPages from "@/components/dashboard/DashboardPages"
 import { getEffectiveAddons } from "@/lib/featureAccess"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { TYPE, TEXT_OPACITY } from "@/lib/dashboard/typography"
 import { redirect } from "next/navigation"
 
 export default async function MorePage() {
@@ -27,16 +28,14 @@ export default async function MorePage() {
       .eq("active", true)
     activeAddonSlugs = (addonRows ?? []).map((r: { addon_slug: string }) => r.addon_slug)
   }
+  const hasMultiple = user ? await hasMultipleCompanies(user.id, user.email ?? "") : false
   const effectiveAddonSlugs = getEffectiveAddons(company?.plan, activeAddonSlugs, company?.included_addon_slug, company?.disabled_addons ?? [])
 
   return (
-    <main style={{ padding: "28px 20px 60px" }}>
-      <h1 style={{ margin: "0 0 6px", ...TYPE.largeTitle, color: "white" }}>
-        Manage
-      </h1>
-      <p style={{ margin: "0 0 24px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.55 }}>
-        Choose what part of {company?.name ?? "your business"} you want to work on.
-      </p>
+    <main style={{ padding: "0 20px 60px" }}>
+      {/* One glass bar (approved Dec 12); the gear lives here too. */}
+      <TabPageHeader bleed={20} gutter={20} title="More" actions={<AccountMenu hasMultiple={hasMultiple} />} />
+      <div style={{ height: 20 }} />
 
       <DashboardPages
         companyName={company?.name ?? null}

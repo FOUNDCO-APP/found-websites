@@ -1,4 +1,5 @@
 "use client"
+import { TabPageHeader, BarAddButton } from "@/components/dashboard/InnerPageBar"
 
 import React, { useState, useEffect, useLayoutEffect, useTransition } from "react"
 import { loadTabData, loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
@@ -140,28 +141,10 @@ export default function ContactsPage() {
   }
 
   return (
-    <main style={{ padding: "28px 20px" }}>
+    <main style={{ padding: "0 20px 28px" }}>
 
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-        <h1 style={{ margin: 0, color: "white", ...TYPE.largeTitle }}>
-          Contacts
-        </h1>
-        <button onClick={() => setShowAdd(true)} style={{
-          width: 44, height: 44, borderRadius: "50%",
-          backgroundColor: SIGNAL_GREEN, border: "none", cursor: "pointer",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          boxShadow: `0 4px 16px ${SIGNAL_GREEN}44`,
-        }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={FOUND_BLACK} strokeWidth="3" strokeLinecap="round">
-            <line x1="12" y1="5" x2="12" y2="19"/>
-            <line x1="5" y1="12" x2="19" y2="12"/>
-          </svg>
-        </button>
-      </div>
-
-      {/* Category filter pills */}
-      <div style={{ marginBottom: 20 }}>
+      {/* One glass bar (approved Dec 12); category pills lock under it. */}
+      <TabPageHeader bleed={20} gutter={20} title="Contacts" actions={<BarAddButton onClick={() => setShowAdd(true)} label="Add contact" />}>
         <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4, alignItems: "center" }}>
           {[null, ...availableTags].map(tag => {
             const isActive = filterTag === tag
@@ -195,7 +178,8 @@ export default function ContactsPage() {
             Edit
           </button>
         </div>
-      </div>
+      </TabPageHeader>
+      <div style={{ height: 20 }} />
 
       {/* Add contact form */}
       {showAdd && (

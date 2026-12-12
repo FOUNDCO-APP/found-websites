@@ -1,3 +1,4 @@
+import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 import { requireDashboardAccess } from "@/lib/auth/getAuthUser"
 import { getCompany, requireOwnerAccess } from "@/lib/dashboard/getCompany"
 import { redirect } from "next/navigation"
@@ -300,10 +301,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const showUpsellBanner = upgrade && activeAddonSum > 0 && totalMonthly >= (upgradePrice - 15)
 
   return (
-    <main style={{ padding: "28px 20px" }}>
-      <h1 style={{ margin: "0 0 24px", ...TYPE.largeTitle, color: "white" }}>
-        Billing &amp; Plan
-      </h1>
+    <main style={{ padding: "0 20px 28px" }}>
+      <TabPageHeader bleed={20} gutter={20} title="Plan & Billing" />
+      <div style={{ height: 20 }} />
 
       {addonAdded && (
         <div style={{ marginBottom: 20, borderRadius: 14, padding: "14px 18px", backgroundColor: `${GREEN}18`, border: `1px solid ${GREEN}35` }}>
