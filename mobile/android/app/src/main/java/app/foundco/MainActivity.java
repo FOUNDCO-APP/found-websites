@@ -5,7 +5,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
-import android.util.Log;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.WebView;
@@ -37,27 +36,8 @@ public class MainActivity extends BridgeActivity {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
 
         // The still launch screen (Found Black + FOUND wordmark) hands over to the animated
-        // opening screen, which draws the wordmark at exactly the launch screen's size.
-        SplashScreen splash = SplashScreen.installSplashScreen(this);
-        splash.setOnExitAnimationListener(provider -> {
-            View icon = provider.getIconView();
-            if (openingScreen != null && icon != null && icon.getWidth() > 0) {
-                // The wordmark is 60% of the launch icon image (res/drawable-*/splash_wordmark.png).
-                openingScreen.setWordmarkWidth(icon.getWidth() * 0.6f);
-                int[] at = new int[2];
-                icon.getLocationOnScreen(at);
-                int[] ov = new int[2];
-                openingScreen.getLocationOnScreen(ov);
-                Log.d("FoundCo", "launch icon " + icon.getWidth() + "x" + icon.getHeight() + " at " + at[0] + "," + at[1]
-                    + " class " + icon.getClass().getName()
-                    + " drawable " + (icon instanceof android.widget.ImageView && ((android.widget.ImageView) icon).getDrawable() != null
-                        ? ((android.widget.ImageView) icon).getDrawable().getBounds().toString() : "-")
-                    + " screen " + getResources().getDisplayMetrics().widthPixels + "x" + getResources().getDisplayMetrics().heightPixels
-                    + " density " + getResources().getDisplayMetrics().density
-                    + " overlay " + openingScreen.getWidth() + "x" + openingScreen.getHeight() + " at " + ov[0] + "," + ov[1]);
-            }
-            provider.remove();
-        });
+        // opening screen, which draws the wordmark at the same size and place.
+        SplashScreen.installSplashScreen(this);
 
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);

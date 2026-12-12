@@ -38,6 +38,8 @@ final class FoundOpeningView extends android.view.View {
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint wordmarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF wordmarkRect = new RectF();
+    private final int[] onScreen = new int[2];
+    private final int[] rootOnScreen = new int[2];
     private final boolean animate;
     private final TimeAnimator ticker = new TimeAnimator();
     private float wordmarkWidth;
@@ -49,18 +51,14 @@ final class FoundOpeningView extends android.view.View {
         setClickable(true);
         setContentDescription("Loading FoundCo");
         wordmark = BitmapFactory.decodeResource(getResources(), R.drawable.found_wordmark);
-        // Matches the launch screen until MainActivity measures the real launch icon.
-        wordmarkWidth = 150f * getResources().getDisplayMetrics().density;
+        // Same size as on the launch screen: 60% of Android's 288dp launch icon
+        // (res/drawable-*/splash_wordmark.png), measured on the emulator.
+        wordmarkWidth = 0.6f * 288f * getResources().getDisplayMetrics().density;
         animate = ValueAnimator.areAnimatorsEnabled();
         ticker.setTimeListener((animation, totalTime, deltaTime) -> {
             seconds = totalTime / 1000f;
             invalidate();
         });
-    }
-
-    void setWordmarkWidth(float px) {
-        wordmarkWidth = px;
-        invalidate();
     }
 
     @Override
@@ -77,9 +75,16 @@ final class FoundOpeningView extends android.view.View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        float w = getWidth();
-        float h = getHeight();
+        // Lay everything out on the whole screen (like the launch screen), even if this
+        // view starts below the status bar.
+        android.view.View root = getRootView();
+        float w = root.getWidth();
+        float h = root.getHeight();
         if (w <= 0 || h <= 0) return;
+        getLocationOnScreen(onScreen);
+        root.getLocationOnScreen(rootOnScreen);
+        canvas.save();
+        canvas.translate(rootOnScreen[0] - onScreen[0], rootOnScreen[1] - onScreen[1]);
 
         for (int i = 0; i < GLOWS.length; i++) {
             float[] g = GLOWS[i];
@@ -105,6 +110,7 @@ final class FoundOpeningView extends android.view.View {
             wordmarkPaint.setAlpha(Math.round(255 * (1f - 0.08f * breathe)));
             canvas.drawBitmap(wordmark, null, wordmarkRect, wordmarkPaint);
         }
+        canvas.restore();
     }
 
     /** 0 → 1 → 0 over two periods, like an auto-reversing animation. */
