@@ -5,6 +5,11 @@
 - Dock names come from the industry name list: Estimate Requests shows as "Requests" in the dock (the hidden "Leads" swap is gone). Naming rule added to DESIGN_DECISIONS.
 
 
+
+## December 12, 2026 - More: "Edit" renamed "Edit Dock"
+
+- Shawn found "Edit" unclear on his iPhone. Team round, approved: the More bar button now reads "Edit Dock". Checked at iPhone SE width: 38px clear of the "More" title. Not viewed on an iPhone.
+
 ## December 12, 2026 - More: "Edit" opens Organize Dock
 
 - Approved team round (Jony leading): green "Edit" at the top left of the More bar opens Organize Dock, like iOS's own More tab; the Organize Dock row is removed so it can never be buried below the dock.
