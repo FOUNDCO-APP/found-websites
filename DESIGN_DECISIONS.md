@@ -1,3 +1,10 @@
+## December 12 — Standard inner-page frame (Approved by Shawn, mockups D1–D4)
+
+- Every inner page: back arrow left, centered title, optional single action right, pinned at the top. The FOUND / business / gear bar hides on inner pages.
+- One main action, pinned at the bottom in Signal Green.
+- Notes and Share are full pages, never slide-ups. Share never shows the raw link; it shows what the customer will see.
+- Estimates show a "Build with AI · Coming soon" card until the photo-to-estimate AI exists.
+
 ## December 12 — Projects screens: one next step, plain rows (Approved by Shawn)
 
 Shawn reviewed mockups A, B and a combined version C and approved C:

@@ -210,6 +210,9 @@ async function DashboardChrome({ children }: { children: React.ReactNode }) {
       />
 
       <style>{`
+        html.found-hide-app-header .found-dashboard-header {
+          display: none !important;
+        }
         @media (min-width: 768px) {
           .found-dashboard-main {
             margin-left: 220px;

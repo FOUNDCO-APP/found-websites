@@ -1,5 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
 
+## December 12 — Inner pages rebuilt (D1–D4, approved by Shawn)
+
+- Built on branch `claude/site-customers-billing-kt9xt0`, draft PR pending Shawn's merge approval.
+- D1: shared back bar (`InnerPageBar`): back arrow, centered title, one action on the right. The FOUND/gear bar hides on these pages. Used on the project page (share icon on the right, tap name to rename).
+- D2: Notes is a full page; Back saves changes; "Save notes" at the bottom.
+- D3: New and edit estimate: back arrow instead of X, customer as one row with Edit, one "Review & send" button, "Build with AI · Coming soon" card (display only).
+- D4: Share is a full "Show off your work" page with a preview card, no raw link, "Send to customer" and "Copy link".
+- Future (Shawn): paid AI that reads a photo and pre-fills a priced estimate. Not scoped yet.
+- Verified: TypeScript and production build. Not viewed in a browser or on an iPhone.
+- Shawn's test after merge: open a project; the top bar shows a back arrow and the name, no FOUND bar. Tap Notes, type, tap back: notes saved. Tap the share icon: "Show off your work" page, tap Send. Tap Estimate: back arrow, AI coming-soon card, "Review & send".
+
 ## December 12 — Test sites load again (404 fix) + page-frame redesign approved
 
 - Shawn's iPhone test of the Projects screens: share link and Audio Pro's homepage gave "404 page not found".
@@ -7,6 +18,8 @@
 - Fix: test businesses' pages load again. Still blocked: Google (noindex + sitemap now also check `account_kind = test`), test-business form submissions (`actions/leads.ts`) and their lead/reservation emails (`emailLog.ts`). Paying clients unaffected.
 - Team round (Steve/Jony leading, all role views written by one assistant), approved by Shawn: one standard inner-page frame (fixed top bar: back arrow + centered title, FOUND/gear bar hidden on inner pages, one bottom action); Notes becomes a full page; Build Estimate cleaned onto that frame; Share becomes a full "Send to customer" page with a preview card and no raw link. Mockups first, then build.
 - Shawn's test after merge: open audiopro.foundco.app and the shared project link; both should load. Contact forms on test sites still say the form is unavailable (intended).
+- Follow-up: the 404 persisted because the December 5 database rules (row-level security on `companies` and `website_config`) also hid test businesses. Shawn approved changing them; Shawn connected the FOUND Supabase organization to the Supabase plugin and migration `public_can_view_test_tenant_pages` was applied to FOUNDCO APP (mmctzloztgkbqvofmkou). Verified as the anonymous role: Audio Pro's company and website settings are readable; public bookings insert and direct photo reads are still denied. Lead/contact rules untouched. Page load on iPhone not yet confirmed by Shawn.
+- Supabase plugin now sees the FOUND organization: FOUNDCO APP (live) and FoundCo iPhone Test (sqzqhznqpmpjohejkpus, created Dec 11, purpose unverified; leave alone).
 
 ## December 12 — Projects screens redesigned (mockup C, website)
 
