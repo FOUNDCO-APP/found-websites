@@ -20,6 +20,8 @@ export type DashboardUploadOptions = {
   previousResumeInfo?: ResumableMediaResumeInfo | null
   onResumeInfo?: (info: ResumableMediaResumeInfo | null) => Promise<void> | void
   onProgress?: (progress: MediaUploadProgress) => void
+  /** FoundCo iPhone app: send the bytes with iPhone's background upload instead of the web page. */
+  nativeUpload?: (signedUrl: string, contentType: string) => Promise<{ status: number }>
 }
 export type MediaUploadProgress = { bytesUploaded: number; bytesTotal: number; stage: "transferring" | "finalizing" }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -123,6 +125,7 @@ export function createDashboardUploadSession(file: File | Blob, supplied: Dashbo
     accountId: supplied.accountId,
     resumable: supplied.resumable === true,
   })
+  const nativeUpload = supplied.nativeUpload
   if (!UUID.test(options.uploadId)) throw new DashboardUploadError("validation")
   const mimeType = file.type || "application/octet-stream"
   const metadata = { upload_id: options.uploadId, file_name: options.fileName,
@@ -173,8 +176,8 @@ export function createDashboardUploadSession(file: File | Blob, supplied: Dashbo
     }
     // Leave room for multipart overhead beneath Vercel's 4.5 MB body limit.
     // TUS chunks go directly to storage; its 6 MiB chunk size is not a minimum.
-    const useResumable = options.resumable && (isVideoMedia(options.fileName, mimeType) || file.size >= 4 * 1024 * 1024)
-    if (!isVideoMedia(options.fileName, mimeType) && !useResumable) {
+    const useResumable = !nativeUpload && options.resumable && (isVideoMedia(options.fileName, mimeType) || file.size >= 4 * 1024 * 1024)
+    if (!nativeUpload && !isVideoMedia(options.fileName, mimeType) && !useResumable) {
       const form = new FormData()
       form.append("file", file, options.fileName)
       form.append("upload_id", options.uploadId)
@@ -221,6 +224,19 @@ export function createDashboardUploadSession(file: File | Blob, supplied: Dashbo
             // tab. Reconcile on the next bounded queue attempt before new bytes.
             if (error.code === "conflict" || error.retryable) throw new DashboardUploadError("transient")
             throw new DashboardUploadError("validation")
+          }
+          transfer.uploaded = true
+        } else if (nativeUpload) {
+          // FoundCo iPhone app: iPhone sends the file from its own folder with a background
+          // upload. If the app is closed first, the bytes still arrive and the next attempt's
+          // reconcile step finds them in storage and records the photo.
+          supplied.onProgress?.({ bytesUploaded: 0, bytesTotal: file.size, stage: "transferring" })
+          const sent = await nativeUpload(transfer.signedUrl!, mimeType)
+          if (sent.status < 200 || sent.status >= 300) {
+            if (sent.status === 0) throw new DashboardUploadError("connection")
+            if (sent.status === 401 || sent.status === 403) throw new DashboardUploadError("transient")
+            if (sent.status === 413) throw new DashboardUploadError("size")
+            throw new DashboardUploadError("transient")
           }
           transfer.uploaded = true
         } else {

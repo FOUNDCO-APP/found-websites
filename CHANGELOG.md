@@ -1,3 +1,7 @@
+## December 13, 2026 — No-signal saving for photos and videos (iPhone app)
+
+- Camera shots stay in the app's own folder until the cloud has them and upload with iPhone's background upload, even with the app closed. Recovered on next open; never uploaded twice. Needs an Xcode Cloud build; not tested on an iPhone.
+
 ## December 13, 2026 — Photos grid like iPhone Photos
 
 - Server-made previews for every photo and video (on upload + every 10 minutes for older ones). Grid rebuilt: small squares, pinch to resize, actions moved into the opened photo. New captures appear quietly while saving. Not viewed on an iPhone.

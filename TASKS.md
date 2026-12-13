@@ -4,7 +4,8 @@
 
 - [x] Camera thumbnail opens review (PR #64, needs app build).
 - [x] Still pictures for videos in every grid; new captures show from the phone while uploading.
-- [ ] Lasting on-phone copy with background cloud sync (iCloud style): own review first (storage limit, clean-up rule).
+- [x] No-signal saving for photos and videos in the iPhone app (built Dec 13; test after the app build).
+- [ ] No-signal saving for estimates.
 - [ ] Send the same instructions to the Android conversation once the iPhone side is confirmed.
 - [x] Photos grid like iPhone Photos: server previews for all businesses, pinch to resize, actions inside the photo.
 - [ ] Delete a photo's preview / video's still picture when it is deleted.

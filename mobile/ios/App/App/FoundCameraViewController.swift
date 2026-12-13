@@ -18,8 +18,19 @@ final class FoundCameraViewController: UIViewController {
     /// Videos stop just under the upload limit (Found storage takes 50 MB per file).
     static let maxVideoBytes: Int64 = 48 * 1024 * 1024
 
+    /// Captures live in the app's own folder (not temporary storage iPhone may clear) until
+    /// the dashboard confirms the cloud has them. Not backed up to iCloud: the cloud copy is the backup.
     static var captureDirectory: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("FoundCamera", isDirectory: true)
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        var folder = base.appendingPathComponent("FoundCaptures", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: folder.path) {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? folder.setResourceValues(values)
+        }
+        return folder
     }
 
     static func requestAccess(_ completion: @escaping (Bool) -> Void) {
