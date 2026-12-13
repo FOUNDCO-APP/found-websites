@@ -61,6 +61,12 @@ CAMERA_OK=1
 grep -q "FoundCamera: photo saved" "$OUT/logcat-camera.txt" || { echo "Camera check: no photo saved"; CAMERA_OK=0; }
 grep -q "FoundCamera: video saved" "$OUT/logcat-camera.txt" || { echo "Camera check: no video saved"; CAMERA_OK=0; }
 grep -q "FoundCamera: finished count=2" "$OUT/logcat-camera.txt" || { echo "Camera check: did not close with 2 captures"; CAMERA_OK=0; }
+# The picture must be full width, like the iPhone camera (no black bars at the sides).
+grep -q "FoundCamera: preview " "$OUT/logcat-camera.txt" || { echo "Camera check: no preview size logged"; CAMERA_OK=0; }
+if grep -oE "FoundCamera: preview [0-9]+x[0-9]+ screen [0-9]+x[0-9]+" "$OUT/logcat-camera.txt" \
+    | awk '{ split($3, p, "x"); split($5, s, "x"); if (p[1] != s[1]) bad = 1 } END { exit !bad }'; then
+  echo "Camera check: picture is narrower than the screen"; CAMERA_OK=0
+fi
 if grep -E "FATAL EXCEPTION|AndroidRuntime: (FATAL|Process: app.foundco)" "$OUT/logcat.txt"; then
   echo "The app crashed"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -60
   exit 1

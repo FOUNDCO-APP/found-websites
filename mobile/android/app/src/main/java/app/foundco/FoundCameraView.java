@@ -1284,17 +1284,28 @@ final class FoundCameraView extends FrameLayout {
         int areaTop = insetTop;
         int available = Math.max(0, dockTop - areaTop);
 
-        // Video is always 16:9. The shape wins over full width, so short phones letterbox at the
-        // sides instead of hiding part of the saved frame.
+        // Video is always 16:9. Like the iPhone, the picture is full width: it sits centered
+        // between the top safe area and the dock when it fits, and otherwise rises into the
+        // (hidden) status bar area with the top buttons floating over it. Nothing goes under the
+        // dock, so the whole saved frame stays visible. Only a phone too short even for that
+        // letterboxes at the sides.
         float ratio = mode == Mode.VIDEO ? Aspect.WIDE.longOverShort : aspect.longOverShort;
         int previewWidth = width;
         int previewHeight = Math.round(width * ratio);
-        if (previewHeight > available) {
-            previewHeight = available;
-            previewWidth = Math.round(available / ratio);
+        int previewTop;
+        if (previewHeight <= available) {
+            previewTop = areaTop + (available - previewHeight) / 2;
+        } else if (previewHeight <= dockTop) {
+            previewTop = dockTop - previewHeight;
+        } else {
+            previewHeight = Math.max(0, dockTop);
+            previewWidth = Math.round(previewHeight / ratio);
+            previewTop = 0;
         }
-        int previewTop = areaTop + (available - previewHeight) / 2;
         LayoutParams frame = (LayoutParams) previewFrame.getLayoutParams();
+        if (frame.width != previewWidth || frame.height != previewHeight) {
+            Log.i(TAG, "preview " + previewWidth + "x" + previewHeight + " screen " + width + "x" + height);
+        }
         frame.width = previewWidth;
         frame.height = previewHeight;
         frame.leftMargin = (width - previewWidth) / 2;
