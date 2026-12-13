@@ -174,12 +174,12 @@ public class FoundCameraPlugin: CAPPlugin, CAPBridgedPlugin {
                 let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
                 let size = (attributes?[.size] as? NSNumber)?.intValue ?? 0
                 guard size > 0 else { continue }
+                // Only finished captures have a note beside them (a video still recording does not).
+                guard let json = try? Data(contentsOf: URL(fileURLWithPath: url.path + ".json")),
+                      let sidecar = try? JSONSerialization.jsonObject(with: json) as? [String: Any] else { continue }
                 var info: [String: Any] = ["path": url.path, "fileName": name, "mimeType": Self.mimeType(for: url), "size": size, "durable": true]
                 if let created = attributes?[.creationDate] as? Date { info["createdAt"] = Int(created.timeIntervalSince1970 * 1000) }
-                if let json = try? Data(contentsOf: URL(fileURLWithPath: url.path + ".json")),
-                   let sidecar = try? JSONSerialization.jsonObject(with: json) as? [String: Any] {
-                    for (key, value) in sidecar { info[key] = value }
-                }
+                for (key, value) in sidecar { info[key] = value }
                 if let web = self?.bridge?.portablePath(fromLocalURL: url) { info["webPath"] = web.absoluteString }
                 files.append(info)
             }
@@ -201,7 +201,7 @@ public class FoundCameraPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let contentType = call.getString("contentType") ?? Self.mimeType(for: file)
-        FoundBackgroundUploader.shared.upload(file: file, to: url, contentType: contentType, key: file.path) { status in
+        FoundBackgroundUploader.shared.upload(file: file, to: url, contentType: contentType, key: file.lastPathComponent) { status in
             call.resolve(["status": status])
         }
     }
@@ -248,7 +248,10 @@ final class FoundBackgroundUploader: NSObject, URLSessionDataDelegate {
         session.getAllTasks { [weak self] tasks in
             guard let self = self else { return }
             // Still sending from an earlier try (maybe before the app was closed): wait for that one.
-            if tasks.contains(where: { $0.taskDescription == key && $0.state == .running }) { return }
+            if let earlier = tasks.first(where: { $0.taskDescription == key && ($0.state == .running || $0.state == .suspended) }) {
+                if earlier.state == .suspended { earlier.resume() }
+                return
+            }
             var request = URLRequest(url: url)
             request.httpMethod = "PUT"
             request.setValue(contentType, forHTTPHeaderField: "Content-Type")
