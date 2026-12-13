@@ -39,9 +39,32 @@ adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActi
 adb shell svc wifi enable; adb shell svc data enable
 
 adb logcat -d > "$OUT/logcat.txt"
+
+# FoundCo camera (simulated camera): photo with the volume button, switch to video by swiping,
+# record a few seconds, then close with Back. The test copy opens the camera directly.
+adb shell pm grant app.foundco android.permission.CAMERA
+adb shell pm grant app.foundco android.permission.RECORD_AUDIO
+adb shell am force-stop app.foundco
+adb logcat -c
+adb shell am start -n app.foundco/.MainActivity --ez found_camera_check true
+sleep 14; shot 5-camera-photo
+adb shell input keyevent KEYCODE_VOLUME_DOWN; sleep 5; shot 6-after-photo
+SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
+adb shell input swipe $((W / 6)) $((H / 3)) $((W * 5 / 6)) $((H / 3)) 120; sleep 6; shot 7-camera-video
+adb shell input keyevent KEYCODE_VOLUME_DOWN; sleep 4; shot 8-recording
+adb shell input keyevent KEYCODE_VOLUME_DOWN; sleep 6; shot 9-after-video
+adb shell input keyevent KEYCODE_BACK; sleep 5; shot 10-closed
+adb logcat -d > "$OUT/logcat-camera.txt"
+grep -E "FoundCamera|CameraX|AndroidRuntime" "$OUT/logcat-camera.txt" | grep -vE "^.{0,40}V " | tail -80
+cat "$OUT/logcat-camera.txt" >> "$OUT/logcat.txt"
+CAMERA_OK=1
+grep -q "FoundCamera: photo saved" "$OUT/logcat-camera.txt" || { echo "Camera check: no photo saved"; CAMERA_OK=0; }
+grep -q "FoundCamera: video saved" "$OUT/logcat-camera.txt" || { echo "Camera check: no video saved"; CAMERA_OK=0; }
+grep -q "FoundCamera: finished count=2" "$OUT/logcat-camera.txt" || { echo "Camera check: did not close with 2 captures"; CAMERA_OK=0; }
 if grep -E "FATAL EXCEPTION|AndroidRuntime: (FATAL|Process: app.foundco)" "$OUT/logcat.txt"; then
   echo "The app crashed"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -60
   exit 1
 fi
 grep -E "FoundCo|Capacitor|foundco" "$OUT/logcat.txt" | grep -vE "Sandboxed|webview_apk" | tail -60
+if [ "$CAMERA_OK" != 1 ]; then echo "Camera check failed"; exit 1; fi
 echo "Emulator check finished"

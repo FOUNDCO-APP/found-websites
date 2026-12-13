@@ -4,6 +4,7 @@ import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -15,6 +16,7 @@ import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginHandle;
 import com.getcapacitor.WebViewListener;
 
 /**
@@ -39,12 +41,42 @@ public class MainActivity extends BridgeActivity {
         // opening screen, which draws the wordmark at the same size and place.
         SplashScreen.installSplashScreen(this);
 
+        // FoundCo's own camera (the dashboard looks for "FoundCamera", like in the iPhone app).
+        registerPlugin(FoundCameraPlugin.class);
+
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 
         showOpeningScreen();
         handleBackButton();
         useLightSystemBarIcons();
+        openCameraForEmulatorCheck();
+    }
+
+    /** While the camera is open, the volume buttons take the picture. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        FoundCameraPlugin camera = cameraPlugin();
+        if (camera != null && camera.handleVolumeKey(event)) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    private FoundCameraPlugin cameraPlugin() {
+        if (bridge == null) return null;
+        PluginHandle handle = bridge.getPlugin("FoundCamera");
+        return handle != null && handle.getInstance() instanceof FoundCameraPlugin ? (FoundCameraPlugin) handle.getInstance() : null;
+    }
+
+    /**
+     * GitHub emulator check only: the installable test copy (never the Google Play build) can
+     * open the camera directly, since the test can't sign in to the dashboard.
+     */
+    private void openCameraForEmulatorCheck() {
+        if (!BuildConfig.CAMERA_CHECK || !getIntent().getBooleanExtra("found_camera_check", false)) return;
+        handler.postDelayed(() -> {
+            FoundCameraPlugin camera = cameraPlugin();
+            if (camera != null) camera.openForCheck();
+        }, 3000);
     }
 
     @Override

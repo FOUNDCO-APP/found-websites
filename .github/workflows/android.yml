@@ -115,6 +115,8 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: false
+          # Default emulator options plus a simulated camera on both sides, for the camera check.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           script: bash .github/scripts/android-emulator-check.sh mobile/android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
