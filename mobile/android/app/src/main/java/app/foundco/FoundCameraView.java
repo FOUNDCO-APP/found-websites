@@ -141,7 +141,8 @@ final class FoundCameraView extends FrameLayout {
         }
     }
 
-    private static final int YELLOW = Color.rgb(255, 204, 0);
+    // Apple Camera's yellow (#FFD60A), the same as the iPhone app.
+    private static final int YELLOW = Color.rgb(255, 214, 10);
     private static final int RED = Color.rgb(255, 59, 48);
     private static final int SELECTED_SEGMENT = Color.argb(41, 255, 255, 255);
 
@@ -313,11 +314,13 @@ final class FoundCameraView extends FrameLayout {
         timerLabel.setVisibility(GONE);
         addView(timerLabel, new LayoutParams(LayoutParams.WRAP_CONTENT, dp(28), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
-        doneButton = label("Done", 17, YELLOW, true);
+        // White "Done" on a dark see-through pill, like the iPhone app.
+        doneButton = label("Done", 17, Color.WHITE, true);
         doneButton.setGravity(Gravity.CENTER);
-        doneButton.setPadding(dp(8), 0, dp(8), 0);
+        doneButton.setBackground(rounded(Color.argb(115, 0, 0, 0), dp(16)));
+        doneButton.setPadding(dp(14), 0, dp(14), 0);
         doneButton.setOnClickListener(v -> finish());
-        addView(doneButton, new LayoutParams(LayoutParams.WRAP_CONTENT, dp(44), Gravity.TOP | Gravity.RIGHT));
+        addView(doneButton, new LayoutParams(LayoutParams.WRAP_CONTENT, dp(32), Gravity.TOP | Gravity.RIGHT));
 
         // Zoom stops float above the shutter; only the selected stop gets a dark circle.
         zoomRow = new LinearLayout(activity);
@@ -409,7 +412,7 @@ final class FoundCameraView extends FrameLayout {
         });
 
         // Floating controls stay readable over any picture.
-        for (TextView view : new TextView[] { aspectButton, doneButton, destinationPill }) {
+        for (TextView view : new TextView[] { aspectButton, destinationPill }) {
             view.setShadowLayer(dp(4), 0, 0, Color.argb(160, 0, 0, 0));
         }
 
@@ -1251,7 +1254,10 @@ final class FoundCameraView extends FrameLayout {
         float target = turned == 0 ? 0 : turned == 90 ? -90 : turned == 180 ? 180 : 90;
         iconAngle = target;
         List<View> views = new ArrayList<>();
+        // Each turns in place around its own center; VIDEO | PHOTO stays flat.
         views.add(flashButton);
+        views.add(aspectButton);
+        views.add(doneButton);
         views.add(flipButton);
         views.add(thumbnailButton);
         views.addAll(zoomButtons);
@@ -1334,13 +1340,15 @@ final class FoundCameraView extends FrameLayout {
 
         // Top controls: a 48dp row at the top of the screen, clear of the camera hole, and never
         // lower than the top of the picture (like the iPhone, they float over the picture's top edge).
-        int barTop = Math.min(insetTop, Math.max(cutoutTop, previewTop)) + dp(4);
+        // The row sits low enough (like the iPhone, 18) that the wide Done pill, turned sideways,
+        // still clears the top edge; every button shares one center line, barTop + 24dp.
+        int barTop = Math.min(insetTop, Math.max(cutoutTop, previewTop)) + dp(18);
         if (frameChanged) {
             Log.i(TAG, "controls gap " + Math.round((barTop - previewTop) / getResources().getDisplayMetrics().density) + "dp");
         }
         place(flashButton, dp(12), barTop + dp(2), 0);
         place(aspectButton, dp(60), barTop + dp(11), 0);
-        place(doneButton, 0, barTop + dp(2), dp(8));
+        place(doneButton, 0, barTop + dp(8), dp(12));
         place(destinationPill, 0, barTop + dp(9), 0);
         destinationPill.setMaxWidth(Math.max(dp(80), width - dp(240)));
         place(timerLabel, 0, barTop + dp(10), 0);
