@@ -1,3 +1,7 @@
+## December 13 — Android app: FoundCo's own camera
+
+- Native Android camera (CameraX) matching the iPhone camera, exposed as the same `FoundCamera` plugin so the dashboard needs no change. Emulator check now opens the camera in a test-only copy and takes a photo and a video.
+
 ## December 12 — FoundCo Android app
 
 - New Capacitor Android app (`mobile/android`, package `app.foundco`) that opens my.foundco.app with the same launch and animated opening screen, offline page and website camera as the iPhone app. GitHub workflow builds the Google Play .aab and checks the app on an emulator.

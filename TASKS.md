@@ -3,7 +3,12 @@
 ## December 12 — FoundCo Android app (Google Play)
 
 - [x] Android app in `mobile/android` (opens my.foundco.app, same opening screen and offline page, website camera); GitHub builds the .aab and runs an emulator check.
-- [ ] Shawn: add the 4 upload-key secrets in GitHub, run the Android app workflow, upload the .aab to Play Console internal testing.
+- [x] Shawn: add the 4 upload-key secrets in GitHub (done Dec 12); signed build #7 downloaded.
+- [ ] Shawn: upload build #7 to Play Console internal testing; add Carlos's Gmail as a tester when he replies.
+- [x] Found's own Android camera (matches iPhone; approved Dec 13); emulator check passes photo + video.
+- [ ] Upload the camera build as the next internal release after Carlos checks #7; real-phone camera test (shapes, video sound, flip, zoom, sideways, flash).
+- [ ] Buy an inexpensive Android phone for testing (team suggestion; also for Mambo Studio).
+- [ ] Later, separate team round: camera improvements for both phones (e.g. note on a photo right after taking it).
 - [ ] Test on a real Android phone: opening screen, sign in, business switcher, camera photo + video, library upload, offline screen, Back button.
 - [ ] Decide in-app plan payments for Google Play together with the Apple decision (plan screens untouched for now).
 - [ ] Before public release: Play Console app content (privacy policy, data safety, reviewer login), store screenshots.

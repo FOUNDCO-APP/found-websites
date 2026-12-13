@@ -408,8 +408,8 @@ final class FoundCameraView extends FrameLayout {
         });
 
         // Floating controls stay readable over any picture.
-        for (TextView view : new TextView[] { aspectButton, doneButton }) {
-            view.setShadowLayer(dp(4), 0, 0, Color.argb(115, 0, 0, 0));
+        for (TextView view : new TextView[] { aspectButton, doneButton, destinationPill }) {
+            view.setShadowLayer(dp(4), 0, 0, Color.argb(160, 0, 0, 0));
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(this, (view, insets) -> {

@@ -62,8 +62,18 @@ What it has:
   light, wordmark breathing) that fades out (0.45 s) as soon as the first page has loaded; never longer than 8 s.
   With Android's "Remove animations" setting nothing moves. Code: `MainActivity.java`, `FoundOpeningView.java`.
 - Offline page with Try again (`www/offline.html`, same as iPhone).
-- Camera: the website camera (photo and video with sound). Camera and microphone permissions are in
-  `AndroidManifest.xml`; Android asks the first time. The native FoundCo camera is iPhone only for now.
+- Camera: FoundCo's own camera, the Android twin of the iPhone camera (`FoundCameraPlugin.java`,
+  `FoundCameraView.java`, `ShutterView.java`, on Google's CameraX). Same plugin name (`FoundCamera`), methods and
+  events as iPhone, so the dashboard uses it without changes. Same layout: flash (flashlight in video), 16:9 / 4:3 /
+  1:1 (opens at 16:9; HD / 4K in video where supported), job name, Done; zoom stops above the shutter (.5 only when
+  the phone lets apps use its ultra-wide lens, 1, 2 on the back camera); black dock with thumbnail, VIDEO | PHOTO,
+  flip. Tap to focus, hold for AE/AF lock, pinch to zoom, swipe for modes, volume buttons take the picture,
+  vibration, Back works like Done. Photos ~12 MP JPEG (other shapes are a centered crop, EXIF orientation kept),
+  selfies unmirrored. Videos 1080p MP4 (H.264), sound when the microphone is allowed, stop just under 48 MB.
+  The camera sits on top of the dashboard in the same screen, so the dashboard keeps saving captures while it's
+  open. Android asks for the camera the first time, and for the microphone the first time Video is chosen.
+  If the camera can't start, the dashboard falls back to the website camera.
+- Vibration in Organize Dock (Capacitor Haptics, same as iPhone).
 - Android's Back button goes back inside the dashboard; on the first page it leaves the app.
 - Phone portrait only, white status bar icons, the same `FoundCoApp/1` user agent (hides Add to Home Screen).
 - Plan and payment screens are unchanged (in-app payment for plans is still being decided).
@@ -72,7 +82,9 @@ What it has:
 
 GitHub builds it (`.github/workflows/android.yml`) whenever `mobile/` changes, or by hand:
 GitHub > Actions > **Android app** > Run workflow. Each build also starts the app on an Android emulator and
-checks the opening screen, the dashboard and the offline page (screenshots are attached to the run).
+checks the opening screen, the dashboard, the offline page and the camera (a test copy opens the camera directly
+on the emulator's simulated camera, takes a photo and a short video, and closes; screenshots are attached to the run).
+The test switch exists only in that test copy, never in the Google Play file.
 
 1. Open the finished run in GitHub > Actions > Android app.
 2. Under **Artifacts**, download `FoundCo-android-<number>` and unzip it: `FoundCo-android-<number>.aab`.

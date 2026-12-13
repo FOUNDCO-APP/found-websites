@@ -1,4 +1,13 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Android app: FoundCo's own camera (approved by Shawn, version 8+)
+
+- Upload key secrets added by Shawn; signed build #7 (website camera) downloaded. Carlos (Divine Remodel, Android owner) asked by text to be the first tester; waiting on his Gmail. Shawn has no Android phone; team suggests buying an inexpensive one.
+- Team round (role views written by one assistant), with CompanyCam and Android camera research: options were keep the website camera, hand off to the phone's camera app, or build Found's own. Shawn approved the recommendation: Found's own Android camera matching the iPhone one (CameraX), version 7 to Carlos first, camera improvements for both phones as a later separate round.
+- Built: `FoundCameraPlugin.java`, `FoundCameraView.java`, `ShutterView.java`, camera icons. Same `FoundCamera` name/methods/events as iPhone, so no website change. Same layout and controls (flash/flashlight, 16:9/4:3/1:1, HD/4K where supported, job name, Done, zoom stops, VIDEO | PHOTO, flip, tap/hold focus, pinch, volume shutter, vibration); Back works like Done. Photos ~12 MP, videos 1080p MP4 under 48 MB. The camera covers the dashboard in the same screen so saving keeps running. If it can't start, the dashboard falls back to the website camera.
+- Organize Dock vibration: already in the Android build (Capacitor Haptics works on Android); not felt on a real phone yet.
+- Verified on the GitHub emulator (simulated camera): photo by volume button (16:9 crop 1044x1856), swipe to Video, 3 s recording (720p, the emulator's maximum), Back closes with 2 captures handed over, no crash. Not tested on a real phone: zoom lenses, flash, 4K, sound, focus feel, rotation.
+- Shawn's test: upload build #7 to internal testing for Carlos (sign-in, dock vibration, website camera). Then upload the newest build (camera) as the next release; Carlos opens Camera from a job: photo in each shape, video with sound, flip, zoom, turn the phone sideways, Done; check both appear in the job.
+
 ## December 12 — FoundCo Android app built (Google Play internal testing)
 
 - Shawn's request: Android version of the FoundCo app in `mobile/`, the same way as the iPhone app; Google Play account (Found Co Apps LLC) and the FoundCo listing already exist. Goal: a file to upload to internal testing. iPhone app, website and plan/payment screens left alone.
