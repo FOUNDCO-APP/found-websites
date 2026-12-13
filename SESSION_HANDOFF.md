@@ -3,6 +3,7 @@
 
 - Shawn's iPhone check (test business not activated): the white "Your site isn't live yet" bar sat at the top. On every page except Home it slid under the Dynamic Island and left an empty dark gap above the page bar (looked like a glitch). Its X hid it until the app restarted, so an unpaid site could look live.
 - Team round (role views by one assistant), approved: no X; a slim dark glass strip pinned just above the bottom tabs on every page, "Your site isn't live yet." + green Activate. Goes away only when the site is live. Paying clients never see it.
+- Follow-up (Shawn's iPhone check: classier, but felt cramped and low): strip row 52 -> 60px, side padding 20px, text and button centered in the taller row.
 - Bottom action bars and page padding move up with the strip (`html.found-not-live` grows `--found-dock-h`). On Organize Dock (no dock) it sits at the screen edge.
 - Website only, no app build. Verified: TypeScript and production build. Not viewed on an iPhone.
 - Shawn's test after merge: open a non-activated test business. Every page: no white bar at the top, no gap under the island; dark strip above the tabs with Activate, no X. Activate opens the payment sheet. A live business shows no strip.
