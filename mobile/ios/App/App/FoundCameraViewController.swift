@@ -706,14 +706,18 @@ final class FoundCameraViewController: UIViewController {
 
     @objc private func donePressed() { finish() }
 
-    private func finish() {
+    /// Like the iPhone Camera: the thumbnail opens the photos and videos just taken.
+    /// The website shows them once they are saved; its back arrow returns to this camera.
+    @objc private func thumbnailPressed() { finish(review: true) }
+
+    private func finish(review: Bool = false) {
         guard !finished else { return }
         finished = true
         if isRecording { stopRecording() }
         // Let photos and videos still being processed land before closing.
         waitForProcessors { [weak self] in
             guard let self = self else { return }
-            let result: [String: Any] = ["count": self.captureCount]
+            let result: [String: Any] = ["count": self.captureCount, "review": review]
             self.dismiss(animated: true) { self.onFinish?(result) }
         }
     }
@@ -1120,8 +1124,8 @@ final class FoundCameraViewController: UIViewController {
         thumbnailButton.layer.borderColor = UIColor(white: 1, alpha: 0.8).cgColor
         thumbnailButton.layer.borderWidth = 1.5
         thumbnailButton.isHidden = true
-        thumbnailButton.accessibilityLabel = "Finish and review photos"
-        thumbnailButton.addTarget(self, action: #selector(donePressed), for: .touchUpInside)
+        thumbnailButton.accessibilityLabel = "Review photos and videos"
+        thumbnailButton.addTarget(self, action: #selector(thumbnailPressed), for: .touchUpInside)
 
         shutterButton.accessibilityLabel = "Take photo"
         shutterButton.addTarget(self, action: #selector(shutterPressed), for: .touchUpInside)

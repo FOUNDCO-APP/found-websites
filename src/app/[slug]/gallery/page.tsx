@@ -143,8 +143,8 @@ export default async function GalleryPage({ params }: { params: Promise<{ slug: 
     // Publication is explicit; a schema/read failure must not expose hidden albums.
     albumsData = albumsQuery.error ? [] : albumsQuery.data ?? []
     const [albumPhotosResult, unsortedResult] = await Promise.all([
-      admin.from("company_photos").select("id, url, album_id").eq("company_id", company.id).not("album_id", "is", null).order("created_at", { ascending: true }),
-      admin.from("company_photos").select("id, url").eq("company_id", company.id).eq("in_gallery", true).is("album_id", null).order("created_at", { ascending: false }),
+      admin.from("company_photos").select("id, url, album_id, poster_url").eq("company_id", company.id).not("album_id", "is", null).order("created_at", { ascending: true }),
+      admin.from("company_photos").select("id, url, poster_url").eq("company_id", company.id).eq("in_gallery", true).is("album_id", null).order("created_at", { ascending: false }),
     ])
 
     // Group album photos by album_id
@@ -152,7 +152,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ slug: 
     for (const photo of albumPhotosResult.data ?? []) {
       if (!photo.album_id) continue
       if (!photosByAlbum.has(photo.album_id)) photosByAlbum.set(photo.album_id, [])
-      photosByAlbum.get(photo.album_id)!.push({ url: photo.url })
+      photosByAlbum.get(photo.album_id)!.push({ url: photo.url, posterUrl: photo.poster_url })
     }
 
     const albums = albumsData
@@ -173,7 +173,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ slug: 
       .filter(a => a.photoCount > 0)
 
     // Flat section: owner-managed gallery photos.
-    const flatPhotos: GalleryMedia[] = (unsortedResult.data ?? []).map(p => ({ url: p.url }))
+    const flatPhotos: GalleryMedia[] = (unsortedResult.data ?? []).map(p => ({ url: p.url, posterUrl: p.poster_url }))
 
     const hasContent = albums.length > 0 || flatPhotos.length > 0
     const hasStock = albums.some(album => album.stockCount > 0) || flatPhotos.some(photo => resolveStockPhoto(photo.url)) || Boolean(galleryHero && resolveStockPhoto(galleryHero))
@@ -272,7 +272,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ slug: 
   const [dashboardResult] = await Promise.all([
     admin
       .from("company_photos")
-      .select("id, url, album_id")
+      .select("id, url, album_id, poster_url")
       .eq("company_id", company.id)
       .eq("in_gallery", true)
       .order("created_at", { ascending: false }),
@@ -288,7 +288,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ slug: 
   }
   const ownerPhotos: GalleryMedia[] = galleryRows
     .filter(photo => !photo.album_id || publishedIds.has(photo.album_id))
-    .map(photo => ({ url: photo.url }))
+    .map(photo => ({ url: photo.url, posterUrl: photo.poster_url }))
   const stockPhotos = isGuard ? imgs : (company.website_config?.stock_images as string[] | null) ?? imgs
   const mediaPhotos: GalleryMedia[] = ownerPhotos.length
     ? ownerPhotos

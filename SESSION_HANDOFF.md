@@ -1,4 +1,17 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Camera review + still pictures for videos (approved by Shawn)
+
+- Shawn's iPhone check: tapping the camera's bottom-left thumbnail closed the camera instead of showing the new captures, and Audio Pro's Photos page looked broken (black or sliver tiles).
+- Cause of the Photos problem: every video tile played the full video from the cloud at once; iPhone can only play a few at a time.
+- Approved plan in three parts (team round; role views written by one assistant):
+  1. Thumbnail opens review of the new captures; the back arrow returns to the camera. (`FoundCameraViewController.swift`, `nativeCamera.ts`, `CameraSheet.tsx`; needs an Xcode Cloud build.)
+  2. Videos show a still picture in every grid (Photos, jobs, Edit My Site picker and page previews, public gallery and shared job pages). The video only plays when opened. A still is made from the phone's copy at upload; older videos get one made once in the background and saved. New captures show right away from the phone ("Saving to your account") while they upload.
+  3. Not built yet: a lasting on-phone copy that syncs to the cloud in the background (iCloud style). Needs its own review (storage limit and clean-up rule).
+- Database: `company_photos.poster_url` / `poster_path` added live (migration `company_photos_video_poster`). New route `POST /api/photos/poster`.
+- Public gallery shows the still only when one exists; otherwise unchanged. Deleting a video does not yet delete its still (small leftover file).
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge (website parts work right away; the thumbnail fix needs the new app build): open Audio Pro Photos: videos show still pictures, no black tiles. Take a photo and a video: they show at the top under "Saving to your account" until uploaded. In the camera, tap the bottom-left thumbnail: the review opens.
+
 ## December 13 — Camera: recording timer moves to the top when sideways (approved by Shawn)
 
 - Shawn's iPhone check: recording video sideways, the red timer stayed at the portrait top, unturned. Apple Camera turns it and puts it centered on the edge that is up.

@@ -7,6 +7,7 @@ import { resolveStockPhoto, type StockPhotoMetadata } from "@/lib/stockPhotoLibr
 export type GalleryMedia = {
   url: string
   mimeType?: string | null
+  posterUrl?: string | null
   isStock?: boolean
   thumbnailUrl?: string
   thumbnailSrcSet?: string
@@ -49,7 +50,7 @@ function StockPhotoCredits({ stock }: { stock: StockPhotoMetadata }) {
   )
 }
 
-function GridVideoTile({ src }: { src: string }) {
+function GridVideoTile({ src, poster }: { src: string; poster?: string | null }) {
   const [loaded, setLoaded] = useState(false)
   return (
     // Every other tile in this grid is forced to a 1:1 square crop
@@ -59,17 +60,23 @@ function GridVideoTile({ src }: { src: string }) {
     // treatment applied directly, or it renders at its natural (usually
     // landscape) shape and leaves a gap under itself.
     <div className="relative w-full" style={{ aspectRatio: "1", backgroundColor: "#111111" }}>
-      <video
-        src={src}
-        muted
-        autoPlay
-        loop
-        playsInline
-        preload="metadata"
-        onLoadedData={() => setLoaded(true)}
-        className="hover:opacity-90 transition-opacity duration-200"
-        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: loaded ? 1 : 0.4 }}
-      />
+      {poster ? (
+        // Still picture, like the iPhone Photos grid. The video only loads when opened.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={poster} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+      ) : (
+        <video
+          src={src}
+          muted
+          autoPlay
+          loop
+          playsInline
+          preload="metadata"
+          onLoadedData={() => setLoaded(true)}
+          className="hover:opacity-90 transition-opacity duration-200"
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: loaded ? 1 : 0.4 }}
+        />
+      )}
       <div
         className="absolute pointer-events-none flex items-center justify-center"
         style={{
@@ -138,7 +145,7 @@ export default function GalleryLightbox({ photos: rawPhotos, companyName, primar
                 aria-label={isVideo ? `View video ${i + 1}` : `View photo ${i + 1}`}
               >
                 {isVideo ? (
-                  <GridVideoTile src={media.url} />
+                  <GridVideoTile src={media.url} poster={media.posterUrl} />
                 ) : (
                   <img
                     src={media.thumbnailUrl ?? media.url}

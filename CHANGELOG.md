@@ -1,3 +1,7 @@
+## December 13, 2026 — Camera review and still video pictures
+
+- Camera thumbnail opens review of new captures (app build). Videos show still pictures in all grids instead of autoplaying; stills saved to `company_photos.poster_url`. New captures show from the phone while uploading. Not viewed on an iPhone.
+
 ## December 13, 2026 — Camera recording timer follows the phone sideways
 
 - iPhone camera: the video timer now turns with the phone and sits centered on the edge facing up when sideways (Apple Camera style). Needs an Xcode Cloud build; not viewed on an iPhone.

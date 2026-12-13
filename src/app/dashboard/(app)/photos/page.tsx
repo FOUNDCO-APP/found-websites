@@ -7,6 +7,8 @@ import { useSearchParams, useRouter } from "next/navigation"
 import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, albumLabelFor } from "@/lib/dashboard/typography"
 import CameraSheet, { type UploadedPhoto } from "@/components/dashboard/CameraSheet"
 import { isVideoMedia } from "@/lib/mediaKind"
+import VideoPreviewTile from "@/components/dashboard/VideoPreviewTile"
+import PendingCaptureTiles from "@/components/dashboard/PendingCaptureTiles"
 import { uploadDashboardMedia, ensureFreshSession } from "@/lib/uploadDashboardMedia"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
 import { normalizeAddressText } from "@/lib/addressNormalization"
@@ -30,6 +32,7 @@ type Photo = {
   created_at: string
   media_type?: "photo" | "video"
   mime_type?: string | null
+  poster_url?: string | null
 }
 
 type Album = {
@@ -1068,6 +1071,12 @@ function PhotosPageInner() {
   // there. Team-approved 2026-08-10.
   const filteredGallery = photoFilter === "favorites" ? galleryFavorites : gallery
 
+  // Captures still saving from this phone. Shown right away from the phone's copy.
+  const savedIds = new Set(photos.map(photo => photo.id))
+  const pendingCaptures = uploadStatus.queueRows
+    .filter(row => row.state !== "uploaded" && !(row.photo && savedIds.has(row.photo.id)))
+    .sort((a, b) => b.createdAt - a.createdAt)
+  const pendingForAlbum = activeAlbum ? pendingCaptures.filter(row => row.albumId === activeAlbum.id) : []
   const albumPhotos = activeAlbum
     ? photos.filter(p => p.album_id === activeAlbum.id)
     : []
@@ -1285,6 +1294,7 @@ function PhotosPageInner() {
             onShare={() => isPro ? setShareAlbum(activeAlbum) : setShowUpgrade(true)}
             onDelete={() => deleteAlbum(activeAlbum)}
           >
+            <PendingCaptureTiles captures={pendingForAlbum} gridColumns="repeat(2, minmax(0, 1fr))" />
             {albumPhotos.length > 0 && (
               <DateGroupedGrid
                 photos={albumPhotos}
@@ -1316,6 +1326,7 @@ function PhotosPageInner() {
           />
         ) : (
           <>
+          {view === "all" && photoFilter === "all" && <PendingCaptureTiles captures={pendingCaptures} />}
           <DateGroupedGrid
             photos={currentPhotos}
             onView={p => openLightroom(p, currentPhotos)}
@@ -2911,7 +2922,7 @@ function PhotoCard({ photo, onView, onFlag, onGallery, onPlace, destinations, on
         style={{ width: "100%", height: "100%", padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "block", WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }}
       >
         {isVideo ? (
-          <VideoPreviewTile src={photo.url} />
+          <VideoPreviewTile src={photo.url} poster={photo.poster_url} photoId={photo.id} />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -3252,7 +3263,7 @@ function PlacementSheet({ photo, assignedSlots, destinations, loading, placingSl
         <div style={{ marginBottom: 18 }}>
           <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 18, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)", marginBottom: 14 }}>
             {isVideoMedia(photo.url, photo.mime_type) ? (
-              <VideoPreviewTile src={photo.url} />
+              <VideoPreviewTile src={photo.url} poster={photo.poster_url} photoId={photo.id} />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photo.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
@@ -3316,29 +3327,6 @@ function PlacementSheet({ photo, assignedSlots, destinations, loading, placingSl
   )
 }
 
-function VideoPreviewTile({ src }: { src: string }) {
-  const [loaded, setLoaded] = useState(false)
-
-  return (
-    <div style={{ position: "relative", width: "100%", height: "100%", background: "radial-gradient(circle at 50% 35%, rgba(45,210,117,0.18), rgba(11,17,13,0.92) 58%, #070907 100%)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-      <video
-        src={src}
-        muted
-        autoPlay
-        loop
-        playsInline
-        preload="auto"
-        onLoadedData={() => setLoaded(true)}
-        onCanPlay={() => setLoaded(true)}
-        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: loaded ? 1 : 0.18, transition: "opacity 180ms ease" }}
-      />
-      <div style={{ position: "absolute", inset: 0, background: loaded ? "linear-gradient(to top, rgba(0,0,0,0.18), transparent 55%)" : "linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0))", pointerEvents: "none" }} />
-      <div style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: 42, height: 42, borderRadius: "50%", backgroundColor: "rgba(0,0,0,0.58)", border: "1px solid rgba(255,255,255,0.16)", display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="white" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-      </div>
-    </div>
-  )
-}
 // â”€â”€ Upgrade sheet â”€â”€
 function UpgradeSheet({ onClose }: { onClose: () => void }) {
   return (
@@ -3595,7 +3583,7 @@ function AddPhotosPage({ album, albumWord, photos, albums, onTakePhoto, onUpload
                     return (
                       <button key={p.id} onClick={() => toggle(p.id)} aria-pressed={isSelected} aria-label={otherAlbum ? `Photo in ${otherAlbum}` : "Photo"} style={{ position: "relative", aspectRatio: "1", padding: 0, border: "none", borderRadius: 8, overflow: "hidden", cursor: "pointer", backgroundColor: "rgba(255,255,255,0.05)" }}>
                         {isVideoMedia(p.url, p.mime_type) ? (
-                          <video src={p.url} muted playsInline autoPlay loop preload="auto" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                          <VideoPreviewTile src={p.url} poster={p.poster_url} photoId={p.id} />
                         ) : (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={p.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />

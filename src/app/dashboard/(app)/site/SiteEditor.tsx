@@ -14,6 +14,7 @@ import StockPhotoLibraryPicker from "@/components/dashboard/StockPhotoLibraryPic
 import { canPlaceStockPhoto } from "@/lib/stockPhotoPlacement"
 import { polishServices, polishWebsiteField, getAboutHeroSubtitle } from "@/lib/copyPolish"
 import { isVideoMedia } from "@/lib/mediaKind"
+import VideoPreviewTile from "@/components/dashboard/VideoPreviewTile"
 import { getFeaturedUpdateDraft, isGenericFeaturedCopy } from "@/lib/featuredUpdate"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
 import { getAvailablePrimaryActions, getSiteCTAs } from "@/lib/industryCTAs"
@@ -28,7 +29,7 @@ import { ANNOUNCEMENT_PHOTO_HREF, isHighlightPhotoHref, resolveHighlightHref } f
 import { publishAnnouncementPhoto } from "./highlightActions"
 
 type Config = Record<string, unknown>
-type Photo = { id: string; url: string; website_section: string | null; in_gallery?: boolean; media_type?: "photo" | "video"; mime_type?: string | null }
+type Photo = { id: string; url: string; website_section: string | null; in_gallery?: boolean; media_type?: "photo" | "video"; mime_type?: string | null; poster_url?: string | null }
 type Section = "hero" | "about" | "services" | "tagline"
 type PhotoSlot = SitePhotoSlot
 type AnnouncementStyle = "default" | "light" | "dark" | "accent" | "image" | "artwork"
@@ -1404,7 +1405,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
             {announcementUsesImage ? (
               <div style={{ minHeight: 250, position: "relative", overflow: "hidden", backgroundColor: "rgba(255,255,255,0.06)" }}>
                 {announcementImage ? (
-                  isVideoMedia(announcementImage) ? <VideoThumb src={announcementImage} /> : <img src={announcementImage} alt="" style={{ width: "100%", height: "100%", minHeight: 250, objectFit: "cover" }} />
+                  isVideoMedia(announcementImage) ? <VideoPreviewTile src={announcementImage} poster={localPhotos.find(p => p.url === announcementImage)?.poster_url} photoId={localPhotos.find(p => p.url === announcementImage)?.id} /> : <img src={announcementImage} alt="" style={{ width: "100%", height: "100%", minHeight: 250, objectFit: "cover" }} />
                 ) : (
                   <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
                 )}
@@ -1565,7 +1566,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         <div style={{ borderRadius: 26, overflow: "hidden", border: "1px solid rgba(255,255,255,0.09)", backgroundColor: "rgba(255,255,255,0.035)" }}>
           <div style={{ position: "relative", height: 160, overflow: "hidden" }}>
             {ctaPhotos[0]?.url ? (
-              isVideoMedia(ctaPhotos[0].url) ? <VideoThumb src={ctaPhotos[0].url} /> : <img src={ctaPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              isVideoMedia(ctaPhotos[0].url) ? <VideoPreviewTile src={ctaPhotos[0].url} poster={ctaPhotos[0].poster_url} photoId={ctaPhotos[0].id} /> : <img src={ctaPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             ) : (
               <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
             )}
@@ -1604,7 +1605,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       <div style={{ margin: "16px 20px 0", padding: 20, borderRadius: 24, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.03)", display: "flex", flexDirection: "column" as const, gap: 10 }}>
         <div style={{ position: "relative", height: 230, borderRadius: 20, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)" }}>
           {aboutPhotos[0]?.url ? (
-            isVideoMedia(aboutPhotos[0].url) ? <VideoThumb src={aboutPhotos[0].url} /> : <img src={aboutPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            isVideoMedia(aboutPhotos[0].url) ? <VideoPreviewTile src={aboutPhotos[0].url} poster={aboutPhotos[0].poster_url} photoId={aboutPhotos[0].id} /> : <img src={aboutPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           ) : (
             <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
           )}
@@ -1651,7 +1652,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       <div style={{ margin: "16px 20px 0", padding: 20, borderRadius: 24, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.03)", display: "flex", flexDirection: "column" as const, gap: 10 }}>
         <div style={{ position: "relative", height: 200, borderRadius: 20, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)" }}>
           {contactPhotos[0]?.url ? (
-            isVideoMedia(contactPhotos[0].url) ? <VideoThumb src={contactPhotos[0].url} /> : <img src={contactPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            isVideoMedia(contactPhotos[0].url) ? <VideoPreviewTile src={contactPhotos[0].url} poster={contactPhotos[0].poster_url} photoId={contactPhotos[0].id} /> : <img src={contactPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           ) : (
             <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
           )}
@@ -1694,7 +1695,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
             Shawn flagged. Just the photo and its edit control now. */}
         <div style={{ position: "relative", height: 160, marginTop: 16, borderRadius: 20, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)" }}>
           {catalogPhotos[0]?.url ? (
-            isVideoMedia(catalogPhotos[0].url) ? <VideoThumb src={catalogPhotos[0].url} /> : <img src={catalogPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            isVideoMedia(catalogPhotos[0].url) ? <VideoPreviewTile src={catalogPhotos[0].url} poster={catalogPhotos[0].poster_url} photoId={catalogPhotos[0].id} /> : <img src={catalogPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           ) : (
             <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
           )}
@@ -1728,7 +1729,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         <div style={{ marginTop: 16, padding: 20, borderRadius: 24, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.03)", display: "flex", flexDirection: "column" as const, gap: 10 }}>
         <div style={{ position: "relative", height: 180, borderRadius: 20, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)" }}>
           {servicesPhotos[0]?.url ? (
-            isVideoMedia(servicesPhotos[0].url) ? <VideoThumb src={servicesPhotos[0].url} /> : <img src={servicesPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            isVideoMedia(servicesPhotos[0].url) ? <VideoPreviewTile src={servicesPhotos[0].url} poster={servicesPhotos[0].poster_url} photoId={servicesPhotos[0].id} /> : <img src={servicesPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           ) : (
             <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
           )}
@@ -1827,7 +1828,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           {photoSlots.filter(item => ["gallery_hero", "book", "estimate", "menu"].includes(item.slot)).map(item => (
             <div key={item.slot} style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, padding: "12px 0", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
               <div style={{ width: 64, height: 48, flexShrink: 0, position: "relative", overflow: "hidden", borderRadius: 8, backgroundColor: "rgba(255,255,255,0.06)" }}>
-                {item.photos[0] && (isVideoMedia(item.photos[0].url) ? <VideoThumb src={item.photos[0].url} /> : <img src={item.photos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />)}
+                {item.photos[0] && (isVideoMedia(item.photos[0].url) ? <VideoPreviewTile src={item.photos[0].url} poster={item.photos[0].poster_url} photoId={item.photos[0].id} /> : <img src={item.photos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />)}
                 <PhotoEditBadge onClick={() => setPhotoPickerSlot(item.slot)} />
               </div>
               <span style={{ flex: 1, minWidth: 0, ...TYPE.footnote, color: "white" }}>{item.label}</span>
@@ -2196,7 +2197,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
                       <button key={photo.id} onClick={onSelect} style={{ padding: 0, border: selected ? `2px solid ${GREEN}` : "1px solid rgba(255,255,255,0.1)", borderRadius: 18, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)", cursor: "pointer", textAlign: "left", boxShadow: selected ? `0 0 0 4px ${GREEN}22` : "none" }}>
                         <div style={{ position: "relative", aspectRatio: "4 / 3", backgroundColor: "rgba(255,255,255,0.04)" }}>
                           {isVideoMedia(photo.url, photo.mime_type) ? (
-                            <VideoThumb src={photo.url} />
+                            <VideoPreviewTile src={photo.url} poster={photo.poster_url} photoId={photo.id} />
                           ) : (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={photo.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
@@ -2761,23 +2762,6 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 // See DESIGN_DECISIONS.md [2026-07-27].
 // Filled circular chevron badge - the "click me" affordance every tappable
 // card in the hub uses, big and high-contrast instead of a faint stray mark.
-// Video thumbnail that actually shows a frame. `preload="metadata"` alone
-// doesn't reliably paint a visible frame on phones - same root cause as the
-// "black video thumbnails" bug fixed in the Photos grid (July 19). Force
-// real video-data loading and fade in once a frame is ready, same pattern.
-function VideoThumb({ src }: { src: string }) {
-  const [loaded, setLoaded] = useState(false)
-  return (
-    <video
-      src={src}
-      muted autoPlay loop playsInline preload="auto"
-      onLoadedData={() => setLoaded(true)}
-      onCanPlay={() => setLoaded(true)}
-      style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: loaded ? 1 : 0, transition: "opacity 180ms ease" }}
-    />
-  )
-}
-
 function TapChevronBadge() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M9 6l6 6-6 6"/></svg>

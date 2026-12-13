@@ -1,5 +1,14 @@
 # Found Task Board
 
+## December 13 — Photos and videos on the phone
+
+- [x] Camera thumbnail opens review (PR #64, needs app build).
+- [x] Still pictures for videos in every grid; new captures show from the phone while uploading.
+- [ ] Lasting on-phone copy with background cloud sync (iCloud style): own review first (storage limit, clean-up rule).
+- [ ] Send the same instructions to the Android conversation once the iPhone side is confirmed.
+- [ ] Delete a video's still picture when the video is deleted.
+- [ ] Decide limits for what a business that is not activated can use.
+
 ## December 13 — App Store prep: coming-soon items hidden (backlog)
 
 Hidden everywhere (app and website) so Apple's reviewer never sees unfinished features. Build them, then show them again:

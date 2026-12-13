@@ -16,7 +16,8 @@ export type NativeCapturedPhoto = NativeCapturedFile
 export type NativeCapturedVideo = NativeCapturedFile & { duration?: number }
 
 // switchTo is only sent by older app builds (before native video); newer builds record video themselves.
-export type NativeCameraResult = { count: number; switchTo?: "video" }
+// review: the owner tapped the thumbnail and wants to see what was just taken (app builds after Dec 13).
+export type NativeCameraResult = { count: number; switchTo?: "video"; review?: boolean }
 
 type FoundCameraPlugin = {
   open(options: { destinationLabel?: string; videoCodec?: "hevc" | "h264" }): Promise<NativeCameraResult>

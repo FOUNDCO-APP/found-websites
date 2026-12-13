@@ -1,4 +1,5 @@
 import { isVideoMedia } from "@/lib/mediaKind"
+import { createVideoPoster } from "@/lib/videoPoster"
 import { createClient } from "@/lib/supabase/client"
 import { uploadResumableMedia, ResumableMediaUploadError, type ResumableMediaResumeInfo } from "@/lib/resumableMediaUpload"
 
@@ -11,6 +12,7 @@ export type DashboardMediaUpload = {
   for_website: boolean; for_social: boolean; website_section: string | null
   in_gallery: boolean; album_id: string | null; created_at: string
   media_type?: "photo" | "video"; mime_type?: string | null
+  poster_url?: string | null
 }
 
 export type DashboardUploadOptions = {
@@ -238,8 +240,18 @@ export function createDashboardUploadSession(file: File | Blob, supplied: Dashbo
   return Object.freeze({ uploadId: options.uploadId, options,
     cancel() { cancellation.abort() },
     run(): Promise<DashboardMediaUpload> {
+      // Videos get a still picture for photo grids, made from the copy already on this device
+      // (nothing is downloaded again). Best effort, a few seconds at most: never fails the upload.
+      async function attachPoster(photo: DashboardMediaUpload): Promise<DashboardMediaUpload> {
+        if (photo.poster_url || !isVideoMedia(photo.url, photo.mime_type ?? file.type)) return photo
+        const posterUrl = await Promise.race([
+          createVideoPoster(photo.id, file, options.endpoint),
+          new Promise<null>(resolve => setTimeout(() => resolve(null), 15_000)),
+        ]).catch(() => null)
+        return posterUrl ? { ...photo, poster_url: posterUrl } : photo
+      }
       if (active) return active
-      active = attempt().catch(error => {
+      active = attempt().then(attachPoster).catch(error => {
         // All provider/API errors are intentionally withheld from owner-facing UI.
         throw error instanceof DashboardUploadError ? error : invalidResponse()
       }).finally(() => { active = undefined })
