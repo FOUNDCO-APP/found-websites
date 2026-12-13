@@ -43,7 +43,7 @@ export async function PATCH(req: Request) {
   const admin = createAdminClient()
 
   const patch: Record<string, string | number> = {}
-  if (body.form_intent) patch.form_intent = body.form_intent
+  // Inbox name (form_intent) is set by industry, or by Found HQ only.
   if (body.name) patch.name = body.name.trim()
   if (typeof body.default_tax_rate === "number") patch.default_tax_rate = Math.max(0, Math.min(1, body.default_tax_rate))
   if (Object.keys(patch).length === 0) return NextResponse.json({ error: "Nothing to update" }, { status: 400 })

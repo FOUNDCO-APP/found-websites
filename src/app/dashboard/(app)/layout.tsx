@@ -151,10 +151,17 @@ async function DashboardChrome({ children }: { children: React.ReactNode }) {
         activeAddons={effectiveAddons}
         plan={company?.plan ?? null}
         primaryIntent={company?.primary_intent ?? null}
+        formIntent={company?.form_intent ?? null}
         role={memberRole === "worker" ? "worker" : "owner"}
       />
 
       <style>{`
+        /* No scroll bars in the dashboard (approved Dec 13): the bright
+           bar distracted on dark screens. Scrolling still works. */
+        html, body { scrollbar-width: none; }
+        html::-webkit-scrollbar, body::-webkit-scrollbar,
+        .found-dashboard-main *::-webkit-scrollbar { display: none; }
+        .found-dashboard-main * { scrollbar-width: none; }
         .found-status-scrim {
           position: fixed; top: 0; left: 0; right: 0; z-index: 40;
           height: env(safe-area-inset-top, 0px);

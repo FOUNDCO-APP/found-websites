@@ -33,6 +33,11 @@ final class FoundBridgeViewController: CAPBridgeViewController {
         view.addSubview(opening)
         openingScreen = opening
 
+        // No bright scroll bar on Found's dark screens (approved Dec 13).
+        // Scrolling itself is unchanged.
+        webView?.scrollView.showsVerticalScrollIndicator = false
+        webView?.scrollView.showsHorizontalScrollIndicator = false
+
         if let webView = webView {
             loadingObservation = webView.observe(\.isLoading, options: [.initial, .new]) { [weak self] webView, _ in
                 let loading = webView.isLoading

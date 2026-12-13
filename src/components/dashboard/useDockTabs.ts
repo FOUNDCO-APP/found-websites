@@ -10,17 +10,18 @@ export type DockTabsInput = {
   activeAddons: string[]
   plan?: string | null
   primaryIntent?: string | null
+  formIntent?: string | null
 }
 
 // The owner's bottom dock: Home first, up to three chosen pages, More last.
 // Shared by the More page (which hides dock pages) and Organize Dock.
-export function useDockTabs({ companyName, industry, subIndustry = null, activeAddons, plan = null, primaryIntent = null }: DockTabsInput) {
+export function useDockTabs({ companyName, industry, subIndustry = null, activeAddons, plan = null, primaryIntent = null, formIntent = null }: DockTabsInput) {
   const addonKey = activeAddons.join("|")
   const storageKey = getDashboardToolStorageKey(companyName, industry, activeAddons, subIndustry)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const allPages: DashboardTool[] = useMemo(() => getAvailableDashboardTools({ industry, subIndustry, activeAddons, plan, primaryIntent }), [industry, subIndustry, addonKey, plan, primaryIntent])
+  const allPages: DashboardTool[] = useMemo(() => getAvailableDashboardTools({ industry, subIndustry, activeAddons, plan, primaryIntent, formIntent }), [industry, subIndustry, addonKey, plan, primaryIntent, formIntent])
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const defaultIds = useMemo(() => getDefaultDashboardToolIds({ industry, subIndustry, activeAddons, plan, primaryIntent }), [industry, subIndustry, addonKey, plan, primaryIntent])
+  const defaultIds = useMemo(() => getDefaultDashboardToolIds({ industry, subIndustry, activeAddons, plan, primaryIntent, formIntent }), [industry, subIndustry, addonKey, plan, primaryIntent, formIntent])
 
   const [tabIds, setTabIds] = useState<string[]>(defaultIds)
 

@@ -155,3 +155,14 @@ export async function setDisabledAddon(companyId: string, addonSlug: string, hid
   })
   if (error || !data?.success) throw new Error("Could not save feature visibility.")
 }
+
+// Inbox name override (Dec 13): owners no longer pick it; the name comes from
+// the industry. Found HQ can override it for an unusual business. Storage
+// never changes: every request keeps its own saved type.
+const INBOX_NAME_KEYS = new Set(["lead", "estimate_request", "inquiry", "booking", "reservation", "appointment"])
+export async function setInboxName(companyId: string, intent: string | null) {
+  await requireAdmin()
+  const value = intent && INBOX_NAME_KEYS.has(intent) ? intent : null
+  const { error } = await getAdminClient().from("companies").update({ form_intent: value }).eq("id", companyId)
+  if (error) throw new Error("Could not save inbox name.")
+}

@@ -44,6 +44,7 @@ export default async function MorePage() {
         activeAddons={effectiveAddonSlugs}
         plan={company?.plan ?? null}
         primaryIntent={company?.primary_intent ?? null}
+        formIntent={company?.form_intent ?? null}
       />
     </main>
   )
