@@ -21,6 +21,90 @@
 - Open for Play review: Google Play's payments policy for selling plans inside the app (decide alongside the Apple session); Play Console app content forms (privacy policy, data safety, app access login for reviewers) before a public release.
 - Shawn's test: add the 4 secrets, GitHub > Actions > Android app > Run workflow on the branch (or after merge), download the .aab from the run's Artifacts, upload it to Play Console > Internal testing, install from the testing link on an Android phone: opening screen, sign in, switch business, camera photo + video, offline screen.
 
+## December 13 — New app icon W6 + green dot across the brand (approved by Shawn)
+
+- Shawn felt the FOUND icon looked faint next to word icons (theCut, Wix, Fresha). Icon rounds 2-4 on canvas https://claude.ai/artifact/AFbwNAjNRviwSaxcWMEzZ3 (role views written by one assistant). Shawn picked W6: the real FOUND letters, tighter, original weight, Signal Green dot in the O.
+- Built:
+  1. iPhone app icon (`mobile/.../AppIcon-512@2x.png`, 1024, 84% width) and Found's own home-screen icons (`public/icons/found-app-icon-v5-*`, `apple-touch-icon.png`, dashboard manifest).
+  2. Website logo (`FoundWordmark`) and the app opening screen (`LaunchWordmark` images): original wide spacing plus the green dot in the O.
+  3. Favicon: the O with the dot (`public/icons/found-favicon-*`, `public/favicon.ico`, `src/app/icon.tsx` for Found's own sites). Client sites keep their own icons.
+- Android: W6 file and instructions sent to the Android conversation (it crops icons to a circle, so the word sits a bit smaller there).
+- Merging starts an Xcode Cloud build. Not viewed on an iPhone.
+- Shawn's test after the build installs: FoundCo icon reads FOUND with the green dot; opening the app shows the wide FOUND with the dot; foundco.app header and the browser tab show the dot. For the website app icon: delete and re-add my.foundco.app from Safari.
+
+## December 13 — Camera: turns the right way, Apple yellow, white Done (approved by Shawn)
+
+- Shawn's iPhone check: turned to the left, the zoom numbers and flash showed upside down; 16:9 and Done didn't turn; yellow "Done" hard to see on bright scenes and our yellow looked mustard next to Apple's.
+- Cause: the camera read left/right backwards from the motion sensor (gravity x sign flipped). The same reading sets how sideways photos/videos are stored, so they may have saved upside down too.
+- Fixed in `mobile/ios/App/App/FoundCameraViewController.swift`: correct left/right reading; flash, 16:9, Done, zoom numbers, thumbnail and flip all turn upright with the phone (Apple Camera style; VIDEO | PHOTO stays flat); every camera yellow is now Apple's #FFD60A; Done is white on a dark see-through pill.
+- Blackmagic-style landscape re-layout logged for later (TASKS).
+- Follow-up (Shawn's iPhone check: controls upright sideways, but the turned Done pill ran off the top edge): Done now drops down by its overhang when sideways so the whole pill stays on screen. Needs another app build.
+- Second follow-up (Shawn: the Done pill jumped while turning because it moved and turned at the same time): Done now turns in place around its own center, like every other control. The top row (flash, 16:9, Done, all on one center line) sits 14pt lower so the sideways pill clears the top edge. Needs another app build.
+- Merging starts an Xcode Cloud build. Swift not compiled here; not viewed on an iPhone.
+- Shawn's test after the build installs: turn the phone left and right: all small controls read upright. Take a sideways photo and video, check they play the right way up in Photos/the job. Done is easy to read on a bright wall.
+
+## December 13 — "Not live yet" strip above the dock, no X (approved by Shawn)
+
+- Shawn's iPhone check (test business not activated): the white "Your site isn't live yet" bar sat at the top. On every page except Home it slid under the Dynamic Island and left an empty dark gap above the page bar (looked like a glitch). Its X hid it until the app restarted, so an unpaid site could look live.
+- Team round (role views by one assistant), approved: no X; a slim dark glass strip pinned just above the bottom tabs on every page, "Your site isn't live yet." + green Activate. Goes away only when the site is live. Paying clients never see it.
+- Follow-up (Shawn's iPhone check: classier, but felt cramped and low): strip row 52 -> 60px, side padding 20px, text and button centered in the taller row.
+- Second follow-up (still looked low): the dock is a few points taller than the guessed 66px, so it covered the strip's bottom edge. The strip now measures the real dock and sits exactly on top of it.
+- Bottom action bars and page padding move up with the strip (`html.found-not-live` grows `--found-dock-h`). On Organize Dock (no dock) it sits at the screen edge.
+- Website only, no app build. Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: open a non-activated test business. Every page: no white bar at the top, no gap under the island; dark strip above the tabs with Activate, no X. Activate opens the payment sheet. A live business shows no strip.
+
+## December 13 — Inbox names, no scroll bars, Inbox Type gear removed (approved by Shawn)
+
+- Shawn's iPhone check: a bright white scroll bar on Home and More; a gear on Estimate Requests let owners pick an "Inbox Type" (confusing, and breaks "industry-aware"); worry that renaming one inbox per industry won't scale.
+- Finding: storage already never changes. Every request keeps its own saved type (inquiry 401, estimate_request 29, reservation_request 19, online_order 18, ...). Only the page title changes. Real drift: the dock name ignored a business's override while the page title used it.
+- Team round (role views by one assistant), approved:
+  1. Scroll bars hidden on every dashboard page (CSS now; FoundCo app's native indicator off in `CapacitorView.swift`, next app build).
+  2. Inbox Type gear and picker removed for owners; owners can no longer change it through the app's API. Found HQ client page has "Inbox name" (Automatic = industry default).
+  3. One naming path: dock and page title both use the same function with the HQ override. Rule: internally always "leads" + saved type; owners see their industry's word. When one inbox holds more than one kind (e.g. Estimate Requests and Inquiries), filter pills show "All · …".
+- Existing overrides on 16 test businesses left as they are (now HQ overrides).
+- Merging starts an Xcode Cloud build (mobile/ changed).
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: Home and More scroll with no bright bar (app: after the new build installs). Estimate Requests has no gear. If both inquiries and estimate requests exist, filter pills show. Found HQ > client > Inbox name changes the dock and page title together.
+
+## December 13 — Home has no top bar; gear on the greeting line (approved by Shawn)
+
+- Shawn's iPhone check: with the logo gone, Home still had an empty bar just for the gear, so content still scrolled under a bar.
+- Team round (role views written by one assistant), approved: no bar on Home at all (Apple App Store pattern). The gear sits on the "Good morning." line, top right, and scrolls away with the page. The gear on More stays as the second way into Account. A thin blur sits only behind the clock/battery so scrolled text never collides with them.
+- Also removed the now-unused "has multiple businesses" lookup from every dashboard page load.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: open Home: no bar; "Good morning." starts near the top with the gear on the same line. Scroll: the gear scrolls away, and the clock area stays clean. Tap the gear: Account opens.
+
+## December 13 — New app icon: real FOUND logo on black (approved by Shawn)
+
+- Mockup with the real logo files: https://claude.ai/artifact/86PzhdzP1hh5AceMGVNCoA. Shawn chose the team pick: A, the real white FOUND wordmark on Found Black (A2 green was the runner-up; today's green F retired).
+- Built: iPhone app icon (`mobile/.../AppIcon-512@2x.png`, 1024, no transparency) and Found's own home-screen icons (`public/icons/found-app-icon-v4-180/192/512.png`, `apple-touch-icon.png`, dashboard manifest). Logo 78% of the tile width so Android's round mask doesn't clip it.
+- Browser-tab favicons (16/32/48) keep the F: the wordmark can't be read that small. Client websites keep their own icons (middleware serves theirs).
+- Merging starts an Xcode Cloud build (mobile/ changed); add it to FoundCo Testing if it doesn't appear.
+- Verified: TypeScript and production build; icon image checked. Not viewed on an iPhone.
+- Shawn's test after the build installs: FoundCo icon on the home screen is the white FOUND logo on black. For the website app: delete the old home-screen icon, re-add my.foundco.app from Safari.
+
+## December 13 — Home top bar: gear only (approved by Shawn)
+
+- Shawn: does Home need FOUND branding at the top? Most apps show their brand on the icon and opening screen, not on every Home visit.
+- Approved: the FOUND wordmark and the repeated business name are removed from the top of Home (the greeting already says the business name). Only the gear stays, top right. The opening screen and app icon carry the brand.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: open Home: no FOUND logo or business name at the top, just the gear; tap it, Account opens.
+- Next (in progress): app icon options mockup before going public.
+
+## December 13 — Gear opens a full-screen Account page (approved by Shawn)
+
+- Shawn's iPhone test of per-business delete: it worked (Audio Pro deleted, other 40 untouched, Restore brought it back), but Restore for Audio Pro showed inside Rosa's Business Info, which made no sense. The gear popup also mixed this business with account settings.
+- Team round (role views written by one assistant) + mockup approved: https://claude.ai/artifact/28gJf2EzPuRSsMQp9R3PLM
+- Built: the gear (Home header and More) now opens `/account`, full screen with a back arrow:
+  1. This business: logo, name, live status, then Business Info, Team, Billing & Plan.
+  2. Your businesses: every other business (tap to switch; team-member ones tagged), first 4 then "Show all N", plus "+ Add a business" (opens foundco.app/onboarding).
+  3. Recently deleted: Restore per business, with the date it's erased for good.
+  4. Your account: signed in as, Change password, Get help, Sign out, Add to Home Screen (website only), then a small "Delete my whole account".
+- Business Info now only has "Logo, name & contact info" and "Delete {business}". The old popup and its Switch Business row are gone (/select still exists for sign-in).
+- Admin "View As": the Account page shows only the current business and Get help/Sign out.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: tap the gear on Home: Account page opens full screen. Switch to another business from it. Delete a test business, then find it under Recently deleted on Account and Restore it. Business Info shows only logo/name and the red delete.
+
 ## December 12 — Delete one business, not all of them (approved by Shawn)
 
 - Shawn's test showed "Delete account" listed all ~39 of his businesses: one tap would have deleted every one. Not continued, nothing deleted.

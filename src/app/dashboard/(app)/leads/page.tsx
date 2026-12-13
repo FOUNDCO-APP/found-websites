@@ -8,7 +8,7 @@ import { getBusinessModel } from "@/lib/getBusinessModel"
 import { addContact } from "../contacts/actions"
 import LeadContactSheet from "@/components/dashboard/LeadContactSheet"
 import DashboardLaunchLoader from "@/components/dashboard/DashboardLaunchLoader"
-import { dashboardInboxIntentFor, isOrderRequest, isReservationRequest } from "@/lib/dashboard/requestKinds"
+import { classifyRequest, dashboardInboxIntentFor, isOrderRequest, isReservationRequest } from "@/lib/dashboard/requestKinds"
 import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 type LeadRow = {
@@ -138,15 +138,6 @@ const TEMP_COLORS: Record<string, string> = {
   cold: "rgba(255,255,255,0.25)",
 }
 
-const INTENT_OPTIONS = [
-  { key: "lead",        label: "Leads",        desc: "Sales pipeline, clients reaching out" },
-  { key: "estimate_request", label: "Estimate Requests", desc: "Customers asking for pricing" },
-  { key: "inquiry",     label: "Inquiries",     desc: "General questions and info requests" },
-  { key: "booking",     label: "Bookings",      desc: "Service appointments and sessions" },
-  { key: "reservation", label: "Reservations",  desc: "Dining, events, and time slots" },
-  { key: "order",       label: "Orders",        desc: "Product purchases and retail" },
-  { key: "appointment", label: "Appointments",  desc: "Healthcare and professional services" },
-]
 
 export default function LeadsPage() {
   return <Suspense><LeadsPageInner /></Suspense>
@@ -174,7 +165,7 @@ function LeadsPageInner() {
   const [filterTemp, setFilterTemp] = useState<"all" | "hot" | "warm" | "cold">("all")
   const [showClosedSection, setShowClosedSection] = useState(false)
   const [showSpamSection, setShowSpamSection] = useState(false)
-  const [showIntentPicker, setShowIntentPicker] = useState(false)
+  const [filterKind, setFilterKind] = useState<string>("all")
   const [search, setSearch] = useState("")
 
   const effectiveIntent = dashboardInboxIntentFor(industry, subIndustry, formIntent)
@@ -285,24 +276,26 @@ function LeadsPageInner() {
     }).catch(console.error)
   }
 
-  async function changeFormIntent(intent: string) {
-    setFormIntent(intent)
-    const remembered = readTabCache<Record<string, unknown>>("/api/company-slug")
-    if (remembered) writeTabCache("/api/company-slug", { ...remembered, formIntent: intent })
-    setShowIntentPicker(false)
-    fetch("/api/company-slug", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ form_intent: intent }),
-    }).catch(console.error)
-  }
 
-  const visibleLeads = leads.filter(l => {
+  const viewLeads = leads.filter(l => {
     if (isOrdersView) return isOnlineOrder(l)
     if (isReservationsView) return isReservationLead(l)
     // Default view: exclude orders (Orders tab) and reservations (Reservations tab)
     return !isOnlineOrder(l) && !isReservationLead(l)
   })
+  // Every request keeps its saved type forever (approved Dec 13); the page
+  // title is only the industry's word. When one inbox holds more than one kind,
+  // show a filter instead of forcing one name onto everything.
+  const kindOf = (l: LeadRow) => {
+    const k = classifyRequest(l)
+    return k === "manual" || k === "lead" ? effectiveIntent : k
+  }
+  const kindOptions = isOrdersView || isReservationsView ? [] : Array.from(new Set(
+    viewLeads.filter(l => l.status !== "spam").map(kindOf)
+  ))
+  const showKindFilter = kindOptions.length > 1
+  const activeKind = showKindFilter && kindOptions.includes(filterKind) ? filterKind : "all"
+  const visibleLeads = activeKind === "all" ? viewLeads : viewLeads.filter(l => kindOf(l) === activeKind)
   const spamLeads = visibleLeads.filter(l => l.status === "spam")
   const workingLeads = visibleLeads.filter(l => l.status !== "spam")
   const openLeads = visibleLeads.filter(l => !l.status || l.status === "open")
@@ -341,17 +334,6 @@ function LeadsPageInner() {
         bleed={24}
         title={titleReady ? pageLabel.plural : "Leads"}
         actions={<>
-          {titleReady && (
-            <button onClick={() => setShowIntentPicker(true)} aria-label="Request settings" style={{
-              width: 38, height: 38, border: "none", background: "none", padding: 0, cursor: "pointer",
-              color: "rgba(255,255,255,0.55)", display: "flex", alignItems: "center", justifyContent: "center",
-            }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="3"/>
-                <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
-              </svg>
-            </button>
-          )}
           <button onClick={() => setShowAdd(true)} aria-label="Add" style={{
             width: 38, height: 38, borderRadius: "50%",
             backgroundColor: SIGNAL_GREEN, border: "none", cursor: "pointer",
@@ -417,6 +399,26 @@ function LeadsPageInner() {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           )}
+        </div>
+      )}
+
+      {/* Kind filter — only when this inbox holds more than one kind of request */}
+      {!searchActive && showKindFilter && (
+        <div className="scrollbar-hide" style={{ display: "flex", gap: 8, marginBottom: 14, overflowX: "auto", paddingBottom: 2 }}>
+          {["all", ...kindOptions].map(kind => {
+            const active = activeKind === kind
+            return (
+              <button key={kind} onClick={() => setFilterKind(kind)} style={{
+                flexShrink: 0, padding: "7px 16px", borderRadius: 100,
+                border: `1px solid ${active ? SIGNAL_GREEN : "rgba(255,255,255,0.1)"}`,
+                backgroundColor: active ? `${SIGNAL_GREEN}1A` : "transparent",
+                color: active ? SIGNAL_GREEN : "rgba(255,255,255,0.5)",
+                fontSize: "0.8125rem", fontWeight: 700, cursor: "pointer",
+              }}>
+                {kind === "all" ? "All" : formIntentLabelFor(kind).plural}
+              </button>
+            )
+          })}
         </div>
       )}
 
@@ -769,14 +771,6 @@ function LeadsPageInner() {
         />
       )}
 
-      {/* Form intent picker */}
-      {showIntentPicker && (
-        <IntentPickerSheet
-          current={effectiveIntent}
-          onSelect={changeFormIntent}
-          onClose={() => setShowIntentPicker(false)}
-        />
-      )}
 
       {/* Basic vs automated calendar comparison */}
       {showComparison && (
@@ -1421,63 +1415,6 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
           onClose={() => setShowContactSheet(false)}
         />
       )}
-    </>
-  )
-}
-
-function IntentPickerSheet({ current, onSelect, onClose }: {
-  current: string
-  onSelect: (intent: string) => void
-  onClose: () => void
-}) {
-  return (
-    <>
-      <div onClick={onClose} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.65)", zIndex: 60, backdropFilter: "blur(4px)" }}/>
-      <div style={{
-        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 70,
-        backgroundColor: "#101411",
-        borderTop: "1px solid rgba(255,255,255,0.1)",
-        borderRadius: "28px 28px 0 0",
-        padding: "14px 22px 40px",
-        maxHeight: "80dvh",
-        overflowY: "auto",
-      }}>
-        <div style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.15)", margin: "0 auto 22px" }}/>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-          <h2 style={{ margin: 0, color: "white", ...TYPE.title }}>Inbox Type</h2>
-          <button onClick={onClose} style={{ border: "none", background: "none", color: "rgba(255,255,255,0.4)", fontSize: 14, fontWeight: 600, cursor: "pointer", padding: "4px 8px" }}>Done</button>
-        </div>
-        <p style={{ margin: "0 0 20px", color: "white", opacity: TEXT_OPACITY.secondary, ...TYPE.subhead, lineHeight: 1.5 }}>
-          What kind of requests does your business receive?
-        </p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          {INTENT_OPTIONS.map(opt => {
-            const active = current === opt.key
-            return (
-              <button key={opt.key} onClick={() => onSelect(opt.key)} style={{
-                width: "100%", padding: "14px 18px", borderRadius: 16, border: "none", cursor: "pointer",
-                backgroundColor: active ? `${SIGNAL_GREEN}18` : "rgba(255,255,255,0.04)",
-                display: "flex", alignItems: "center", justifyContent: "space-between",
-                textAlign: "left",
-              }}>
-                <div>
-                  <div style={{ color: active ? SIGNAL_GREEN : "white", fontWeight: 700, fontSize: 15, marginBottom: 3 }}>
-                    {opt.label}
-                  </div>
-                  <div style={{ color: "white", opacity: TEXT_OPACITY.tertiary, ...TYPE.caption }}>
-                    {opt.desc}
-                  </div>
-                </div>
-                {active && (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                )}
-              </button>
-            )
-          })}
-        </div>
-      </div>
     </>
   )
 }

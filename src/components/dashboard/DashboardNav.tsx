@@ -36,6 +36,7 @@ export default function DashboardNav({
   activeAddons = [],
   plan = null,
   primaryIntent = null,
+  formIntent = null,
   role = "owner",
 }: {
   companyName?: string | null
@@ -50,6 +51,7 @@ export default function DashboardNav({
   activeAddons?: string[]
   plan?: string | null
   primaryIntent?: string | null
+  formIntent?: string | null
   role?: "owner" | "worker"
 }) {
   const isWorker = role === "worker"
@@ -63,8 +65,8 @@ export default function DashboardNav({
 
   const albumLabel = albumLabelFor(industry)
   const addonKey = activeAddons.join("|")
-  const defaultTabs = getDefaultDashboardTools({ industry, subIndustry, activeAddons, plan, primaryIntent })
-  const allAvailable = getAvailableDashboardTools({ industry, subIndustry, activeAddons, plan, primaryIntent })
+  const defaultTabs = getDefaultDashboardTools({ industry, subIndustry, activeAddons, plan, primaryIntent, formIntent })
+  const allAvailable = getAvailableDashboardTools({ industry, subIndustry, activeAddons, plan, primaryIntent, formIntent })
   const storageKey = getDashboardToolStorageKey(companyName, industry, activeAddons, subIndustry)
   // Workers only ever have Jobs/photo capture - every other server action
   // and page already denies them, so the nav shouldn't offer a way in.

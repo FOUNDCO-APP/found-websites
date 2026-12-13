@@ -2,7 +2,9 @@
 
 import { useState, useTransition } from "react"
 import Link from "next/link"
-import { setViewAsCookie, toggleTest, setIncludedAddon, setDisabledAddon } from "../../businesses/actions"
+import { setViewAsCookie, toggleTest, setIncludedAddon, setDisabledAddon, setInboxName } from "../../businesses/actions"
+import { defaultFormIntentFor, formIntentLabelFor } from "@/lib/dashboard/typography"
+import { normalizeInboxIntent } from "@/lib/dashboard/requestKinds"
 import { getAllAddonsRanked, ALL_ADDONS, BUSINESS_INCLUDED_ADDONS } from "@/lib/featureAccess"
 import { activityEventLabel, activitySurfaceLabel } from "../../customerActivitySignals"
 import { adminTestIdentityReason, isAdminTestIdentity } from "../../testIdentity"
@@ -41,6 +43,8 @@ export type ClientDetail = {
   deferred_payment_method: string | null
   deferred_payment_note: string | null
   industry_category: string | null
+  sub_industry: string | null
+  form_intent: string | null
   is_test: boolean | null
   included_addon_slug: string | null
   disabled_addons: string[] | null
@@ -184,6 +188,8 @@ export default function ClientDetailWorkspace({ client }: { client: ClientDetail
   const [testPending, startTestTransition] = useTransition()
   const [includedAddon, setIncludedAddonState] = useState(client.included_addon_slug)
   const [addonPending, startAddonTransition] = useTransition()
+  const [inboxName, setInboxNameState] = useState(client.form_intent ?? "")
+  const [inboxPending, startInboxTransition] = useTransition()
   const [disabledAddons, setDisabledAddons] = useState<string[]>(client.disabled_addons ?? [])
   const [bundledPending, startBundledTransition] = useTransition()
   const [editingContact, setEditingContact] = useState(false)
@@ -534,6 +540,20 @@ export default function ClientDetailWorkspace({ client }: { client: ClientDetail
             <label className="hq-form-grow">Optional note<input name="activity_note" placeholder="Why this changed" /></label>
             <button className="hq-button hq-button-primary" type="submit">Save</button>
           </form>
+          <div className="hq-inline-form" style={{ marginTop: 12 }}>
+            <label className="hq-form-grow">Inbox name (set by industry; only change for an unusual business)
+              <select value={inboxName} disabled={inboxPending} onChange={event => {
+                const next = event.target.value
+                setInboxNameState(next)
+                startInboxTransition(() => { setInboxName(client.id, next || null) })
+              }}>
+                <option value="">Automatic: {formIntentLabelFor(normalizeInboxIntent(defaultFormIntentFor(client.industry_category, client.sub_industry))).plural}</option>
+                {["lead", "estimate_request", "inquiry", "booking", "reservation", "appointment"].map(key => (
+                  <option key={key} value={key}>{formIntentLabelFor(key).plural}</option>
+                ))}
+              </select>
+            </label>
+          </div>
           {client.plan === "found_pro" && relevantAddons.length > 0 && (
             <div className="hq-inline-form" style={{ marginTop: 12 }}>
               <label className="hq-form-grow">Included add-on (Pro plan, one pick, free)

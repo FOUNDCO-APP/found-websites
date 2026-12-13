@@ -1,5 +1,14 @@
 ## [2026-12-12] Page names come from one list (naming rule)
 
+## [2026-12-13] App icon is the FOUND wordmark on black
+The FoundCo app icons (iPhone, Android, website app) use W6: the real FOUND letters set tighter, with a Signal Green dot in the O. The website logo and the app opening screen keep the original wide spacing and add the same green dot in the O. Browser-tab favicons use the O with the dot (the F is retired). Approved by Shawn on Dec 13, 2026 after icon rounds 2-4 (team pick W6 over heavier W3 and dot-less W5/W2).
+
+## [2026-12-13] Home has no FOUND branding
+Home belongs to the business: no FOUND wordmark and no repeated business name at the top, only the gear. The Found brand lives on the app icon and the opening screen. Approved by Shawn.
+
+## [2026-12-13] Account page owns everything about you
+Approved by Shawn (mockup https://claude.ai/artifact/28gJf2EzPuRSsMQp9R3PLM). The gear opens a full-screen Account page, iPhone Settings style: this business first, then your other businesses, recently deleted, then your account. Business Info only shows the business you are in; another business (deleted or not) never appears inside it.
+
 - Every page name an owner sees comes from the industry name list in `src/lib/dashboard/typography.ts` (full name, or its `short` name for the bottom dock). Never type a page name straight into a screen.
 - The dock uses the short name only when the full one won't fit: Estimate Requests shows as "Requests". Organize Dock says so on the row ("Shows as “Requests” in your dock").
 - "Leads" is our internal word for every incoming request. It is not an industry name and must not be shown to owners as a dock or page name.
@@ -1136,3 +1145,15 @@ Every dashboard page except Home has exactly one glass top bar: back arrow left,
 
 ## [2026-12-12] FoundCo app opening screen
 The iPhone app opens on Found Black with the white FOUND wordmark centred (52% of width, max 230pt) and slowly drifting Signal Green light, fading into the app as soon as the first page has loaded. It never adds waiting time. Approved by Shawn from the animated mockup.
+
+
+## [2026-12-13] Home has no top bar
+Home opens straight onto the greeting. The gear sits on the greeting line (right) and scrolls away with the page, like Apple's App Store account button. Only a thin blur stays behind the status bar. The gear on More remains the second path to Account. Approved by Shawn after a team round.
+
+
+## [2026-12-13] No scroll bars in the dashboard
+The bright scroll indicator distracted on Found's dark screens. Hidden on every dashboard page (website and iPhone app); scrolling unchanged. Approved by Shawn.
+
+
+## [2026-12-13] "Not live yet" lives above the dock, always
+An unactivated business sees a slim dark strip just above the bottom tabs on every page: "Your site isn't live yet." + Activate. It cannot be dismissed and never sits at the top (it slid under the Dynamic Island). Approved by Shawn.

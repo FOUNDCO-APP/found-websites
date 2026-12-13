@@ -1,5 +1,7 @@
 "use client"
 
+import AccountMenu from "@/components/dashboard/AccountMenu"
+
 import React, { useState, useEffect } from "react"
 import Link from "next/link"
 import UploadStatusHomeSlot from "@/components/dashboard/UploadStatusHomeSlot"
@@ -260,9 +262,16 @@ export default function HomeClient({
 
       {/* ── GREETING ── */}
       <div style={{ padding: "24px 24px 0", minWidth: 0, ...fade(0) }}>
-        <h1 style={{ margin: 0, color: "white", fontSize: "1.75rem", fontWeight: 500, lineHeight: 1.2, letterSpacing: 0 }}>
-          Good {greeting}.
-        </h1>
+        {/* Gear sits on the greeting line (Apple App Store pattern) and
+            scrolls away with the page. No bar above Home (Dec 13). */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <h1 style={{ margin: 0, color: "white", fontSize: "1.75rem", fontWeight: 500, lineHeight: 1.2, letterSpacing: 0, minWidth: 0 }}>
+            Good {greeting}.
+          </h1>
+          <div className="home-greeting-gear" style={{ marginRight: -11, flexShrink: 0 }}>
+            <AccountMenu size={44} />
+          </div>
+        </div>
         <p className="dashboard-business-name" style={{ margin: "8px 0 0", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, fontSize: "1rem", fontWeight: 400, lineHeight: 1.45, letterSpacing: 0, overflowWrap: "anywhere" }}>
           {businessName}
         </p>

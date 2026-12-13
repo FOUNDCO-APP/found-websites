@@ -56,7 +56,9 @@ export function classifyRequest(request: RequestLike): RequestKind {
 
 export function normalizeInboxIntent(intent: string | null | undefined): string {
   const normalized = normalize(intent)
-  return normalized === "order" ? "inquiry" : (normalized || "lead")
+  if (normalized === "order") return "inquiry"
+  if (normalized === "estimate") return "estimate_request"
+  return normalized || "lead"
 }
 
 export function dashboardInboxIntentFor(

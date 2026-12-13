@@ -1,13 +1,9 @@
 import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 import { requireDashboardAccess } from "@/lib/auth/getAuthUser"
 import { getCompany, requireOwnerAccess, isAdminOverrideActive } from "@/lib/dashboard/getCompany"
-import { createAdminClient } from "@/lib/supabase/admin"
-import { getRestorableCompanies } from "@/lib/accountDeletion"
-import RecentlyDeleted from "./RecentlyDeleted"
 import { redirect } from "next/navigation"
 import Link from "next/link"
-import InstallButton from "@/components/dashboard/InstallButton"
-import { TYPE, TEXT_OPACITY, ICON, GREEN } from "@/lib/dashboard/typography"
+import { TYPE, TEXT_OPACITY, ICON } from "@/lib/dashboard/typography"
 
 function ChevronRight() {
   return (
@@ -46,13 +42,6 @@ export default async function BusinessInfoPage() {
 
   // Deleting is for the signed-in owner only, never an admin "View As" session.
   const canDelete = !!user?.email && !(await isAdminOverrideActive())
-  const recentlyDeleted = canDelete
-    ? (await getRestorableCompanies(createAdminClient(), user!.id, user!.email!.toLowerCase())).map(c => ({
-        id: c.id,
-        name: c.name,
-        until: new Date(c.deletion_purge_after ?? Date.now()).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/Phoenix" }),
-      }))
-    : []
 
   return (
     <main style={{ padding: "0 20px 60px" }}>
@@ -68,31 +57,6 @@ export default async function BusinessInfoPage() {
         </div>
       </section>
 
-      <section style={{ marginBottom: 24 }}>
-        <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-          Your Account
-        </p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ borderRadius: 14, padding: "15px 18px", backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
-            <p style={{ margin: "0 0 2px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Signed in as</p>
-            <p style={{ margin: 0, ...TYPE.subhead, color: "white" }}>{user?.email ?? "Found Admin (viewing as)"}</p>
-          </div>
-          <Row href="/auth/set-password" label="Change password" />
-        </div>
-      </section>
-
-      <section style={{ marginBottom: 24 }}>
-        <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-          More
-        </p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <InstallButton />
-          <Row href="mailto:hello@foundco.app" label="Get help" />
-        </div>
-      </section>
-
-      {canDelete && <RecentlyDeleted items={recentlyDeleted} />}
-
       {canDelete && (
         <section style={{ marginBottom: 24 }}>
           <Link href={`/delete-account?business=${encodeURIComponent(company.id)}`} style={{ textDecoration: "none", display: "block" }}>
@@ -106,15 +70,9 @@ export default async function BusinessInfoPage() {
               </p>
             </div>
           </Link>
-          <Link href="/delete-account" style={{ display: "block", textAlign: "center", padding: "16px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, textDecoration: "none" }}>
-            Delete my whole account
-          </Link>
         </section>
       )}
 
-      <p style={{ textAlign: "center", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, padding: "8px 0 0" }}>
-        v2026.5
-      </p>
     </main>
   )
 }

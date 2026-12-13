@@ -13,6 +13,11 @@
 - [ ] Decide in-app plan payments for Google Play together with the Apple decision (plan screens untouched for now).
 - [ ] Before public release: Play Console app content (privacy policy, data safety, reviewer login), store screenshots.
 
+## December 13 — Camera polish
+
+- [x] Camera turns the right way in landscape, Apple yellow, white Done pill (needs Xcode Cloud build + Shawn's iPhone check).
+- [ ] Later: Blackmagic-style landscape re-layout of the camera (controls move to the side edge).
+
 ## December 12 — Apple submission and pricing
 
 - [x] Google Play organization account verified; FoundCo app created (`app.foundco`).

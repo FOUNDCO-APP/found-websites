@@ -21,6 +21,8 @@ type DashboardToolPolicyInput = {
   activeAddons?: string[]
   plan?: string | null
   primaryIntent?: string | null
+  // Found HQ inbox-name override (companies.form_intent). Owners can't set it.
+  formIntent?: string | null
 }
 
 const SCHEDULING_INTENTS = new Set(["reserve", "book"])
@@ -105,12 +107,12 @@ function peopleTool(industry: string | null | undefined): DashboardTool {
   return { id: "people", path: "/people", label, group: "customers", description: "Customer memory across work and requests" }
 }
 
-function inboxLabelFor(industry: string | null | undefined, subIndustry?: string | null): string {
-  return dashboardInboxLabelFor(industry, subIndustry).plural
+function inboxLabelFor(industry: string | null | undefined, subIndustry?: string | null, formIntent?: string | null): string {
+  return dashboardInboxLabelFor(industry, subIndustry, formIntent).plural
 }
 
-function inboxShortLabelFor(industry: string | null | undefined, subIndustry?: string | null): string | undefined {
-  return dashboardInboxLabelFor(industry, subIndustry).short
+function inboxShortLabelFor(industry: string | null | undefined, subIndustry?: string | null, formIntent?: string | null): string | undefined {
+  return dashboardInboxLabelFor(industry, subIndustry, formIntent).short
 }
 
 function availableFoodTools(activeAddons: string[], plan: string | null | undefined): DashboardTool[] {
@@ -142,7 +144,7 @@ function availableFoodTools(activeAddons: string[], plan: string | null | undefi
   ]
 }
 
-export function getAvailableDashboardTools({ industry = null, subIndustry = null, activeAddons = [], plan = null, primaryIntent = null }: DashboardToolPolicyInput): DashboardTool[] {
+export function getAvailableDashboardTools({ industry = null, subIndustry = null, activeAddons = [], plan = null, primaryIntent = null, formIntent = null }: DashboardToolPolicyInput): DashboardTool[] {
   const hasCalendar = has(activeAddons, "reservation_calendar")
   const hasEmail = has(activeAddons, "email_marketing")
   const hasEstimates = hasEstimateAccess(activeAddons, plan)
@@ -160,7 +162,7 @@ export function getAvailableDashboardTools({ industry = null, subIndustry = null
   const isSchedulingIntent = primaryIntent ? SCHEDULING_INTENTS.has(primaryIntent) : false
   const inboxTool: DashboardTool = isSchedulingIntent && !hasCalendar
     ? { id: "inbox", path: "/leads?view=reservations", label: "Reservations", group: "customers", description: "Customers asking to book a time" }
-    : { id: "inbox", path: "/leads", label: inboxLabelFor(industry, subIndustry), shortLabel: inboxShortLabelFor(industry, subIndustry), group: "customers", description: "Incoming customer requests" }
+    : { id: "inbox", path: "/leads", label: inboxLabelFor(industry, subIndustry, formIntent), shortLabel: inboxShortLabelFor(industry, subIndustry, formIntent), group: "customers", description: "Incoming customer requests" }
 
   return [
     { id: "home", path: "/", label: "Home", group: "website", description: "Your daily starting point" },

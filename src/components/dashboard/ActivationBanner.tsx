@@ -1,13 +1,16 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
+import { usePathname } from "next/navigation"
 
 const ActivateOverlay = dynamic(() => import("@/components/ActivateOverlay"), { ssr: false })
 
 const GREEN = "#32D074"
-const BLACK = "#080A09"
 
+// "Not live yet" strip (approved Dec 13): pinned just above the bottom tabs
+// on every page, never dismissable, never under the Dynamic Island. It goes
+// away only when the site is actually live (the layout stops rendering it).
 export default function ActivationBanner({
   slug,
   companyName,
@@ -17,63 +20,66 @@ export default function ActivationBanner({
   companyName?: string
   isFoundingMember?: boolean
 }) {
-  const [dismissed, setDismissed] = useState(false)
   const [activating, setActivating] = useState(false)
+  const pathname = usePathname() ?? ""
+  // Organize Dock hides the real dock, so the strip sits at the screen edge there.
+  const dockHidden = pathname.endsWith("/more/dock")
 
-  if (dismissed) return null
+  // Lets bottom action bars and page padding make room for the strip.
+  useEffect(() => {
+    document.documentElement.classList.add("found-not-live")
+    return () => document.documentElement.classList.remove("found-not-live")
+  }, [])
+
+  // Sit exactly on top of the real dock. Its height varies a few points by
+  // device (safe area, text size), and a guessed number let the dock cover
+  // the strip's bottom edge, so the row looked low (Shawn, Dec 13).
+  const [dockTop, setDockTop] = useState<number | null>(null)
+  useEffect(() => {
+    if (dockHidden) { setDockTop(null); return }
+    const nav = document.querySelector<HTMLElement>(".found-mobile-nav")
+    if (!nav) return
+    const update = () => {
+      const visible = getComputedStyle(nav).display !== "none"
+      setDockTop(visible ? nav.getBoundingClientRect().height : null)
+    }
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(nav)
+    window.addEventListener("resize", update)
+    return () => { ro.disconnect(); window.removeEventListener("resize", update) }
+  }, [dockHidden])
 
   return (
     <>
-      {/* Banner */}
-      <div style={{ backgroundColor: "white", padding: "0 20px" }}>
+      <div
+        className={`found-not-live-strip found-glass${dockHidden ? " is-edge" : ""}`}
+        role="status"
+        style={dockTop != null ? { bottom: dockTop } : undefined}
+      >
         <div style={{
-          maxWidth: 680, margin: "0 auto",
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          gap: 12, padding: "12px 0",
+          maxWidth: 720, margin: "0 auto", height: "100%",
+          display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
-            <div style={{ width: 7, height: 7, borderRadius: "50%", backgroundColor: BLACK, opacity: 0.4, flexShrink: 0 }}/>
-            <p style={{ margin: 0, fontSize: 12, fontWeight: 900, color: BLACK, letterSpacing: "0.06em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            <span aria-hidden style={{ width: 8, height: 8, borderRadius: "50%", backgroundColor: "#FF9F0A", flexShrink: 0 }} />
+            <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "rgba(255,255,255,0.92)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               Your site isn&apos;t live yet.
             </p>
           </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            <button
-              onClick={() => setActivating(true)}
-              style={{
-                display: "inline-flex", alignItems: "center",
-                padding: "7px 16px", borderRadius: 100,
-                backgroundColor: GREEN,
-                border: "none", cursor: "pointer",
-                fontSize: 10, fontWeight: 900,
-                color: "#080A09", letterSpacing: "0.14em",
-                boxShadow: `0 2px 8px rgba(50,208,116,0.3)`,
-                textTransform: "uppercase",
-                whiteSpace: "nowrap",
-              }}
-            >
-              Activate →
-            </button>
-
-            <button
-              onClick={() => setDismissed(true)}
-              style={{
-                background: "none", border: "none", cursor: "pointer",
-                color: "#333", opacity: 0.4, padding: 4,
-                display: "flex", alignItems: "center",
-              }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                <line x1="18" y1="6" x2="6" y2="18"/>
-                <line x1="6" y1="6" x2="18" y2="18"/>
-              </svg>
-            </button>
-          </div>
+          <button
+            onClick={() => setActivating(true)}
+            style={{
+              flexShrink: 0, padding: "8px 16px", borderRadius: 100,
+              backgroundColor: GREEN, border: "none", cursor: "pointer",
+              fontSize: 13, fontWeight: 800, color: "#080A09", whiteSpace: "nowrap",
+            }}
+          >
+            Activate
+          </button>
         </div>
       </div>
 
-      {/* Activate overlay — same as on the client site */}
       {activating && (
         <ActivateOverlay
           slug={slug}

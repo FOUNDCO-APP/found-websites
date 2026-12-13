@@ -8,6 +8,47 @@
 
 ## December 12, 2026 - Google Play account, pricing decision
 
+## December 13, 2026 — App icon W6 and green dot
+
+- App icons (iPhone, website app) are now W6: FOUND letters set tighter with a Signal Green dot in the O.
+- Website logo and the app opening screen keep the wide FOUND and add the green dot in the O.
+- Browser-tab favicon on Found's own sites is the O with the dot (F retired).
+
+## December 13, 2026 — Camera rotation, yellow, Done
+- Done pill now turns in place (no jump); top row lowered 14pt so it fits sideways; flash, 16:9 and Done share one center line.
+
+- `FoundCameraViewController.swift`: fixed backwards landscape left/right reading (gravity x sign), which turned icons upside down and set the stored orientation of sideways captures. Flash, 16:9, Done, zoom stops, thumbnail and flip now rotate upright. Camera yellow #FFCC00 -> #FFD60A. Done white on a dark pill.
+- Follow-up: sideways Done pill nudged down by its overhang so it isn't clipped at the top edge.
+- Not compiled here; not viewed on an iPhone.
+
+## December 13, 2026 — Not-live strip above the dock
+
+- `ActivationBanner` rebuilt: fixed dark glass strip above the mobile dock on every page, no dismiss X. `globals.css` adds `.found-not-live-strip` and `html.found-not-live` (dock height +52px so bottom action bars and padding make room). Fixes the white bar sliding under the Dynamic Island on inner pages.
+- Verified: tsc + production build. Not viewed on an iPhone.
+
+## December 13, 2026 — Inbox names, scroll bars, Inbox Type gear
+
+- Hid dashboard scroll bars (layout CSS) and the iOS app's native scroll indicators (`CapacitorView.swift`).
+- Removed the owner Inbox Type gear/picker from Leads; `company-slug` PATCH no longer accepts `form_intent`. New Found HQ `setInboxName` + client-page selector.
+- `toolPolicy`/`useDockTabs`/`DashboardNav`/`DashboardPages` now take `formIntent` so dock and page title match. `normalizeInboxIntent` maps `estimate` to `estimate_request`.
+- Leads page: kind filter pills when one inbox holds more than one saved type.
+- Verified: tsc + production build. Not viewed on an iPhone.
+
+## December 13, 2026 — Home: no top bar, gear on the greeting line
+
+- Removed the Home top bar; the gear (44 px tap area) now sits on the greeting line in `HomeClient` and scrolls with the page.
+- Layout renders only a safe-area spacer and a fixed status-bar blur (`.found-status-scrim`) on Home; removed the unused `hasMultipleCompanies` lookup.
+- Verified: tsc + production build. Not viewed on an iPhone.
+
+## December 13, 2026 - New app icon
+- iPhone app icon and Found home-screen icons are now the real FOUND wordmark on Found Black. Tab favicons keep the F. TypeScript and build pass; not viewed on an iPhone.
+
+## December 13, 2026 - Home top bar gear only
+- Removed the FOUND wordmark and repeated business name from the top of Home; only the gear remains. TypeScript and build pass; not viewed on an iPhone.
+
+## December 13, 2026 - Account page
+- Gear opens a full-screen Account page: this business (Business Info, Team, Billing), your other businesses (switch, show all, add), Recently deleted with Restore, and your account (password, help, sign out, delete whole account). Business Info trimmed to this business only. Replaces the gear popup.
+
 ## December 12, 2026 - Per-business deletion
 - Business Info: "Delete {business}" deletes only that business; "Delete my whole account" requires typing the business count. Per-business Restore for 30 days ("Recently deleted"). Whole-account delete aborts if the business count changed.
 

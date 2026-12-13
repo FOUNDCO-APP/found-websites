@@ -22,10 +22,8 @@ export default function RecentlyDeleted({ items }: { items: { id: string; name: 
   }
 
   return (
-    <section style={{ marginBottom: 24 }}>
-      <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-        Recently deleted
-      </p>
+    <section>
+      <h2 style={{ margin: "0 0 10px 4px", fontSize: 22, fontWeight: 800, color: "white", letterSpacing: "-0.01em" }}>Recently deleted</h2>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {items.map(item => (
           <div key={item.id} style={{
@@ -34,7 +32,7 @@ export default function RecentlyDeleted({ items }: { items: { id: string; name: 
           }}>
             <div style={{ minWidth: 0 }}>
               <p style={{ margin: 0, ...TYPE.subhead, color: "white" }}>{item.name}</p>
-              <p style={{ margin: "2px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Erased on {item.until}</p>
+              <p style={{ margin: "2px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Erased for good on {item.until}</p>
             </div>
             <button
               type="button"
