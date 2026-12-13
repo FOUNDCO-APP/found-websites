@@ -186,6 +186,7 @@ final class FoundCameraView extends FrameLayout {
     private OrientationEventListener orientationListener;
     private int insetTop = 0;
     private int insetBottom = 0;
+    private int cutoutTop = 0;
 
     // Views.
     private final FrameLayout previewFrame;
@@ -1271,6 +1272,8 @@ final class FoundCameraView extends FrameLayout {
         );
         insetTop = bars.top;
         insetBottom = bars.bottom;
+        // The status bar is hidden while the camera is open; only the camera hole still needs room.
+        cutoutTop = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout()).top;
     }
 
     private void layoutControls() {
@@ -1316,8 +1319,9 @@ final class FoundCameraView extends FrameLayout {
         dockParams.height = dockHeight;
         dock.setLayoutParams(dockParams);
 
-        // Top controls: a 48dp row just inside the safe area.
-        int barTop = insetTop + dp(4);
+        // Top controls: a 48dp row at the top of the screen, clear of the camera hole, and never
+        // lower than the top of the picture (like the iPhone, they float over the picture's top edge).
+        int barTop = Math.min(insetTop, Math.max(cutoutTop, previewTop)) + dp(4);
         place(flashButton, dp(12), barTop + dp(2), 0);
         place(aspectButton, dp(60), barTop + dp(11), 0);
         place(doneButton, 0, barTop + dp(2), dp(8));
