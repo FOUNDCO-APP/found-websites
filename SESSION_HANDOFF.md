@@ -1,4 +1,18 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Gear opens a full-screen Account page (approved by Shawn)
+
+- Shawn's iPhone test of per-business delete: it worked (Audio Pro deleted, other 40 untouched, Restore brought it back), but Restore for Audio Pro showed inside Rosa's Business Info, which made no sense. The gear popup also mixed this business with account settings.
+- Team round (role views written by one assistant) + mockup approved: https://claude.ai/artifact/28gJf2EzPuRSsMQp9R3PLM
+- Built: the gear (Home header and More) now opens `/account`, full screen with a back arrow:
+  1. This business: logo, name, live status, then Business Info, Team, Billing & Plan.
+  2. Your businesses: every other business (tap to switch; team-member ones tagged), first 4 then "Show all N", plus "+ Add a business" (opens foundco.app/onboarding).
+  3. Recently deleted: Restore per business, with the date it's erased for good.
+  4. Your account: signed in as, Change password, Get help, Sign out, Add to Home Screen (website only), then a small "Delete my whole account".
+- Business Info now only has "Logo, name & contact info" and "Delete {business}". The old popup and its Switch Business row are gone (/select still exists for sign-in).
+- Admin "View As": the Account page shows only the current business and Get help/Sign out.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: tap the gear on Home: Account page opens full screen. Switch to another business from it. Delete a test business, then find it under Recently deleted on Account and Restore it. Business Info shows only logo/name and the red delete.
+
 ## December 12 — Delete one business, not all of them (approved by Shawn)
 
 - Shawn's test showed "Delete account" listed all ~39 of his businesses: one tap would have deleted every one. Not continued, nothing deleted.

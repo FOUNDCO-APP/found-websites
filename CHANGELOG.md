@@ -1,5 +1,8 @@
 ## December 12, 2026 - Google Play account, pricing decision
 
+## December 13, 2026 - Account page
+- Gear opens a full-screen Account page: this business (Business Info, Team, Billing), your other businesses (switch, show all, add), Recently deleted with Restore, and your account (password, help, sign out, delete whole account). Business Info trimmed to this business only. Replaces the gear popup.
+
 ## December 12, 2026 - Per-business deletion
 - Business Info: "Delete {business}" deletes only that business; "Delete my whole account" requires typing the business count. Per-business Restore for 30 days ("Recently deleted"). Whole-account delete aborts if the business count changed.
 

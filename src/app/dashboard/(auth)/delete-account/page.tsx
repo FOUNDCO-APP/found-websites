@@ -41,7 +41,7 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
         padding: "calc(env(safe-area-inset-top) + 14px) 20px 14px",
         display: "flex", alignItems: "center", justifyContent: "space-between",
       }}>
-        <Link href={businesses.length ? "/business-info" : "/"} style={{ ...TYPE.subhead, color: "#32D074", textDecoration: "none", width: 60 }}>
+        <Link href={businesses.length ? (target ? "/business-info" : "/account") : "/"} style={{ ...TYPE.subhead, color: "#32D074", textDecoration: "none", width: 60 }}>
           ‹ Back
         </Link>
         <FoundWordmark height={16} color="white" />
