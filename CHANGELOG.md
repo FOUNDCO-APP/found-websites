@@ -1,3 +1,7 @@
+## December 13, 2026 — Photos motion like iPhone Photos
+
+- Swipe between photos follows the thumb; swipe down flies the photo back into its grid square (and opening grows out of it); pinch glides through 1/2/3/4/5/7 across; iPhone-size top buttons. Not viewed on an iPhone.
+
 ## December 13, 2026 — Live pinch and Apple-style full-screen photo
 
 - Pinch follows the fingers and springs to 1/3/5 across. Full-screen view: glass back arrow, date pill, ••• menu (save, move, cover, note), glass video player bar, swipe down to close. Not viewed on an iPhone.

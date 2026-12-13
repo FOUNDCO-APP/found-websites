@@ -2,6 +2,7 @@
 
 import { InnerPageBar, InnerPageAction, ShareGlyph, TabPageHeader, BottomActionBar, BottomActionSpacer, PrimaryActionButton, ActionHint } from "@/components/dashboard/InnerPageBar"
 import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "react"
+import { createPortal } from "react-dom"
 import { forgetTabCache, loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
 import { useSearchParams, useRouter } from "next/navigation"
 import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, albumLabelFor } from "@/lib/dashboard/typography"
@@ -1670,8 +1671,6 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
   onMove?: (photo: Photo, albumId: string | null) => void
 }) {
   const [index, setIndex] = useState(initialIndex)
-  const touchStart = useRef<{ x: number; y: number } | null>(null)
-  const [dragY, setDragY] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
   const [editingNote, setEditingNote] = useState(false)
@@ -1697,48 +1696,188 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
     setEditingNote(false)
   }
 
+  // ── Motion, like the iPhone Photos app ──────────────────────────────────
+  // Everything follows the finger directly (no waiting on React), then settles
+  // with a spring. Opening grows the photo out of its square in the grid;
+  // swiping down shrinks it and flies it back into that square.
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const backdropRef = useRef<HTMLDivElement | null>(null)
+  const trackRef = useRef<HTMLDivElement | null>(null)
+  const currentRef = useRef<HTMLDivElement | null>(null)
+  const placeholderRef = useRef<HTMLImageElement | null>(null)
+  const [videoBarHost, setVideoBarHost] = useState<HTMLDivElement | null>(null)
+  const gesture = useRef<{ x: number; y: number; axis: "x" | "y" | null; lastX: number; lastY: number; lastT: number; vx: number; vy: number; dx: number; dy: number } | null>(null)
+  const busy = useRef(false)
+  const indexRef = useRef(index)
+  indexRef.current = index
+  const SLIDE_GAP = 24
+  const SPRING = "cubic-bezier(.2,.9,.3,1)"
+
+  const setChrome = (hidden: boolean) => rootRef.current?.classList.toggle("lr-dragging", hidden)
+  const setBackdrop = (opacity: number, ms = 0) => {
+    const node = backdropRef.current
+    if (!node) return
+    node.style.transition = ms ? `opacity ${ms}ms ease` : "none"
+    node.style.opacity = String(opacity)
+  }
+  const setTrack = (x: number, ms = 0) => {
+    const node = trackRef.current
+    if (!node) return
+    node.style.transition = ms ? `transform ${ms}ms ${SPRING}` : "none"
+    node.style.transform = `translate3d(${x}px,0,0)`
+  }
+  const setMedia = (tx: number, ty: number, scale: number, ms = 0, clip = "inset(0px)") => {
+    const node = currentRef.current
+    if (!node) return
+    node.style.transition = ms ? `transform ${ms}ms ${SPRING}, clip-path ${ms}ms ${SPRING}` : "none"
+    node.style.transform = `translate3d(${tx}px,${ty}px,0) scale(${scale})`
+    node.style.clipPath = clip
+  }
+  const sourceTile = (id: string) => {
+    const tile = document.querySelector<HTMLElement>(`[data-photo-id="${CSS.escape(id)}"]`)
+    if (!tile) return null
+    const rect = tile.getBoundingClientRect()
+    return rect.bottom > 0 && rect.top < window.innerHeight && rect.width > 0 ? { tile, rect } : null
+  }
+  // Where the picture sits on screen inside the full-screen view (fitted, centered).
+  const fittedRect = () => {
+    const box = currentRef.current, img = placeholderRef.current
+    if (!box || !img || !img.naturalWidth) return null
+    const W = box.clientWidth, H = box.clientHeight
+    const k = Math.min(W / img.naturalWidth, H / img.naturalHeight)
+    const w = img.naturalWidth * k, h = img.naturalHeight * k
+    return { W, H, w, h }
+  }
+  // The transform (and crop) that makes the full-screen picture sit exactly on its grid square.
+  const toTile = (rect: DOMRect) => {
+    const fit = fittedRect()
+    if (!fit) return null
+    const scale = Math.max(rect.width / fit.w, rect.height / fit.h)
+    const tx = rect.left + rect.width / 2 - fit.W / 2, ty = rect.top + rect.height / 2 - fit.H / 2
+    const localX = (x: number) => (x - fit.W / 2 - tx) / scale + fit.W / 2
+    const localY = (y: number) => (y - fit.H / 2 - ty) / scale + fit.H / 2
+    const clip = `inset(${localY(rect.top)}px ${fit.W - localX(rect.right)}px ${fit.H - localY(rect.bottom)}px ${localX(rect.left)}px round ${8 / scale}px)`
+    return { tx, ty, scale, clip }
+  }
+
+  // Open: grow out of the grid square.
+  useLayoutEffect(() => {
+    const run = () => {
+      const source = photo ? sourceTile(photo.id) : null
+      const target = source ? toTile(source.rect) : null
+      if (!source || !target) { setBackdrop(0); requestAnimationFrame(() => setBackdrop(1, 220)); return }
+      busy.current = true
+      source.tile.style.visibility = "hidden"
+      setChrome(true)
+      setBackdrop(0)
+      setMedia(target.tx, target.ty, target.scale, 0, target.clip)
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        setMedia(0, 0, 1, 380)
+        setBackdrop(1, 300)
+        setChrome(false)
+        setTimeout(() => { source.tile.style.visibility = ""; busy.current = false }, 400)
+      }))
+    }
+    const img = placeholderRef.current
+    if (img && !img.complete) {
+      setBackdrop(0)
+      const timer = setTimeout(run, 120)
+      img.addEventListener("load", () => { clearTimeout(timer); run() }, { once: true })
+    } else run()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // After a swipe lands on the next photo, the strip resets under it in the same frame.
+  useLayoutEffect(() => { setTrack(0) }, [index])
+
+  function go(direction: 1 | -1) {
+    const next = indexRef.current + direction
+    if (busy.current || next < 0 || next >= photos.length) { setTrack(0, 300); return }
+    busy.current = true
+    const W = rootRef.current?.clientWidth ?? window.innerWidth
+    setTrack(-direction * (W + SLIDE_GAP), 320)
+    setTimeout(() => { setIndex(next); busy.current = false }, 320)
+  }
+
+  function close() {
+    if (!photo) { onClose(); return }
+    busy.current = true
+    setChrome(true)
+    const source = sourceTile(photo.id)
+    const target = source ? toTile(source.rect) : null
+    if (source && target) {
+      source.tile.style.visibility = "hidden"
+      setMedia(target.tx, target.ty, target.scale, 380, target.clip)
+      setBackdrop(0, 320)
+      setTimeout(() => { source.tile.style.visibility = ""; onCloseRef.current() }, 380)
+    } else {
+      const g = gesture.current
+      setMedia(g?.dx ?? 0, window.innerHeight, 0.6, 300)
+      setBackdrop(0, 280)
+      setTimeout(() => onCloseRef.current(), 300)
+    }
+  }
+
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (e.key === "ArrowLeft")  setIndex(i => Math.max(0, i - 1))
-      else if (e.key === "ArrowRight") setIndex(i => Math.min(photos.length - 1, i + 1))
-      else if (e.key === "Escape") onCloseRef.current()
+      if (e.key === "ArrowLeft") go(-1)
+      else if (e.key === "ArrowRight") go(1)
+      else if (e.key === "Escape") close()
     }
     window.addEventListener("keydown", handleKey)
     return () => window.removeEventListener("keydown", handleKey)
-  }, [photos.length])
+  })
 
-  // Deletion now happens externally (through the shared confirm dialog) -
-  // if the array this viewer was given shrinks to nothing, close instead of
-  // showing a black screen with nothing in it.
+  // Deletion happens through the shared confirm dialog; if nothing is left, close.
   useEffect(() => {
     if (photos.length === 0) onCloseRef.current()
   }, [photos.length])
 
-  // Swipe left/right moves between photos; swipe down closes, like the iPhone Photos app.
   function onTouchStart(e: React.TouchEvent) {
-    if (e.touches.length !== 1 || menuOpen || moveOpen) { touchStart.current = null; return }
-    touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+    if (e.touches.length !== 1 || menuOpen || moveOpen || editingNote || busy.current) { gesture.current = null; return }
+    const t = e.touches[0]
+    gesture.current = { x: t.clientX, y: t.clientY, axis: null, lastX: t.clientX, lastY: t.clientY, lastT: performance.now(), vx: 0, vy: 0, dx: 0, dy: 0 }
   }
   function onTouchMove(e: React.TouchEvent) {
-    if (!touchStart.current || editingNote) return
-    const dx = e.touches[0].clientX - touchStart.current.x
-    const dy = e.touches[0].clientY - touchStart.current.y
-    if (dy > 0 && dy > Math.abs(dx) * 1.2) setDragY(dy)
+    const g = gesture.current
+    if (!g || e.touches.length !== 1) return
+    const t = e.touches[0]
+    const now = performance.now(), dt = Math.max(1, now - g.lastT)
+    g.vx = 0.7 * ((t.clientX - g.lastX) / dt) + 0.3 * g.vx
+    g.vy = 0.7 * ((t.clientY - g.lastY) / dt) + 0.3 * g.vy
+    g.lastX = t.clientX; g.lastY = t.clientY; g.lastT = now
+    g.dx = t.clientX - g.x; g.dy = t.clientY - g.y
+    if (!g.axis) {
+      if (Math.hypot(g.dx, g.dy) < 8) return
+      g.axis = Math.abs(g.dx) > Math.abs(g.dy) ? "x" : g.dy > 0 ? "y" : null
+      if (!g.axis) { gesture.current = null; return }
+      if (g.axis === "y") setChrome(true)
+    }
+    if (g.axis === "x") {
+      const atEdge = (g.dx > 0 && indexRef.current === 0) || (g.dx < 0 && indexRef.current === photos.length - 1)
+      setTrack(atEdge ? g.dx * 0.3 : g.dx)
+    } else {
+      const down = Math.max(0, g.dy)
+      const scale = Math.max(0.55, 1 - down / 700)
+      setMedia(g.dx, g.dy > 0 ? g.dy : g.dy * 0.3, scale)
+      setBackdrop(Math.max(0, 1 - down / 320))
+    }
   }
-  function onTouchEnd(e: React.TouchEvent) {
-    const start = touchStart.current
-    touchStart.current = null
-    if (!start) return
-    if (dragY > 0) {
-      if (dragY > 110) onClose()
-      setDragY(0)
+  function onTouchEnd() {
+    const g = gesture.current
+    gesture.current = null
+    if (!g || !g.axis) return
+    const W = rootRef.current?.clientWidth ?? window.innerWidth
+    if (g.axis === "x") {
+      if ((g.dx < -W * 0.22 || g.vx < -0.45) && indexRef.current < photos.length - 1) go(1)
+      else if ((g.dx > W * 0.22 || g.vx > 0.45) && indexRef.current > 0) go(-1)
+      else setTrack(0, 320)
       return
     }
-    const diff = start.x - e.changedTouches[0].clientX
-    if (Math.abs(diff) > 48) {
-      if (diff > 0) setIndex(i => Math.min(photos.length - 1, i + 1))
-      else setIndex(i => Math.max(0, i - 1))
-    }
+    if (g.dy > 90 || g.vy > 0.5) { gesture.current = g; close(); return }
+    setMedia(0, 0, 1, 340)
+    setBackdrop(1, 260)
+    setChrome(false)
   }
 
   async function saveToPhone() {
@@ -1762,29 +1901,33 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
 
   return (
     <div
-      style={{ position: "fixed", inset: 0, zIndex: 100, backgroundColor: `rgba(0,0,0,${Math.max(0.25, 1 - dragY / 500)})`, display: "flex", flexDirection: "column", animation: "lrFadeIn 0.18s ease" }}
+      ref={rootRef}
+      style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", flexDirection: "column", touchAction: "none" }}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchEnd}
     >
+      <style>{`.lr-chrome { transition: opacity .18s ease; } .lr-dragging .lr-chrome { opacity: 0 !important; pointer-events: none; }`}</style>
+      <div ref={backdropRef} style={{ position: "absolute", inset: 0, backgroundColor: "#000" }} />
+      <div ref={setVideoBarHost} className="lr-chrome" style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 3, pointerEvents: "none" }} />
       {/* Top bar: back, when it was taken, more. Glass, like the iPhone Photos app. */}
-      <div style={{
+      <div className="lr-chrome" style={{
         position: "absolute", top: 0, left: 0, right: 0, zIndex: 102,
         padding: "max(env(safe-area-inset-top, 0px), 16px) 16px 0",
         display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
-        opacity: dragY ? 0 : 1, transition: "opacity 0.15s ease",
       }}>
-        <button onClick={onClose} aria-label="Back to photos" style={GLASS_CIRCLE}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        <button onClick={close} aria-label="Back to photos" style={GLASS_CIRCLE}>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
         {photo.created_at && (
           <div style={{ ...GLASS_PILL, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", lineHeight: 1.15 }}>
-            <span style={{ color: "white", fontSize: 15, fontWeight: 700 }}>{lightroomDay(photo.created_at)}</span>
-            <span style={{ color: "rgba(255,255,255,0.72)", fontSize: 12, fontWeight: 500 }}>{lightroomTime(photo.created_at)}</span>
+            <span style={{ color: "white", fontSize: 17, fontWeight: 700 }}>{lightroomDay(photo.created_at)}</span>
+            <span style={{ color: "rgba(255,255,255,0.78)", fontSize: 14, fontWeight: 500 }}>{lightroomTime(photo.created_at)}</span>
           </div>
         )}
         <button onClick={() => setMenuOpen(open => !open)} aria-label="More" aria-expanded={menuOpen} style={GLASS_CIRCLE}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="white" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="white" aria-hidden="true"><circle cx="4.5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19.5" cy="12" r="2.1"/></svg>
         </button>
       </div>
 
@@ -1792,7 +1935,7 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
         <>
           <div onClick={() => setMenuOpen(false)} style={{ position: "absolute", inset: 0, zIndex: 103 }} />
           <div role="menu" style={{
-            position: "absolute", zIndex: 104, right: 16, top: "calc(max(env(safe-area-inset-top, 0px), 16px) + 54px)",
+            position: "absolute", zIndex: 104, right: 16, top: "calc(max(env(safe-area-inset-top, 0px), 16px) + 62px)",
             minWidth: 236, borderRadius: 18, overflow: "hidden",
             backgroundColor: "rgba(38,40,39,0.72)", backdropFilter: "blur(28px) saturate(160%)", WebkitBackdropFilter: "blur(28px) saturate(160%)",
             border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 18px 50px rgba(0,0,0,0.45)",
@@ -1841,35 +1984,52 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
         </>
       )}
 
-      {/* Media */}
-      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", overflow: "hidden",
-        transform: dragY ? `translateY(${dragY}px) scale(${Math.max(0.75, 1 - dragY / 900)})` : undefined,
-        transition: dragY ? "none" : "transform 0.22s cubic-bezier(.2,.9,.3,1)" }}>
-        {isVideoMedia(photo.url, photo.mime_type) ? (
-          <LightroomVideo key={photo.id} src={photo.url} poster={photo.poster_url} raised={Boolean(onNoteSave && (isJobPhoto || editingNote || photo.note))} />
-        ) : (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo.url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", userSelect: "none", pointerEvents: "none" }} />
-            {index > 0 && (
-              <button onClick={() => setIndex(i => i - 1)} aria-label="Previous"
-                style={{ position: "absolute", left: 0, top: "12%", bottom: "25%", width: "28%", background: "none", border: "none", cursor: "pointer" }} />
-            )}
-            {index < photos.length - 1 && (
-              <button onClick={() => setIndex(i => i + 1)} aria-label="Next"
-                style={{ position: "absolute", right: 0, top: "12%", bottom: "25%", width: "28%", background: "none", border: "none", cursor: "pointer" }} />
-            )}
-          </>
-        )}
+      {/* Photos strip: previous, current, next. Follows the finger when swiping. */}
+      <div ref={trackRef} style={{ position: "absolute", inset: 0, willChange: "transform" }}>
+        {[-1, 0, 1].map(offset => {
+          const item = photos[index + offset]
+          if (!item) return null
+          const video = isVideoMedia(item.url, item.mime_type)
+          const still = video ? item.poster_url : (item.thumb_url || item.url)
+          const current = offset === 0
+          return (
+            <div key={item.id} style={{ position: "absolute", top: 0, bottom: 0, width: "100%", left: `calc(${offset * 100}% + ${offset * SLIDE_GAP}px)` }}>
+              <div ref={current ? currentRef : undefined} style={{ position: "absolute", inset: 0, transformOrigin: "50% 50%", willChange: current ? "transform" : undefined }}>
+                {still && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img ref={current ? placeholderRef : undefined} src={still} alt="" draggable={false}
+                    style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none", userSelect: "none" }} />
+                )}
+                {!video && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={item.url} alt="" draggable={false} decoding="async"
+                    style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none", userSelect: "none" }} />
+                )}
+                {video && current && (
+                  <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <LightroomVideo key={item.id} src={item.url} poster={item.poster_url} barHost={videoBarHost} raised={Boolean(onNoteSave && (isJobPhoto || editingNote || item.note))} />
+                  </div>
+                )}
+              </div>
+            </div>
+          )
+        })}
       </div>
+      {!isVideoMedia(photo.url, photo.mime_type) && index > 0 && (
+        <button onClick={() => go(-1)} aria-label="Previous"
+          style={{ position: "absolute", zIndex: 1, left: 0, top: "14%", bottom: "28%", width: "24%", background: "none", border: "none", cursor: "pointer" }} />
+      )}
+      {!isVideoMedia(photo.url, photo.mime_type) && index < photos.length - 1 && (
+        <button onClick={() => go(1)} aria-label="Next"
+          style={{ position: "absolute", zIndex: 1, right: 0, top: "14%", bottom: "28%", width: "24%", background: "none", border: "none", cursor: "pointer" }} />
+      )}
 
       {/* Bottom action bar */}
-      <div style={{
-        position: "absolute", bottom: 0, left: 0, right: 0,
+      <div className="lr-chrome" style={{
+        position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 2,
         background: "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.55) 55%, transparent 100%)",
         display: "flex", flexDirection: "column", gap: 14,
         padding: `56px 24px max(env(safe-area-inset-bottom, 0px), 36px)`,
-        opacity: dragY ? 0 : 1, transition: "opacity 0.15s ease",
       }}>
         {/* Photo note: always on job photos; on other photos once one is added */}
         {onNoteSave && (isJobPhoto || editingNote || photo.note) && (
@@ -2059,12 +2219,12 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
 }
 
 const GLASS_CIRCLE: React.CSSProperties = {
-  width: 44, height: 44, borderRadius: "50%", flexShrink: 0, border: "1px solid rgba(255,255,255,0.16)", cursor: "pointer", padding: 0,
+  width: 52, height: 52, borderRadius: "50%", flexShrink: 0, border: "1px solid rgba(255,255,255,0.16)", cursor: "pointer", padding: 0,
   backgroundColor: "rgba(40,42,41,0.42)", backdropFilter: "blur(20px) saturate(160%)", WebkitBackdropFilter: "blur(20px) saturate(160%)",
   display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 18px rgba(0,0,0,0.25)",
 }
 const GLASS_PILL: React.CSSProperties = {
-  padding: "6px 18px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.16)",
+  padding: "7px 22px", minHeight: 52, boxSizing: "border-box", justifyContent: "center", borderRadius: 999, border: "1px solid rgba(255,255,255,0.16)",
   backgroundColor: "rgba(40,42,41,0.42)", backdropFilter: "blur(20px) saturate(160%)", WebkitBackdropFilter: "blur(20px) saturate(160%)",
   boxShadow: "0 4px 18px rgba(0,0,0,0.25)",
 }
@@ -2096,7 +2256,7 @@ function LightroomMenuItem({ label, onClick, icon }: { label: string; onClick: (
 
 // Video in the full-screen view: Found's own glass player bar (play/pause, a timeline you
 // can drag, mute) just above the action buttons, like the iPhone Photos app.
-function LightroomVideo({ src, poster, raised }: { src: string; poster?: string | null; raised?: boolean }) {
+function LightroomVideo({ src, poster, raised, barHost }: { src: string; poster?: string | null; raised?: boolean; barHost?: HTMLElement | null }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const trackRef = useRef<HTMLDivElement | null>(null)
   const [playing, setPlaying] = useState(false)
@@ -2148,10 +2308,11 @@ function LightroomVideo({ src, poster, raised }: { src: string; poster?: string 
         onVolumeChange={e => setMuted(e.currentTarget.muted)}
         style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", userSelect: "none" }}
       />
+      {barHost ? createPortal(
       <div
         onTouchStart={e => e.stopPropagation()}
         onTouchEnd={e => e.stopPropagation()}
-        style={{
+        style={{ pointerEvents: "auto",
           ...GLASS_PILL, position: "absolute", left: 16, right: 16, zIndex: 3,
           bottom: `calc(max(env(safe-area-inset-bottom, 0px), 36px) + ${raised ? 150 : 112}px)`,
           padding: "8px 14px", display: "flex", alignItems: "center", gap: 12,
@@ -2182,7 +2343,8 @@ function LightroomVideo({ src, poster, raised }: { src: string; poster?: string 
             {muted ? <><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></> : <path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/>}
           </svg>
         </button>
-      </div>
+      </div>,
+        barHost) : null}
     </>
   )
 }
@@ -2217,7 +2379,9 @@ function DateGroupedGrid({
 }) {
   const columns = usePhotoGridColumns()
   const pinchRef = usePinchToResizeGrid<HTMLDivElement>()
-  const tileGrid = { display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 2 } as const
+  // The size lives in a CSS variable on the outer element so a pinch can change it instantly.
+  const sizeVar = { "--photo-cols": columns } as React.CSSProperties
+  const tileGrid = { display: "grid", gridTemplateColumns: "repeat(var(--photo-cols, 3), minmax(0, 1fr))", gap: 2 } as const
   if (photos.length === 0) {
     return (
       <div style={{ paddingTop: 60, textAlign: "center" }}>
@@ -2244,7 +2408,7 @@ function DateGroupedGrid({
 
   if (!groupByDate) {
     return (
-      <div ref={pinchRef} style={tileGrid}>
+      <div ref={pinchRef} style={{ ...tileGrid, ...sizeVar }}>
         {photos.map(photo => (
           <PhotoCard
             key={photo.id}
@@ -2269,7 +2433,7 @@ function DateGroupedGrid({
   const groups = groupPhotosByDate(photos)
 
   return (
-    <div ref={pinchRef} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+    <div ref={pinchRef} style={{ display: "flex", flexDirection: "column", gap: 18, ...sizeVar }}>
       {groups.map(group => (
         <div key={group.label}>
           <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 10 }}>
