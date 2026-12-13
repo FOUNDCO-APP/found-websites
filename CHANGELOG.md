@@ -1,6 +1,7 @@
 ## December 12, 2026 - Google Play account, pricing decision
 
 ## December 13, 2026 — Camera rotation, yellow, Done
+- Done pill now turns in place (no jump); top row lowered 14pt so it fits sideways; flash, 16:9 and Done share one center line.
 
 - `FoundCameraViewController.swift`: fixed backwards landscape left/right reading (gravity x sign), which turned icons upside down and set the stored orientation of sideways captures. Flash, 16:9, Done, zoom stops, thumbnail and flip now rotate upright. Camera yellow #FFCC00 -> #FFD60A. Done white on a dark pill.
 - Follow-up: sideways Done pill nudged down by its overhang so it isn't clipped at the top edge.
