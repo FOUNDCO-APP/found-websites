@@ -21,6 +21,12 @@ PY
 }
 
 adb shell wm size; adb shell wm density
+# A slow emulator sometimes shows "Pixel Launcher isn't responding", which blocks every tap.
+# Hide those system pop-ups (a FoundCo crash still shows up in the log and fails the check).
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
 adb install -r "$APK"
 adb logcat -c
 adb shell am start -n app.foundco/.MainActivity
