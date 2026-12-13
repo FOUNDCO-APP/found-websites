@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Photos motion like iPhone Photos (approved by Shawn)
+
+- Shawn's iPhone check: much better, but swiping between photos jumped, swipe down closed with a jerk ("should go back like the genie into the lantern"), pinch still jumped between 3 sizes, and the top buttons were smaller than Apple's.
+- Built (website only):
+  1. Swipe between photos: previous/current/next sit side by side and follow the thumb (stop halfway and it holds), then spring to the next one; rubber band at the first/last.
+  2. Swipe down: the photo shrinks and follows the thumb while the grid shows through behind it; let go and it flies back into its own square in the grid. Opening a photo grows it out of its square. Not far enough: springs back.
+  3. Pinch: sizes 1, 2, 3, 4, 5, 7 across. The grid follows the fingers continuously and the photos glide to their new spots each time a size is passed (no jump); the photo under the fingers stays put.
+  4. Top buttons iPhone size: 52pt glass circles, bigger chevron and dots, taller date pill.
+- Motion runs directly on the page elements (not through React) so it keeps up with the finger.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: in Photos, swipe slowly between photos and stop halfway; swipe down slowly and let go; pinch slowly through all sizes.
+
 ## December 13 — Live pinch and Apple-style full-screen photo (approved by Shawn)
 
 - Shawn's iPhone check of the new grid: "10 times better". Asked for a pinch that follows the fingers like iPhone Photos, and a cleaner full-screen view (the X and "4 of 60" felt weak; video controls hid behind them).

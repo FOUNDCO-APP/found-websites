@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
 
 // Photos grid size, like the iPhone Photos app: pinch out for bigger squares,
-// pinch in for smaller ones. Remembered on this phone.
-const OPTIONS = [1, 3, 5] as const
+// pinch in for smaller ones (1, 2, 3, 4, 5 or 7 across). Remembered on this phone.
+const OPTIONS = [1, 2, 3, 4, 5, 7] as const
 const KEY = "found.photoGridColumns"
 const listeners = new Set<() => void>()
 let current = 3
@@ -38,28 +38,58 @@ export function usePhotoGridColumns() {
   )
 }
 
-// Attach to the grid. While pinching, the grid grows or shrinks live under the fingers;
-// on release it springs to the nearest size (1, 3 or 5 across) and the photo under the
-// fingers stays where it was, like the iPhone Photos app.
+const SPRING = "cubic-bezier(.2,.9,.3,1)"
+
+// Moves the grid to a new size while keeping every visible photo visually where it was,
+// then glides each one to its new spot (so a size change never jumps).
+function glideTo(node: HTMLElement, columns: number, containerScale: number, anchorId: string | null) {
+  const viewport = window.innerHeight
+  const before = new Map<HTMLElement, DOMRect>()
+  node.querySelectorAll<HTMLElement>("[data-photo-id]").forEach(tile => {
+    const rect = tile.getBoundingClientRect()
+    if (rect.bottom > -viewport * 0.5 && rect.top < viewport * 1.5) before.set(tile, rect)
+  })
+  const anchor = anchorId ? node.querySelector<HTMLElement>(`[data-photo-id="${CSS.escape(anchorId)}"]`) : null
+  const anchorBefore = anchor?.getBoundingClientRect()
+  node.style.setProperty("--photo-cols", String(columns))
+  node.style.transform = `scale(${containerScale})`
+  setColumns(columns)
+  // Keep the photo under the fingers in place.
+  if (anchor && anchorBefore) window.scrollBy(0, anchor.getBoundingClientRect().top - anchorBefore.top)
+  for (const [tile, from] of before) {
+    const to = tile.getBoundingClientRect()
+    if (!to.width) continue
+    tile.style.transition = "none"
+    tile.style.transformOrigin = "0 0"
+    tile.style.transform = `translate(${(from.left - to.left) / containerScale}px, ${(from.top - to.top) / containerScale}px) scale(${from.width / to.width})`
+  }
+  void node.offsetWidth
+  for (const tile of before.keys()) {
+    tile.style.transition = `transform 280ms ${SPRING}`
+    tile.style.transform = ""
+    const clean = () => { tile.style.transition = ""; tile.style.transformOrigin = ""; tile.removeEventListener("transitionend", clean) }
+    tile.addEventListener("transitionend", clean)
+  }
+}
+
+// Attach to the grid. While pinching, the grid follows the fingers continuously, gliding
+// through the sizes as the fingers pass them; on release it springs to rest with the photo
+// under the fingers kept in place, like the iPhone Photos app.
 export function usePinchToResizeGrid<T extends HTMLElement>() {
   const ref = useRef<T | null>(null)
-  const gesture = useRef<{ distance: number; originX: number; originY: number; anchorId: string | null; anchorTop: number; scale: number } | null>(null)
-  const settling = useRef(false)
+  const gesture = useRef<{ distance: number; startColumns: number; effective: number; anchorId: string | null } | null>(null)
 
   const distance = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
   const midpoint = (touches: TouchList) => ({ x: (touches[0].clientX + touches[1].clientX) / 2, y: (touches[0].clientY + touches[1].clientY) / 2 })
 
   const onStart = useCallback((e: TouchEvent) => {
     const node = ref.current
-    if (e.touches.length !== 2 || !node || settling.current) return
+    if (e.touches.length !== 2 || !node) return
     lastPinchAt = Date.now()
     const mid = midpoint(e.touches)
     const rect = node.getBoundingClientRect()
     const hit = document.elementFromPoint(mid.x, mid.y)?.closest("[data-photo-id]") as HTMLElement | null
-    gesture.current = {
-      distance: distance(e.touches), originX: mid.x - rect.left, originY: mid.y - rect.top,
-      anchorId: hit?.dataset.photoId ?? null, anchorTop: hit?.getBoundingClientRect().top ?? 0, scale: 1,
-    }
+    gesture.current = { distance: distance(e.touches), startColumns: current, effective: current, anchorId: hit?.dataset.photoId ?? null }
     node.style.transformOrigin = `${mid.x - rect.left}px ${mid.y - rect.top}px`
     node.style.transition = "none"
     node.style.willChange = "transform"
@@ -70,12 +100,18 @@ export function usePinchToResizeGrid<T extends HTMLElement>() {
     if (!node || !g || e.touches.length !== 2) return
     e.preventDefault()
     lastPinchAt = Date.now()
-    const raw = distance(e.touches) / g.distance
-    // Follows the fingers, with a soft rubber band past the biggest and smallest sizes.
-    const min = current / OPTIONS[OPTIONS.length - 1], max = current / OPTIONS[0]
-    const scale = raw < min ? min - (min - raw) * 0.25 : raw > max ? max + (raw - max) * 0.25 : raw
-    g.scale = scale
-    node.style.transform = `scale(${scale})`
+    const min = OPTIONS[0], max = OPTIONS[OPTIONS.length - 1]
+    let effective = g.startColumns / (distance(e.touches) / g.distance)
+    // Soft rubber band past the biggest and smallest sizes.
+    if (effective < min) effective = min - (min - effective) * 0.3
+    if (effective > max) effective = max + (effective - max) * 0.3
+    g.effective = effective
+    // Pass to the next size once the fingers are past the halfway point between sizes.
+    const index = OPTIONS.indexOf(current as typeof OPTIONS[number])
+    const smaller = OPTIONS[index + 1], bigger = OPTIONS[index - 1]
+    if (smaller && effective > (current + smaller) / 2 + 0.08) glideTo(node, smaller, smaller / effective, g.anchorId)
+    else if (bigger && effective < (current + bigger) / 2 - 0.08) glideTo(node, bigger, bigger / effective, g.anchorId)
+    else node.style.transform = `scale(${current / effective})`
   }, [])
 
   const onEnd = useCallback((e: TouchEvent) => {
@@ -83,33 +119,16 @@ export function usePinchToResizeGrid<T extends HTMLElement>() {
     if (!node || !g || e.touches.length >= 2) return
     gesture.current = null
     lastPinchAt = Date.now()
-    // The size the fingers were showing: tiles at this scale ≈ this many across.
-    const shown = current / g.scale
-    const target = OPTIONS.reduce((best, option) => Math.abs(option - shown) < Math.abs(best - shown) ? option : best, OPTIONS[0] as number)
-    const targetScale = current / target
-    settling.current = true
-    node.style.transition = "transform 280ms cubic-bezier(.2,.9,.25,1.08)"
-    node.style.transform = `scale(${targetScale})`
-    let done = false
+    node.style.transition = `transform 320ms ${SPRING}`
+    node.style.transform = "scale(1)"
     const finish = () => {
-      if (done) return
-      done = true
       node.removeEventListener("transitionend", finish)
-      node.style.transition = "none"
+      node.style.transition = ""
       node.style.transform = ""
       node.style.willChange = ""
-      setColumns(target)
-      // Keep the photo that was under the fingers in the same place on screen.
-      requestAnimationFrame(() => {
-        if (g.anchorId) {
-          const anchor = node.querySelector(`[data-photo-id="${CSS.escape(g.anchorId)}"]`) as HTMLElement | null
-          if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - g.anchorTop)
-        }
-        settling.current = false
-      })
     }
     node.addEventListener("transitionend", finish)
-    setTimeout(finish, 340)
+    setTimeout(finish, 380)
   }, [])
 
   useEffect(() => {
