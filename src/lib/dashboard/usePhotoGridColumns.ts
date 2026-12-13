@@ -40,40 +40,44 @@ export function usePhotoGridColumns() {
 
 const SPRING = "cubic-bezier(.2,.9,.3,1)"
 
-// Moves the grid to a new size while keeping every visible photo visually where it was,
-// then glides each one to its new spot (so a size change never jumps).
-function glideTo(node: HTMLElement, columns: number, containerScale: number, anchorId: string | null) {
-  const viewport = window.innerHeight
-  const before = new Map<HTMLElement, DOMRect>()
-  node.querySelectorAll<HTMLElement>("[data-photo-id]").forEach(tile => {
-    const rect = tile.getBoundingClientRect()
-    if (rect.bottom > -viewport * 0.5 && rect.top < viewport * 1.5) before.set(tile, rect)
+// Changes the grid to a new size with a quick crossfade, like the iPhone Photos app: a
+// still copy of the old arrangement fades out on top while the new one fades in under it,
+// so nothing flies around. The photo under the fingers stays in the same place.
+function crossfadeTo(node: HTMLElement, columns: number, containerScale: number, anchorId: string | null) {
+  const rect = node.getBoundingClientRect()
+  const oldScale = rect.width / node.offsetWidth || 1
+  const ghost = node.cloneNode(true) as HTMLElement
+  ghost.querySelectorAll("[data-photo-id]").forEach(tile => tile.removeAttribute("data-photo-id"))
+  ghost.removeAttribute("id")
+  Object.assign(ghost.style, {
+    position: "fixed", left: `${rect.left}px`, top: `${rect.top}px`, width: `${node.offsetWidth}px`, margin: "0",
+    transformOrigin: "0 0", transform: `scale(${oldScale})`, transition: "none", pointerEvents: "none", zIndex: "1",
   })
+  ghost.setAttribute("aria-hidden", "true")
+
   const anchor = anchorId ? node.querySelector<HTMLElement>(`[data-photo-id="${CSS.escape(anchorId)}"]`) : null
   const anchorBefore = anchor?.getBoundingClientRect()
   node.style.setProperty("--photo-cols", String(columns))
   node.style.transform = `scale(${containerScale})`
   setColumns(columns)
-  // Keep the photo under the fingers in place.
   if (anchor && anchorBefore) window.scrollBy(0, anchor.getBoundingClientRect().top - anchorBefore.top)
-  for (const [tile, from] of before) {
-    const to = tile.getBoundingClientRect()
-    if (!to.width) continue
-    tile.style.transition = "none"
-    tile.style.transformOrigin = "0 0"
-    tile.style.transform = `translate(${(from.left - to.left) / containerScale}px, ${(from.top - to.top) / containerScale}px) scale(${from.width / to.width})`
-  }
+
+  document.body.appendChild(ghost)
+  node.style.opacity = "0"
   void node.offsetWidth
-  for (const tile of before.keys()) {
-    tile.style.transition = `transform 280ms ${SPRING}`
-    tile.style.transform = ""
-    const clean = () => { tile.style.transition = ""; tile.style.transformOrigin = ""; tile.removeEventListener("transitionend", clean) }
-    tile.addEventListener("transitionend", clean)
-  }
+  node.style.transition = "opacity 200ms ease"
+  node.style.opacity = "1"
+  ghost.style.transition = "opacity 200ms ease"
+  ghost.style.opacity = "0"
+  setTimeout(() => {
+    ghost.remove()
+    if (gestureActive) node.style.transition = "none"
+  }, 220)
 }
+let gestureActive = false
 
 // Attach to the grid. While pinching, the grid follows the fingers continuously, gliding
-// through the sizes as the fingers pass them; on release it springs to rest with the photo
+// through the sizes (a quick crossfade) as the fingers pass them; on release it springs to rest with the photo
 // under the fingers kept in place, like the iPhone Photos app.
 export function usePinchToResizeGrid<T extends HTMLElement>() {
   const ref = useRef<T | null>(null)
@@ -92,6 +96,7 @@ export function usePinchToResizeGrid<T extends HTMLElement>() {
     gesture.current = { distance: distance(e.touches), startColumns: current, effective: current, anchorId: hit?.dataset.photoId ?? null }
     node.style.transformOrigin = `${mid.x - rect.left}px ${mid.y - rect.top}px`
     node.style.transition = "none"
+    gestureActive = true
     node.style.willChange = "transform"
   }, [])
 
@@ -109,8 +114,8 @@ export function usePinchToResizeGrid<T extends HTMLElement>() {
     // Pass to the next size once the fingers are past the halfway point between sizes.
     const index = OPTIONS.indexOf(current as typeof OPTIONS[number])
     const smaller = OPTIONS[index + 1], bigger = OPTIONS[index - 1]
-    if (smaller && effective > (current + smaller) / 2 + 0.08) glideTo(node, smaller, smaller / effective, g.anchorId)
-    else if (bigger && effective < (current + bigger) / 2 - 0.08) glideTo(node, bigger, bigger / effective, g.anchorId)
+    if (smaller && effective > (current + smaller) / 2 + 0.15) crossfadeTo(node, smaller, smaller / effective, g.anchorId)
+    else if (bigger && effective < (current + bigger) / 2 - 0.15) crossfadeTo(node, bigger, bigger / effective, g.anchorId)
     else node.style.transform = `scale(${current / effective})`
   }, [])
 
@@ -118,13 +123,15 @@ export function usePinchToResizeGrid<T extends HTMLElement>() {
     const node = ref.current, g = gesture.current
     if (!node || !g || e.touches.length >= 2) return
     gesture.current = null
+    gestureActive = false
     lastPinchAt = Date.now()
-    node.style.transition = `transform 320ms ${SPRING}`
+    node.style.transition = `transform 320ms ${SPRING}, opacity 200ms ease`
     node.style.transform = "scale(1)"
     const finish = () => {
       node.removeEventListener("transitionend", finish)
       node.style.transition = ""
       node.style.transform = ""
+      node.style.opacity = ""
       node.style.willChange = ""
     }
     node.addEventListener("transitionend", finish)

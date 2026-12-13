@@ -1,4 +1,10 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Pinch crossfade instead of rearranging (Shawn's iPhone check)
+
+- Shawn: swipe between photos, swipe down and open all work; pinch switches sizes but looks glitchy because every photo flies to its new spot.
+- Fix: when the pinch passes a size, a still copy of the old arrangement fades out on top while the new one fades in under it (200 ms), like iPhone Photos. The photo under the fingers stays in place; a slightly wider margin stops flicking back and forth between two sizes. (`usePhotoGridColumns.ts`)
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+
 ## December 13 — Photos motion like iPhone Photos (approved by Shawn)
 
 - Shawn's iPhone check: much better, but swiping between photos jumped, swipe down closed with a jerk ("should go back like the genie into the lantern"), pinch still jumped between 3 sizes, and the top buttons were smaller than Apple's.
