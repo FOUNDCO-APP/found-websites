@@ -989,6 +989,7 @@ final class FoundCameraView extends FrameLayout {
         if (next == mode || finished || isRecording || recordingBusy) return;
         modePill.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         mode = next;
+        Log.i(TAG, "mode " + (next == Mode.VIDEO ? "video" : "photo"));
         if (next == Mode.PHOTO && torchOn) {
             torchOn = false;
             if (camera != null) camera.getCameraControl().enableTorch(false);

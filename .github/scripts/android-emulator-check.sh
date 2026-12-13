@@ -50,7 +50,13 @@ adb shell am start -n app.foundco/.MainActivity --ez found_camera_check true
 sleep 14; shot 5-camera-photo
 adb shell input keyevent KEYCODE_VOLUME_DOWN; sleep 5; shot 6-after-photo
 SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
-adb shell input swipe $((W / 6)) $((H / 3)) $((W * 5 / 6)) $((H / 3)) 120; sleep 6; shot 7-camera-video
+# A swipe on a busy emulator sometimes arrives too slowly to count; try up to three times.
+for try in 1 2 3; do
+  adb shell input swipe $((W / 6)) $((H / 3)) $((W * 5 / 6)) $((H / 3)) 120; sleep 4
+  adb logcat -d | grep -q "FoundCamera: mode video" && break
+  echo "Swipe $try did not switch to Video; trying again"
+done
+sleep 2; shot 7-camera-video
 adb shell input keyevent KEYCODE_VOLUME_DOWN; sleep 4; shot 8-recording
 adb shell input keyevent KEYCODE_VOLUME_DOWN; sleep 6; shot 9-after-video
 adb shell input keyevent KEYCODE_BACK; sleep 5; shot 10-closed
