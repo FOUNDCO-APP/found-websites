@@ -3,6 +3,8 @@ import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
 import { checkPublicRateLimit, rateLimitResponse } from "@/lib/security/rateLimit"
 import { getAllCompanies } from "@/lib/dashboard/getCompany"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { getRestorableCompanies } from "@/lib/accountDeletion"
 
 // Signs an owner in with the one-time code from their Found email, so the
 // whole sign-in (and forgot-password) flow stays inside the app instead of
@@ -48,7 +50,11 @@ export async function POST(req: NextRequest) {
     }
 
     const companies = await getAllCompanies(data.user.id, data.user.email ?? normalizedEmail)
-    if (companies.length === 0) {
+    // An account set to be deleted can still sign in within 30 days to restore it.
+    const restorable = companies.length === 0
+      ? await getRestorableCompanies(createAdminClient(), data.user.id, (data.user.email ?? normalizedEmail).toLowerCase())
+      : []
+    if (companies.length === 0 && restorable.length === 0) {
       await supabase.auth.signOut()
       return NextResponse.json({ error: "No business found for this account." }, { status: 403 })
     }

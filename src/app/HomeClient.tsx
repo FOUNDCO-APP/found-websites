@@ -429,8 +429,8 @@ export default function HomeClient() {
                     className="text-lg font-medium leading-relaxed mb-10 md:text-xl"
                     style={{ color: "rgba(8,10,9,0.58)" }}
                   >
-                    Start today at $29, $39, or $69/month —<br className="hidden md:block" />
-                    your intro rate for 12 months, then standard pricing.
+                    Start today at $29, $49, or $79/month.<br className="hidden md:block" />
+                    No contracts. Cancel anytime.
                   </p>
                   <button
                     type="button"
@@ -465,8 +465,8 @@ export default function HomeClient() {
                     shortName: "Starter",
                     headline: "Your website, ready for your review.",
                     name: "Found Starter",
-                    price: isIntroRatePeriod ? "$29" : "$39",
-                    normalPrice: "$39",
+                    price: "$29",
+                    normalPrice: "$29",
                     bullets: [
                       "Complete website, five pages",
                       "Your own web address",
@@ -482,8 +482,8 @@ export default function HomeClient() {
                     shortName: "Pro",
                     headline: "Automatic follow-ups with every lead.",
                     name: "Found Pro",
-                    price: isIntroRatePeriod ? "$39" : "$69",
-                    normalPrice: "$69",
+                    price: "$49",
+                    normalPrice: "$49",
                     featured: true,
                     inherits: "Everything in Starter",
                     bullets: [
@@ -502,8 +502,8 @@ export default function HomeClient() {
                     shortName: "Business",
                     headline: "Run your whole business.",
                     name: "Found Business",
-                    price: isIntroRatePeriod ? "$69" : "$99",
-                    normalPrice: "$99",
+                    price: "$79",
+                    normalPrice: "$79",
                     inherits: "Everything in Pro",
                     bullets: [
                       "Bookings, estimates, payments, and email marketing",

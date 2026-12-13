@@ -1,6 +1,9 @@
 import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 import { requireDashboardAccess } from "@/lib/auth/getAuthUser"
-import { getCompany, requireOwnerAccess } from "@/lib/dashboard/getCompany"
+import { getCompany, requireOwnerAccess, isAdminOverrideActive } from "@/lib/dashboard/getCompany"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { getRestorableCompanies } from "@/lib/accountDeletion"
+import RecentlyDeleted from "./RecentlyDeleted"
 import { redirect } from "next/navigation"
 import Link from "next/link"
 import InstallButton from "@/components/dashboard/InstallButton"
@@ -41,6 +44,16 @@ export default async function BusinessInfoPage() {
   if (!company) redirect(user ? "/select" : "/admin")
   if (!(await requireOwnerAccess(user?.id ?? "", user?.email ?? "", company))) redirect("/photos")
 
+  // Deleting is for the signed-in owner only, never an admin "View As" session.
+  const canDelete = !!user?.email && !(await isAdminOverrideActive())
+  const recentlyDeleted = canDelete
+    ? (await getRestorableCompanies(createAdminClient(), user!.id, user!.email!.toLowerCase())).map(c => ({
+        id: c.id,
+        name: c.name,
+        until: new Date(c.deletion_purge_after ?? Date.now()).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/Phoenix" }),
+      }))
+    : []
+
   return (
     <main style={{ padding: "0 20px 60px" }}>
       <TabPageHeader bleed={20} gutter={20} title="Business Info" />
@@ -77,6 +90,27 @@ export default async function BusinessInfoPage() {
           <Row href="mailto:hello@foundco.app" label="Get help" />
         </div>
       </section>
+
+      {canDelete && <RecentlyDeleted items={recentlyDeleted} />}
+
+      {canDelete && (
+        <section style={{ marginBottom: 24 }}>
+          <Link href={`/delete-account?business=${encodeURIComponent(company.id)}`} style={{ textDecoration: "none", display: "block" }}>
+            <div style={{
+              borderRadius: 14, backgroundColor: "rgba(255,69,58,0.08)",
+              border: "1px solid rgba(255,69,58,0.22)", padding: "15px 18px",
+            }}>
+              <p style={{ margin: 0, ...TYPE.subhead, color: "#FF453A", fontWeight: 600 }}>Delete {company.name}</p>
+              <p style={{ margin: "2px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
+                Only this business. Your other businesses stay.
+              </p>
+            </div>
+          </Link>
+          <Link href="/delete-account" style={{ display: "block", textAlign: "center", padding: "16px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, textDecoration: "none" }}>
+            Delete my whole account
+          </Link>
+        </section>
+      )}
 
       <p style={{ textAlign: "center", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, padding: "8px 0 0" }}>
         v2026.5

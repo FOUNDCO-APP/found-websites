@@ -48,8 +48,8 @@ type ActivationSetupResult = {
 }
 
 function planMonthlyValue(plan: string | null | undefined) {
-  if (plan === "found_business") return 69
-  if (plan === "found_pro") return 39
+  if (plan === "found_business") return 79
+  if (plan === "found_pro") return 49
   return 29
 }
 

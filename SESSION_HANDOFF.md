@@ -18,6 +18,41 @@
 - Open for Play review: Google Play's payments policy for selling plans inside the app (decide alongside the Apple session); Play Console app content forms (privacy policy, data safety, app access login for reviewers) before a public release.
 - Shawn's test: add the 4 secrets, GitHub > Actions > Android app > Run workflow on the branch (or after merge), download the .aab from the run's Artifacts, upload it to Play Console > Internal testing, install from the testing link on an Android phone: opening screen, sign in, switch business, camera photo + video, offline screen.
 
+## December 12 — Delete one business, not all of them (approved by Shawn)
+
+- Shawn's test showed "Delete account" listed all ~39 of his businesses: one tap would have deleted every one. Not continued, nothing deleted.
+- Fix (approved): Business Info now has two separate options.
+  1. Red "Delete {business}": deletes only the business you're in. Login and other businesses untouched. Code + type DELETE.
+  2. Quiet "Delete my whole account" link (Apple 5.1.1(v) still met): big warning "You own N businesses. All N will be deleted." Confirm by typing the number N, not DELETE.
+- Undo: a "Recently deleted" list in Business Info with Restore per business for 30 days. Deleting your last business sends you to the restore screen.
+- Guard: if the business list changes while the delete screen is open, whole-account delete stops and asks to reload.
+- Verified: TypeScript and production build. Not run end to end, not viewed on an iPhone.
+- Shawn's test after merge (throwaway test businesses only): delete one test business, check the others are still there, restore it from Business Info. Whole-account path: confirm it asks for the number of businesses.
+
+## December 12 — Delete account (built, approved by Shawn)
+
+- Apple requires a delete-account button inside the app (guideline 5.1.1(v)). Team round held; Shawn approved.
+- Where: Business Info → red "Delete account" (owners). Team members: "Delete my account" under Sign Out on their Home. Page: my.foundco.app/delete-account (works in the app and on the website).
+- Screen lists every business that will be deleted and every team the person will leave, explains what happens, a quiet "Just need a break? Contact us" line, then Continue → a 6-digit code emailed to them + type DELETE.
+- Right away: each owned business goes offline (retired), its Found subscription is canceled in Stripe (only that business's subscription if a Stripe customer is shared), its custom domain is removed from Vercel, team memberships are revoked, the person is signed out and gets a confirmation email. Team-member-only accounts: login deleted right away.
+- Undo: signing back in within 30 days shows "Your account is set to be deleted" with Restore. Plan must be restarted and a custom domain reconnected.
+- After 30 days (new daily cron /api/cron/account-purge, 15:45 UTC): photos/videos (company-assets files), leads, contacts, estimates, bookings, emails, site settings and team rows are erased; the company row becomes an anonymous "Deleted business" stub so payment records (billing_*) stay for taxes; the login is deleted if nothing else is left.
+- Database: migration account_deletion_requests applied to FOUNDCO APP (4 new columns on companies).
+- Verified: TypeScript and production build. Not run end to end (no test account deleted yet), not viewed on an iPhone.
+- Shawn's test after merge: on a throwaway test business with its own email, Business Info → Delete account → code → DELETE. Site should go offline. Sign back in: Restore screen; tap Restore, site comes back. Never test on a paying client or on your main login.
+
+## December 12 — Google Play account live; FoundCo prices decided (Apple session)
+
+- Conversations split: "Foundco Apple" (this one: Apple + website) and "Foundco Android" (Android build in `mobile/`, its own branch).
+- Google Play: Found Co Apps LLC organization account created and verified (organization, identity, website, trader status). FoundCo app created, package `app.foundco`. Public profile email to switch from shawn@ to hello@foundco.app.
+- `public/google9116159f1346a00a.html` is Google Search Console's ownership file for foundco.app. Never delete it, or Google Play loses website verification.
+- Prices approved (see DECISIONS): $29 / $49 / $79, same on web, Apple and Android.
+- New live Stripe prices: Starter price_1UlySKIA6YgoJYxskLzjzIEG ($29), Pro price_1UlySLIA6YgoJYxs77bvdvHv ($49), Business price_1UlySLIA6YgoJYxsSBdYsK2N ($79); lookup keys moved to them; metadata plan set on old and new prices. Vercel STRIPE_PRICE_ID_FOUND/_PRO/_BUSINESS now point to them. Old regular prices had no subscribers; founding prices unchanged for the 4 clients.
+- Phone app: no card form in the app. ActivateOverlay, plan upgrade, add-on and card-update buttons show a sheet that opens foundco.app in Safari (window.open → Safari in Capacitor); FoundCo reloads when the owner comes back. Website/PWA unchanged. Not viewed on an iPhone.
+- Shawn's test after merge: on foundco.app, plans show $29/$49/$79. In the FoundCo app on a test business that isn't active, tap Activate: a sheet says "Activate your plan on foundco.app"; the button opens Safari.
+- Costs checked: Vercel Pro (paid). Supabase FOUND org is on Free, storage 0.66 of 1 GB, no backups: upgrade to Pro ($25) recommended now; Shawn must do it in billing.
+- Apple submission still needs: account deletion in the app, payment flow (web button + Apple in-app purchase), Face ID sign-in, new-lead push, reviewer demo login, store page and privacy form.
+
 ## December 12 — Animated opening screen in the iPhone app (approved by Shawn)
 
 - Shawn's test after the server move: More, Edit Dock and back are instant. Opening the app from closed still showed about 2 seconds of black (the app loads my.foundco.app).

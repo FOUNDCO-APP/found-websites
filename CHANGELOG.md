@@ -6,6 +6,23 @@
 
 - New Capacitor Android app (`mobile/android`, package `app.foundco`) that opens my.foundco.app with the same launch and animated opening screen, offline page and website camera as the iPhone app. GitHub workflow builds the Google Play .aab and checks the app on an emulator.
 
+## December 12, 2026 - Google Play account, pricing decision
+
+## December 12, 2026 - Per-business deletion
+- Business Info: "Delete {business}" deletes only that business; "Delete my whole account" requires typing the business count. Per-business Restore for 30 days ("Recently deleted"). Whole-account delete aborts if the business count changed.
+
+- New permanent prices live in Stripe and on the website: $29 / $49 / $79 (existing clients keep founding prices).
+- Phone app: plan activation, upgrades, add-ons and card updates continue on foundco.app in Safari.
+- Added Google Search Console verification file for foundco.app (keep permanently).
+- Recorded approved prices ($29/$49/$79, same on web and in the app stores) and the app-store payment direction in DECISIONS.
+
+## December 12, 2026 — Delete account
+
+- New /delete-account page (app + website), Business Info entry, team-member entry on worker Home.
+- Email code + typed DELETE; businesses retired, Stripe subscriptions canceled, custom domains released, memberships revoked, confirmation email.
+- Restore within 30 days from /select; daily cron /api/cron/account-purge erases data after 30 days and keeps billing records.
+- Migration account_deletion_requests (deletion_requested_at, deletion_purge_after, deletion_requested_by, deletion_purged_at).
+
 ## December 12, 2026 - More page and Organize Dock redesign
 
 - More page rows now run full width with big section titles and one icon color.

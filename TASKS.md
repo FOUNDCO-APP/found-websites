@@ -13,6 +13,20 @@
 - [ ] Decide in-app plan payments for Google Play together with the Apple decision (plan screens untouched for now).
 - [ ] Before public release: Play Console app content (privacy policy, data safety, reviewer login), store screenshots.
 
+## December 12 — Apple submission and pricing
+
+- [x] Google Play organization account verified; FoundCo app created (`app.foundco`).
+- [x] Prices approved: $29 / $49 / $79, same everywhere.
+- [ ] Shawn: upgrade Supabase FOUND to Pro (storage near the 1 GB free limit, no backups).
+- [ ] Verify Google Play emails (public profile, private contact, trader contact): Shawn used shawn@, hello@ and apps@ in different places.
+- [x] Stripe: new live prices $29/$49/$79 created; Vercel price settings point to them; site, billing page, terms updated (old prices kept for existing subscribers).
+- [x] In the phone app, plan activation, upgrades, add-ons and card updates open foundco.app in Safari (no card form in the app).
+- [ ] Apple in-app purchase as a second choice.
+- [ ] Investigate storage use later: about 500 MB of 660 MB is test businesses (videos); real clients about 98 MB.
+- [x] Apple: account deletion inside the app (built Dec 12; Shawn to test on a throwaway test business after merge).
+- [ ] Apple: Face ID sign-in, new-lead push, reviewer demo login, store page, privacy form.
+- [ ] Plan limits and add-ons (texts, marketing emails, storage) with usage counter; Twilio texting setup.
+
 ## December 11 — FoundCo iPhone beta
 
 - [x] Register `app.foundco` and create the FoundCo App Store Connect listing.

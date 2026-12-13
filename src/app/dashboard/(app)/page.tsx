@@ -111,6 +111,9 @@ export default async function HomePage() {
             Recent uploads this session: {photoCount}
           </p>
           <SignOutButton />
+          <a href="/delete-account" style={{ display: "block", marginTop: 14, textAlign: "center", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, textDecoration: "none" }}>
+            Delete my account
+          </a>
         </div>
       </main>
     )
