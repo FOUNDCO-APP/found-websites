@@ -11,7 +11,7 @@ import { resolveStockPhoto } from "@/lib/stockPhotoLibrary"
 import { isSecurityGuardIndustry } from "@/lib/industryDetection"
 
 const illustrativeCollection = "Illustrative Security Photography"
-type AlbumPhoto = { id: string; url: string; created_at?: string | null }
+type AlbumPhoto = { id: string; url: string; created_at?: string | null; poster_url?: string | null }
 
 type AlbumPageRow = {
   id: string
@@ -88,7 +88,7 @@ async function findAlbum(
 }
 
 async function readAlbumPhotos(admin: ReturnType<typeof createAdminClient>, companyId: string, albumId: string): Promise<AlbumPhoto[]> {
-  const { data, error } = await admin.from("company_photos").select("id, url, created_at")
+  const { data, error } = await admin.from("company_photos").select("id, url, created_at, poster_url")
     .eq("company_id", companyId).eq("album_id", albumId).order("created_at", { ascending: true })
   return error ? [] : data ?? []
 }

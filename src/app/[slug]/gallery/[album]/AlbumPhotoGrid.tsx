@@ -8,22 +8,29 @@ type SharedPhoto = {
   id: string
   url: string
   created_at?: string | null
+  poster_url?: string | null
 }
 
-function GridVideoTile({ src }: { src: string }) {
+function GridVideoTile({ src, poster }: { src: string; poster?: string | null }) {
   const [loaded, setLoaded] = useState(false)
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", backgroundColor: "#111" }}>
-      <video
-        src={src}
-        muted
-        autoPlay
-        loop
-        playsInline
-        preload="metadata"
-        onLoadedData={() => setLoaded(true)}
-        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: loaded ? 1 : 0.4 }}
-      />
+      {poster ? (
+        // Still picture, like the iPhone Photos grid. The video only loads when opened.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={poster} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+      ) : (
+        <video
+          src={src}
+          muted
+          autoPlay
+          loop
+          playsInline
+          preload="metadata"
+          onLoadedData={() => setLoaded(true)}
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: loaded ? 1 : 0.4 }}
+        />
+      )}
       <div style={{
         position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)",
         width: 32, height: 32, borderRadius: "50%",
@@ -81,7 +88,7 @@ export default function AlbumPhotoGrid({ photos }: { photos: SharedPhoto[] }) {
             }}
           >
             {isVideoMedia(photo.url) ? (
-              <GridVideoTile src={photo.url} />
+              <GridVideoTile src={photo.url} poster={photo.poster_url} />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img

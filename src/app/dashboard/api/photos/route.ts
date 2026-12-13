@@ -39,7 +39,7 @@ export async function GET() {
   const admin = createAdminClient()
   const { data } = await admin
     .from("company_photos")
-    .select("id, url, storage_path, for_website, for_social, website_section, in_gallery, album_id, note, created_at")
+    .select("id, url, storage_path, poster_url, for_website, for_social, website_section, in_gallery, album_id, note, created_at")
     .eq("company_id", company.id)
     .order("created_at", { ascending: false })
 
