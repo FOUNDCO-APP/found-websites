@@ -1,3 +1,7 @@
+## December 13 — Android app: W6 icon
+
+- Android launcher icon (adaptive + legacy/round), Play Store 512px icon and opening-screen wordmark switched to the approved W6 design to match the iPhone app. Adaptive icon background is now Found Black (#080A09).
+
 ## December 13 — Android app: FoundCo's own camera
 
 - Native Android camera (CameraX) matching the iPhone camera, exposed as the same `FoundCamera` plugin so the dashboard needs no change. Emulator check now opens the camera in a test-only copy and takes a photo and a video.
