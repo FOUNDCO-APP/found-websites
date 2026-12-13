@@ -67,6 +67,12 @@ if grep -oE "FoundCamera: preview [0-9]+x[0-9]+ screen [0-9]+x[0-9]+" "$OUT/logc
     | awk '{ split($3, p, "x"); split($5, s, "x"); if (p[1] != s[1]) bad = 1 } END { exit !bad }'; then
   echo "Camera check: picture is narrower than the screen"; CAMERA_OK=0
 fi
+# Done and the shape button float at the top edge of the picture (like the iPhone), not far down it.
+grep -q "FoundCamera: controls gap " "$OUT/logcat-camera.txt" || { echo "Camera check: no controls gap logged"; CAMERA_OK=0; }
+if grep -oE "FoundCamera: controls gap -?[0-9]+dp" "$OUT/logcat-camera.txt" \
+    | awk '{ g = $4; sub("dp", "", g); if (g + 0 > 12) bad = 1 } END { exit !bad }'; then
+  echo "Camera check: top buttons sit too far below the top of the picture"; CAMERA_OK=0
+fi
 if grep -E "FATAL EXCEPTION|AndroidRuntime: (FATAL|Process: app.foundco)" "$OUT/logcat.txt"; then
   echo "The app crashed"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -60
   exit 1

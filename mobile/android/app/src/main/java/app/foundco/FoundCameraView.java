@@ -1282,6 +1282,16 @@ final class FoundCameraView extends FrameLayout {
         int width = getWidth();
         int height = getHeight();
         if (width == 0 || height == 0) return;
+        // The insets are measured from the screen edges, but this view may already start below the
+        // status bar and end above the navigation bar (the app's content area). Only count the part
+        // of each bar that actually overlaps this view, or the controls get pushed down twice.
+        int[] at = new int[2];
+        getLocationInWindow(at);
+        int windowHeight = getRootView().getHeight();
+        int below = Math.max(0, windowHeight - at[1] - height);
+        int insetTop = Math.max(0, this.insetTop - at[1]);
+        int cutoutTop = Math.max(0, this.cutoutTop - at[1]);
+        int insetBottom = Math.max(0, this.insetBottom - below);
         int dockHeight = dp(76) + insetBottom;
         int dockTop = height - dockHeight;
         int areaTop = insetTop;
@@ -1306,8 +1316,10 @@ final class FoundCameraView extends FrameLayout {
             previewTop = 0;
         }
         LayoutParams frame = (LayoutParams) previewFrame.getLayoutParams();
-        if (frame.width != previewWidth || frame.height != previewHeight) {
-            Log.i(TAG, "preview " + previewWidth + "x" + previewHeight + " screen " + width + "x" + height);
+        boolean frameChanged = frame.width != previewWidth || frame.height != previewHeight || frame.topMargin != previewTop;
+        if (frameChanged) {
+            Log.i(TAG, "preview " + previewWidth + "x" + previewHeight + " screen " + width + "x" + height
+                + " top " + previewTop + " insets " + insetTop + "/" + insetBottom + " offset " + at[1]);
         }
         frame.width = previewWidth;
         frame.height = previewHeight;
@@ -1322,6 +1334,9 @@ final class FoundCameraView extends FrameLayout {
         // Top controls: a 48dp row at the top of the screen, clear of the camera hole, and never
         // lower than the top of the picture (like the iPhone, they float over the picture's top edge).
         int barTop = Math.min(insetTop, Math.max(cutoutTop, previewTop)) + dp(4);
+        if (frameChanged) {
+            Log.i(TAG, "controls gap " + Math.round((barTop - previewTop) / getResources().getDisplayMetrics().density) + "dp");
+        }
         place(flashButton, dp(12), barTop + dp(2), 0);
         place(aspectButton, dp(60), barTop + dp(11), 0);
         place(doneButton, 0, barTop + dp(2), dp(8));
