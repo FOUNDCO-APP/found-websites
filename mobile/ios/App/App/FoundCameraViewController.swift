@@ -923,8 +923,14 @@ final class FoundCameraViewController: UIViewController {
         }
         iconAngle = angle
         let turned: [UIView] = [flashButton, aspectButton, doneButton, flipButton, thumbnailButton] + zoomButtons
+        // Done is a wide pill: turned sideways it is taller than the top bar and
+        // would run off the top of the screen, so nudge it down by the overhang.
+        let sideways = abs(abs(angle) - .pi / 2) < 0.01
+        let done = doneButton.bounds.size
+        let doneDrop = sideways ? max(0, (done.width - done.height) / 2) + 4 : 0
         UIView.animate(withDuration: 0.3) {
             turned.forEach { $0.transform = CGAffineTransform(rotationAngle: angle) }
+            self.doneButton.transform = CGAffineTransform(translationX: 0, y: doneDrop).rotated(by: angle)
         }
     }
 

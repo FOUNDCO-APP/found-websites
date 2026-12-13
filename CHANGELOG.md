@@ -3,6 +3,7 @@
 ## December 13, 2026 — Camera rotation, yellow, Done
 
 - `FoundCameraViewController.swift`: fixed backwards landscape left/right reading (gravity x sign), which turned icons upside down and set the stored orientation of sideways captures. Flash, 16:9, Done, zoom stops, thumbnail and flip now rotate upright. Camera yellow #FFCC00 -> #FFD60A. Done white on a dark pill.
+- Follow-up: sideways Done pill nudged down by its overhang so it isn't clipped at the top edge.
 - Not compiled here; not viewed on an iPhone.
 
 ## December 13, 2026 — Not-live strip above the dock
