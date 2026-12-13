@@ -39,7 +39,6 @@ const PLAN_FEATURES: Record<string, string[]> = {
     "Everything in Found Pro",
     "Clients book themselves",
     "Send estimates and collect deposits",
-    "Review requests (coming soon)",
     "Reach your full client list",
     "Show clients their finished job",
   ],
@@ -79,7 +78,6 @@ const UPGRADE_TO: Record<string, { plan: string; label: string; eyebrow: string;
     features: [
       "Clients book themselves without back-and-forth texts",
       "Send professional estimates and collect deposits",
-      "Review requests (coming soon)",
       "Reach past clients with one clean message",
       "Share finished project galleries clients remember",
     ],

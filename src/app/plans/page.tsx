@@ -45,7 +45,6 @@ const ROWS: { label: string; values: (boolean | string)[] }[] = [
   { label: "Choose one growth tool: online ordering, booking calendar, estimates and deposits, or email marketing", values: [false, true, true] },
   { label: "Plus bookings, estimates, payments, and email marketing", values: [false, false, true] },
   { label: "Payment setup where it matters",          values: [false, true, true] },
-  { label: "Automatic review requests - coming soon", values: [false, false, "Coming soon"] },
   { label: "Reach your full client list",             values: [false, false, true] },
   { label: "Your whole team, no extra charge",        values: [false, false, true] },
   { label: "Show clients their finished job",         values: [false, false, true] },

@@ -1,5 +1,9 @@
 ## December 12, 2026 - Google Play account, pricing decision
 
+## December 13, 2026 — Coming-soon items hidden
+
+- Removed the "Build with AI · Coming soon" estimate card and every "Automatic review requests - coming soon" line (app and website) ahead of App Store review. Both kept on the TASKS backlog.
+
 ## December 13, 2026 — App icon W6 and green dot
 
 - App icons (iPhone, website app) are now W6: FOUND letters set tighter with a Signal Green dot in the O.

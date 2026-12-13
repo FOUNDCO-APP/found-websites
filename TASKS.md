@@ -1,5 +1,14 @@
 # Found Task Board
 
+## December 13 — App Store prep: coming-soon items hidden (backlog)
+
+Hidden everywhere (app and website) so Apple's reviewer never sees unfinished features. Build them, then show them again:
+- [ ] **AI quote builder** (Shawn's priority): helps any business put a quote together — balloon artist, plumber, remodeler, general contractor, photographer, etc. Was the "Build with AI · Coming soon" card on new/edit estimate (removed). Ties into the Capture to Quote vision below (photo -> suggested line items). Needs a team round + Shawn's approval before building; it would be a paid AI feature.
+- [ ] **Automatic review requests** (Found Business): was listed as "coming soon" on the home page, Plans, Found Business plan page (feature row + FAQ), How it works FAQ and Plan & Billing. Re-add to those lists once it's built.
+- [x] App icon W6 + green dot (live, checked by Shawn).
+- [ ] Shawn's iPhone checks (delete/restore a test business, sideways photo/video, Airplane Mode capture, long video).
+- [ ] Reviewer demo login + notes; payment decision team round; store page; privacy form.
+
 ## December 13 — Camera polish
 
 - [x] Camera turns the right way in landscape, Apple yellow, white Done pill (needs Xcode Cloud build + Shawn's iPhone check).
