@@ -216,8 +216,16 @@ final class FoundCameraView extends FrameLayout {
             handler.postDelayed(this, 500);
         }
     };
-    private final Runnable hideMessage = () -> messageLabel.animate().alpha(0f).setDuration(300).start();
-    private final Runnable hideFocus = () -> focusSquare.animate().alpha(0f).setDuration(400).start();
+    private final Runnable hideMessage = this::fadeMessage;
+    private final Runnable hideFocus = this::fadeFocus;
+
+    private void fadeMessage() {
+        messageLabel.animate().alpha(0f).setDuration(300).start();
+    }
+
+    private void fadeFocus() {
+        focusSquare.animate().alpha(0f).setDuration(400).start();
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     FoundCameraView(AppCompatActivity activity, String destinationLabel, Listener listener) {
