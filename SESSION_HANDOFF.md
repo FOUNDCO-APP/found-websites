@@ -1,4 +1,13 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Camera: turns the right way, Apple yellow, white Done (approved by Shawn)
+
+- Shawn's iPhone check: turned to the left, the zoom numbers and flash showed upside down; 16:9 and Done didn't turn; yellow "Done" hard to see on bright scenes and our yellow looked mustard next to Apple's.
+- Cause: the camera read left/right backwards from the motion sensor (gravity x sign flipped). The same reading sets how sideways photos/videos are stored, so they may have saved upside down too.
+- Fixed in `mobile/ios/App/App/FoundCameraViewController.swift`: correct left/right reading; flash, 16:9, Done, zoom numbers, thumbnail and flip all turn upright with the phone (Apple Camera style; VIDEO | PHOTO stays flat); every camera yellow is now Apple's #FFD60A; Done is white on a dark see-through pill.
+- Blackmagic-style landscape re-layout logged for later (TASKS).
+- Merging starts an Xcode Cloud build. Swift not compiled here; not viewed on an iPhone.
+- Shawn's test after the build installs: turn the phone left and right: all small controls read upright. Take a sideways photo and video, check they play the right way up in Photos/the job. Done is easy to read on a bright wall.
+
 ## December 13 — "Not live yet" strip above the dock, no X (approved by Shawn)
 
 - Shawn's iPhone check (test business not activated): the white "Your site isn't live yet" bar sat at the top. On every page except Home it slid under the Dynamic Island and left an empty dark gap above the page bar (looked like a glitch). Its X hid it until the app restarted, so an unpaid site could look live.

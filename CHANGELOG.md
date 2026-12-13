@@ -1,5 +1,10 @@
 ## December 12, 2026 - Google Play account, pricing decision
 
+## December 13, 2026 — Camera rotation, yellow, Done
+
+- `FoundCameraViewController.swift`: fixed backwards landscape left/right reading (gravity x sign), which turned icons upside down and set the stored orientation of sideways captures. Flash, 16:9, Done, zoom stops, thumbnail and flip now rotate upright. Camera yellow #FFCC00 -> #FFD60A. Done white on a dark pill.
+- Not compiled here; not viewed on an iPhone.
+
 ## December 13, 2026 — Not-live strip above the dock
 
 - `ActivationBanner` rebuilt: fixed dark glass strip above the mobile dock on every page, no dismiss X. `globals.css` adds `.found-not-live-strip` and `html.found-not-live` (dock height +52px so bottom action bars and padding make room). Fixes the white bar sliding under the Dynamic Island on inner pages.

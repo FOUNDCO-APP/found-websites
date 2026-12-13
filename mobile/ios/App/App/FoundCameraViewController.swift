@@ -115,7 +115,8 @@ final class FoundCameraViewController: UIViewController {
     private let timerLabel = PaddedLabel()
 
     private static let accent = UIColor(red: 0x32 / 255, green: 0xD0 / 255, blue: 0x74 / 255, alpha: 1)
-    private static let cameraYellow = UIColor(red: 1, green: 0.8, blue: 0, alpha: 1)
+    // Apple Camera's yellow (#FFD60A), brighter and less orange than #FFCC00.
+    private static let cameraYellow = UIColor(red: 1, green: 0.839, blue: 0.039, alpha: 1)
     private static let selectedSegment = UIColor(white: 1, alpha: 0.16)
 
     init(destinationLabel: String?, preferHEVC: Bool = true) {
@@ -889,10 +890,13 @@ final class FoundCameraViewController: UIViewController {
         motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
             guard let self = self, let gravity = data?.gravity else { return }
             let next: UIDeviceOrientation
+            // Gravity points down in the phone's own axes. Turned to the left
+            // (top of the phone pointing left) gravity runs toward the phone's
+            // left edge, so x is negative: that is UIDeviceOrientation.landscapeLeft.
             if abs(gravity.y) >= abs(gravity.x) {
                 next = gravity.y <= 0 ? .portrait : .portraitUpsideDown
             } else {
-                next = gravity.x > 0 ? .landscapeLeft : .landscapeRight
+                next = gravity.x < 0 ? .landscapeLeft : .landscapeRight
             }
             guard next != self.deviceOrientation, abs(gravity.z) < 0.85 else { return }
             self.deviceOrientation = next
@@ -918,7 +922,7 @@ final class FoundCameraViewController: UIViewController {
         default: angle = 0
         }
         iconAngle = angle
-        let turned = [flashButton, flipButton, thumbnailButton] + zoomButtons
+        let turned: [UIView] = [flashButton, aspectButton, doneButton, flipButton, thumbnailButton] + zoomButtons
         UIView.animate(withDuration: 0.3) {
             turned.forEach { $0.transform = CGAffineTransform(rotationAngle: angle) }
         }
@@ -1023,8 +1027,12 @@ final class FoundCameraViewController: UIViewController {
         timerLabel.isHidden = true
 
         doneButton.setTitle("Done", for: .normal)
-        doneButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
-        doneButton.tintColor = Self.cameraYellow
+        doneButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
+        doneButton.tintColor = .white
+        // White on a dark see-through pill so it reads over bright scenes.
+        doneButton.backgroundColor = UIColor(white: 0, alpha: 0.45)
+        doneButton.layer.cornerRadius = 16
+        doneButton.contentEdgeInsets = UIEdgeInsets(top: 6, left: 14, bottom: 6, right: 14)
         doneButton.addTarget(self, action: #selector(donePressed), for: .touchUpInside)
 
         // Viewfinder gestures.
