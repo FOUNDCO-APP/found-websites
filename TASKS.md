@@ -1,5 +1,20 @@
 # Found Task Board
 
+## December 12 — FoundCo Android app (Google Play)
+
+- [x] Android app in `mobile/android` (opens my.foundco.app, same opening screen and offline page, website camera); GitHub builds the .aab and runs an emulator check.
+- [x] Shawn: add the 4 upload-key secrets in GitHub (done Dec 12); signed build #7 downloaded.
+- [ ] Shawn: upload build #7 to Play Console internal testing; add Carlos's Gmail as a tester when he replies.
+- [x] Found's own Android camera (matches iPhone; approved Dec 13); emulator check passes photo + video.
+- [ ] Upload the camera build as the next internal release after Carlos checks #7; real-phone camera test (shapes, video sound, flip, zoom, sideways, flash).
+- [x] Android icon, Play Store icon and opening screen switched to the W6 design (Dec 13).
+- [ ] Shawn: upload the new 512px icon (`mobile/android/store/play-icon-512.png`) to the Play Console store listing.
+- [ ] Buy an inexpensive Android phone for testing (team suggestion; also for Mambo Studio).
+- [ ] Later, separate team round: camera improvements for both phones (e.g. note on a photo right after taking it).
+- [ ] Test on a real Android phone: opening screen, sign in, business switcher, camera photo + video, library upload, offline screen, Back button.
+- [ ] Decide in-app plan payments for Google Play together with the Apple decision (plan screens untouched for now).
+- [ ] Before public release: Play Console app content (privacy policy, data safety, reviewer login), store screenshots.
+
 ## December 13 — Camera polish
 
 - [x] Camera turns the right way in landscape, Apple yellow, white Done pill (needs Xcode Cloud build + Shawn's iPhone check).

@@ -1,3 +1,15 @@
+## December 13 — Android app: W6 icon
+
+- Android launcher icon (adaptive + legacy/round), Play Store 512px icon and opening-screen wordmark switched to the approved W6 design to match the iPhone app. Adaptive icon background is now Found Black (#080A09).
+
+## December 13 — Android app: FoundCo's own camera
+
+- Native Android camera (CameraX) matching the iPhone camera, exposed as the same `FoundCamera` plugin so the dashboard needs no change. Emulator check now opens the camera in a test-only copy and takes a photo and a video.
+
+## December 12 — FoundCo Android app
+
+- New Capacitor Android app (`mobile/android`, package `app.foundco`) that opens my.foundco.app with the same launch and animated opening screen, offline page and website camera as the iPhone app. GitHub workflow builds the Google Play .aab and checks the app on an emulator.
+
 ## December 12, 2026 - Google Play account, pricing decision
 
 ## December 13, 2026 — App icon W6 and green dot
