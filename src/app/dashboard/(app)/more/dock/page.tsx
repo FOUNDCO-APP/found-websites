@@ -34,6 +34,7 @@ export default async function OrganizeDockPage() {
       activeAddons={effectiveAddonSlugs}
       plan={company?.plan ?? null}
       primaryIntent={company?.primary_intent ?? null}
+        formIntent={company?.form_intent ?? null}
     />
   )
 }

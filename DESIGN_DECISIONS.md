@@ -1149,3 +1149,7 @@ The iPhone app opens on Found Black with the white FOUND wordmark centred (52% o
 
 ## [2026-12-13] Home has no top bar
 Home opens straight onto the greeting. The gear sits on the greeting line (right) and scrolls away with the page, like Apple's App Store account button. Only a thin blur stays behind the status bar. The gear on More remains the second path to Account. Approved by Shawn after a team round.
+
+
+## [2026-12-13] No scroll bars in the dashboard
+The bright scroll indicator distracted on Found's dark screens. Hidden on every dashboard page (website and iPhone app); scrolling unchanged. Approved by Shawn.

@@ -1,4 +1,17 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Inbox names, no scroll bars, Inbox Type gear removed (approved by Shawn)
+
+- Shawn's iPhone check: a bright white scroll bar on Home and More; a gear on Estimate Requests let owners pick an "Inbox Type" (confusing, and breaks "industry-aware"); worry that renaming one inbox per industry won't scale.
+- Finding: storage already never changes. Every request keeps its own saved type (inquiry 401, estimate_request 29, reservation_request 19, online_order 18, ...). Only the page title changes. Real drift: the dock name ignored a business's override while the page title used it.
+- Team round (role views by one assistant), approved:
+  1. Scroll bars hidden on every dashboard page (CSS now; FoundCo app's native indicator off in `CapacitorView.swift`, next app build).
+  2. Inbox Type gear and picker removed for owners; owners can no longer change it through the app's API. Found HQ client page has "Inbox name" (Automatic = industry default).
+  3. One naming path: dock and page title both use the same function with the HQ override. Rule: internally always "leads" + saved type; owners see their industry's word. When one inbox holds more than one kind (e.g. Estimate Requests and Inquiries), filter pills show "All · …".
+- Existing overrides on 16 test businesses left as they are (now HQ overrides).
+- Merging starts an Xcode Cloud build (mobile/ changed).
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: Home and More scroll with no bright bar (app: after the new build installs). Estimate Requests has no gear. If both inquiries and estimate requests exist, filter pills show. Found HQ > client > Inbox name changes the dock and page title together.
+
 ## December 13 — Home has no top bar; gear on the greeting line (approved by Shawn)
 
 - Shawn's iPhone check: with the logo gone, Home still had an empty bar just for the gear, so content still scrolled under a bar.

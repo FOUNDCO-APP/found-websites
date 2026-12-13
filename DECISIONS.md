@@ -1221,3 +1221,7 @@ Why: Raw `Loading...` text and corrupted loading copy make the app feel broken, 
 **[2026-08-09] - Jobs must become the bridge between Photos and Estimates.**
 Approved by: Shawn + Steve Jobs + Craig Federighi + Priya Nair
 Why: Service owners need one flow: create a job at a location, capture photos/notes, write an estimate, collect payment, and share progress/results. Found should beat CompanyCam for small businesses by being lighter, faster, and connected to estimates/payments.
+
+
+## [2026-12-13] One inbox, fixed types, industry names
+Every customer request is stored in `leads` with a saved `type` that never changes (inquiry, estimate_request, reservation_request, online_order, shopping_order, manual, ...). Internally (team, staff, any AI) we always call them leads. Owners see their industry's word, from one naming function used by both the dock and the page title. Owners cannot pick an inbox type; Found HQ can override it for an unusual business. When one inbox holds more than one kind, filter pills show. Approved by Shawn after a team round.

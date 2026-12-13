@@ -58,6 +58,7 @@ export default function DashboardPages(props: {
   activeAddons: string[]
   plan?: string | null
   primaryIntent?: string | null
+  formIntent?: string | null
 }) {
   const pathname = usePathname()
   const prefix = pathname.startsWith("/dashboard") ? "/dashboard" : ""

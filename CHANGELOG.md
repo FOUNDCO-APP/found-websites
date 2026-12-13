@@ -1,5 +1,13 @@
 ## December 12, 2026 - Google Play account, pricing decision
 
+## December 13, 2026 — Inbox names, scroll bars, Inbox Type gear
+
+- Hid dashboard scroll bars (layout CSS) and the iOS app's native scroll indicators (`CapacitorView.swift`).
+- Removed the owner Inbox Type gear/picker from Leads; `company-slug` PATCH no longer accepts `form_intent`. New Found HQ `setInboxName` + client-page selector.
+- `toolPolicy`/`useDockTabs`/`DashboardNav`/`DashboardPages` now take `formIntent` so dock and page title match. `normalizeInboxIntent` maps `estimate` to `estimate_request`.
+- Leads page: kind filter pills when one inbox holds more than one saved type.
+- Verified: tsc + production build. Not viewed on an iPhone.
+
 ## December 13, 2026 — Home: no top bar, gear on the greeting line
 
 - Removed the Home top bar; the gear (44 px tap area) now sits on the greeting line in `HomeClient` and scrolls with the page.
