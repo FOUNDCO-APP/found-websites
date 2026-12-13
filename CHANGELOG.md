@@ -1,5 +1,6 @@
 ## December 13 — Android app: W6 icon
 
+- Recording timer turns and moves to the edge facing up when the phone is sideways, matching the iPhone app.
 - Android launcher icon (adaptive + legacy/round), Play Store 512px icon and opening-screen wordmark switched to the approved W6 design to match the iPhone app. Adaptive icon background is now Found Black (#080A09).
 
 ## December 13 — Android app: FoundCo's own camera

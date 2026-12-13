@@ -184,6 +184,12 @@ final class FoundCameraView extends FrameLayout {
     private boolean micMessageShown = false;
     private int rotation = Surface.ROTATION_0;
     private float iconAngle = 0;
+    /** Timer home (top row) and the picture's vertical center, set in layoutControls(). */
+    private int timerHomeCenterY = 0;
+    private int previewCenterY = 0;
+    private float timerTargetX = 0;
+    private float timerTargetY = 0;
+    private float timerTargetAngle = 0;
     private OrientationEventListener orientationListener;
     private int insetTop = 0;
     private int insetBottom = 0;
@@ -1266,6 +1272,38 @@ final class FoundCameraView extends FrameLayout {
             float delta = ((target - current + 540) % 360) - 180;
             view.animate().rotation(current + delta).setDuration(300).start();
         }
+        positionTimer(true);
+    }
+
+    /**
+     * Recording timer, like Apple Camera and the iPhone app: top center when upright; sideways it
+     * turns with the phone and sits centered on the edge that faces up, 30dp in from the screen edge.
+     */
+    private void positionTimer(boolean animate) {
+        int width = getWidth();
+        if (width == 0) return;
+        float dx = 0;
+        float dy = 0;
+        float angle = iconAngle;
+        if (iconAngle == 90 || iconAngle == -90) {
+            float targetX = iconAngle == 90 ? width - dp(30) : dp(30);
+            dx = targetX - width / 2f;
+            dy = previewCenterY - timerHomeCenterY;
+        }
+        if (!animate && dx == timerTargetX && dy == timerTargetY && angle == timerTargetAngle) return;
+        timerTargetX = dx;
+        timerTargetY = dy;
+        timerTargetAngle = angle;
+        if (animate) {
+            float current = timerLabel.getRotation();
+            float delta = ((angle - current + 540) % 360) - 180;
+            timerLabel.animate().rotation(current + delta).translationX(dx).translationY(dy).setDuration(300).start();
+        } else {
+            timerLabel.animate().cancel();
+            timerLabel.setRotation(angle);
+            timerLabel.setTranslationX(dx);
+            timerLabel.setTranslationY(dy);
+        }
     }
 
     // MARK: Layout
@@ -1352,6 +1390,9 @@ final class FoundCameraView extends FrameLayout {
         place(destinationPill, 0, barTop + dp(9), 0);
         destinationPill.setMaxWidth(Math.max(dp(80), width - dp(240)));
         place(timerLabel, 0, barTop + dp(10), 0);
+        timerHomeCenterY = barTop + dp(10) + dp(14);
+        previewCenterY = previewTop + previewHeight / 2;
+        positionTimer(false);
         place(lockBadge, 0, Math.max(previewTop + dp(12), barTop + dp(56)), 0);
         messageLabel.setMaxWidth(width - dp(64));
 
