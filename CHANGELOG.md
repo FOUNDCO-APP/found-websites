@@ -1,5 +1,8 @@
 ## December 12, 2026 - Google Play account, pricing decision
 
+## December 13, 2026 - New app icon
+- iPhone app icon and Found home-screen icons are now the real FOUND wordmark on Found Black. Tab favicons keep the F. TypeScript and build pass; not viewed on an iPhone.
+
 ## December 13, 2026 - Home top bar gear only
 - Removed the FOUND wordmark and repeated business name from the top of Home; only the gear remains. TypeScript and build pass; not viewed on an iPhone.
 

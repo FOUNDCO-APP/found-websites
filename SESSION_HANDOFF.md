@@ -1,4 +1,13 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — New app icon: real FOUND logo on black (approved by Shawn)
+
+- Mockup with the real logo files: https://claude.ai/artifact/86PzhdzP1hh5AceMGVNCoA. Shawn chose the team pick: A, the real white FOUND wordmark on Found Black (A2 green was the runner-up; today's green F retired).
+- Built: iPhone app icon (`mobile/.../AppIcon-512@2x.png`, 1024, no transparency) and Found's own home-screen icons (`public/icons/found-app-icon-v4-180/192/512.png`, `apple-touch-icon.png`, dashboard manifest). Logo 78% of the tile width so Android's round mask doesn't clip it.
+- Browser-tab favicons (16/32/48) keep the F: the wordmark can't be read that small. Client websites keep their own icons (middleware serves theirs).
+- Merging starts an Xcode Cloud build (mobile/ changed); add it to FoundCo Testing if it doesn't appear.
+- Verified: TypeScript and production build; icon image checked. Not viewed on an iPhone.
+- Shawn's test after the build installs: FoundCo icon on the home screen is the white FOUND logo on black. For the website app: delete the old home-screen icon, re-add my.foundco.app from Safari.
+
 ## December 13 — Home top bar: gear only (approved by Shawn)
 
 - Shawn: does Home need FOUND branding at the top? Most apps show their brand on the icon and opening screen, not on every Home visit.
