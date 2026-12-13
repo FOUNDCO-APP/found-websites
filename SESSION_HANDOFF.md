@@ -1,4 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — New app icon W6 + green dot across the brand (approved by Shawn)
+
+- Shawn felt the FOUND icon looked faint next to word icons (theCut, Wix, Fresha). Icon rounds 2-4 on canvas https://claude.ai/artifact/AFbwNAjNRviwSaxcWMEzZ3 (role views written by one assistant). Shawn picked W6: the real FOUND letters, tighter, original weight, Signal Green dot in the O.
+- Built:
+  1. iPhone app icon (`mobile/.../AppIcon-512@2x.png`, 1024, 84% width) and Found's own home-screen icons (`public/icons/found-app-icon-v5-*`, `apple-touch-icon.png`, dashboard manifest).
+  2. Website logo (`FoundWordmark`) and the app opening screen (`LaunchWordmark` images): original wide spacing plus the green dot in the O.
+  3. Favicon: the O with the dot (`public/icons/found-favicon-*`, `public/favicon.ico`, `src/app/icon.tsx` for Found's own sites). Client sites keep their own icons.
+- Android: W6 file and instructions sent to the Android conversation (it crops icons to a circle, so the word sits a bit smaller there).
+- Merging starts an Xcode Cloud build. Not viewed on an iPhone.
+- Shawn's test after the build installs: FoundCo icon reads FOUND with the green dot; opening the app shows the wide FOUND with the dot; foundco.app header and the browser tab show the dot. For the website app icon: delete and re-add my.foundco.app from Safari.
+
 ## December 13 — Camera: turns the right way, Apple yellow, white Done (approved by Shawn)
 
 - Shawn's iPhone check: turned to the left, the zoom numbers and flash showed upside down; 16:9 and Done didn't turn; yellow "Done" hard to see on bright scenes and our yellow looked mustard next to Apple's.
