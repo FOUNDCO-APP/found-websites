@@ -1,5 +1,11 @@
 ## December 12, 2026 - Google Play account, pricing decision
 
+## December 13, 2026 — Home: no top bar, gear on the greeting line
+
+- Removed the Home top bar; the gear (44 px tap area) now sits on the greeting line in `HomeClient` and scrolls with the page.
+- Layout renders only a safe-area spacer and a fixed status-bar blur (`.found-status-scrim`) on Home; removed the unused `hasMultipleCompanies` lookup.
+- Verified: tsc + production build. Not viewed on an iPhone.
+
 ## December 13, 2026 - New app icon
 - iPhone app icon and Found home-screen icons are now the real FOUND wordmark on Found Black. Tab favicons keep the F. TypeScript and build pass; not viewed on an iPhone.
 

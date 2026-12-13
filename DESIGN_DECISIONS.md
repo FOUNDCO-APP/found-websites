@@ -1145,3 +1145,7 @@ Every dashboard page except Home has exactly one glass top bar: back arrow left,
 
 ## [2026-12-12] FoundCo app opening screen
 The iPhone app opens on Found Black with the white FOUND wordmark centred (52% of width, max 230pt) and slowly drifting Signal Green light, fading into the app as soon as the first page has loaded. It never adds waiting time. Approved by Shawn from the animated mockup.
+
+
+## [2026-12-13] Home has no top bar
+Home opens straight onto the greeting. The gear sits on the greeting line (right) and scrolls away with the page, like Apple's App Store account button. Only a thin blur stays behind the status bar. The gear on More remains the second path to Account. Approved by Shawn after a team round.
