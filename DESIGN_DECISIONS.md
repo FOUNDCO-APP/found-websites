@@ -1153,3 +1153,7 @@ Home opens straight onto the greeting. The gear sits on the greeting line (right
 
 ## [2026-12-13] No scroll bars in the dashboard
 The bright scroll indicator distracted on Found's dark screens. Hidden on every dashboard page (website and iPhone app); scrolling unchanged. Approved by Shawn.
+
+
+## [2026-12-13] "Not live yet" lives above the dock, always
+An unactivated business sees a slim dark strip just above the bottom tabs on every page: "Your site isn't live yet." + Activate. It cannot be dismissed and never sits at the top (it slid under the Dynamic Island). Approved by Shawn.

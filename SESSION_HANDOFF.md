@@ -1,4 +1,12 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — "Not live yet" strip above the dock, no X (approved by Shawn)
+
+- Shawn's iPhone check (test business not activated): the white "Your site isn't live yet" bar sat at the top. On every page except Home it slid under the Dynamic Island and left an empty dark gap above the page bar (looked like a glitch). Its X hid it until the app restarted, so an unpaid site could look live.
+- Team round (role views by one assistant), approved: no X; a slim dark glass strip pinned just above the bottom tabs on every page, "Your site isn't live yet." + green Activate. Goes away only when the site is live. Paying clients never see it.
+- Bottom action bars and page padding move up with the strip (`html.found-not-live` grows `--found-dock-h`). On Organize Dock (no dock) it sits at the screen edge.
+- Website only, no app build. Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: open a non-activated test business. Every page: no white bar at the top, no gap under the island; dark strip above the tabs with Activate, no X. Activate opens the payment sheet. A live business shows no strip.
+
 ## December 13 — Inbox names, no scroll bars, Inbox Type gear removed (approved by Shawn)
 
 - Shawn's iPhone check: a bright white scroll bar on Home and More; a gear on Estimate Requests let owners pick an "Inbox Type" (confusing, and breaks "industry-aware"); worry that renaming one inbox per industry won't scale.

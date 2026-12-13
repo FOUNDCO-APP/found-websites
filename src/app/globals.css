@@ -669,6 +669,43 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
+/* "Not live yet" strip (approved Dec 13): sits right on top of the dock on
+   every page. While it shows, the dock height grows by the strip so bottom
+   action bars and page padding move up with it. */
+.found-not-live-strip {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 66px);
+  height: 52px;
+  z-index: 49;
+  padding: 0 16px;
+  border-top: 1px solid var(--found-glass-border);
+}
+.found-not-live-strip.is-edge {
+  bottom: 0;
+  height: calc(env(safe-area-inset-bottom, 0px) + 52px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html.found-not-live {
+  --found-dock-h: calc(env(safe-area-inset-bottom, 0px) + 118px);
+}
+html.found-not-live .found-dashboard-content {
+  padding-bottom: 172px !important;
+}
+@media (min-width: 768px) {
+  .found-not-live-strip,
+  .found-not-live-strip.is-edge {
+    left: 220px;
+    bottom: 0;
+    height: 52px;
+    padding-bottom: 0;
+  }
+  html.found-not-live .found-bottom-action:not(.is-edge) {
+    bottom: 52px;
+  }
+}
+
 /* Page bar back arrow: shown only when the current page is not in this
    business's bottom dock (DashboardNav sets data-found-off-dock on <html>). */
 .found-page-back { display: none; }
