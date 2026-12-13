@@ -1,3 +1,7 @@
+## December 13, 2026 — Photos grid like iPhone Photos
+
+- Server-made previews for every photo and video (on upload + every 10 minutes for older ones). Grid rebuilt: small squares, pinch to resize, actions moved into the opened photo. New captures appear quietly while saving. Not viewed on an iPhone.
+
 ## December 13, 2026 — Camera review and still video pictures
 
 - Camera thumbnail opens review of new captures (app build). Videos show still pictures in all grids instead of autoplaying; stills saved to `company_photos.poster_url`. New captures show from the phone while uploading. Not viewed on an iPhone.

@@ -1,54 +1,14 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { createVideoPoster } from "@/lib/videoPoster"
+import { useState } from "react"
 
 // Videos in photo grids show a still picture with a play badge, like the iPhone Photos grid.
 // The full video only loads when it is opened. A video without a picture yet gets one made
-// once (one at a time, in the background) and saved, so it never has to be made again.
-const posterByUrl = new Map<string, string>()
-const posterListeners = new Map<string, Set<(poster: string) => void>>()
-const posterQueue: Array<{ id: string; url: string }> = []
-const posterQueued = new Set<string>()
-let posterWorking = false
-
-function requestVideoPoster(id: string, url: string) {
-  if (posterQueued.has(id) || posterByUrl.has(url)) return
-  posterQueued.add(id)
-  posterQueue.push({ id, url })
-  void runPosterQueue()
-}
-
-async function runPosterQueue() {
-  if (posterWorking) return
-  posterWorking = true
-  try {
-    while (posterQueue.length) {
-      const next = posterQueue.shift()!
-      const poster = await createVideoPoster(next.id, next.url).catch(() => null)
-      if (!poster) continue
-      posterByUrl.set(next.url, poster)
-      posterListeners.get(next.url)?.forEach(listener => listener(poster))
-    }
-  } finally {
-    posterWorking = false
-  }
-}
-
+// on the server soon after upload (see src/lib/server/mediaPreviews.ts).
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export default function VideoPreviewTile({ src, poster, photoId }: { src: string; poster?: string | null; photoId?: string }) {
-  const [madePoster, setMadePoster] = useState<string | null>(() => posterByUrl.get(src) ?? null)
   const [failed, setFailed] = useState(false)
-  const shown = !failed ? (poster || madePoster) : null
-
-  useEffect(() => {
-    if (poster) { posterByUrl.set(src, poster); return }
-    const listeners = posterListeners.get(src) ?? new Set<(value: string) => void>()
-    const listener = (value: string) => setMadePoster(value)
-    listeners.add(listener)
-    posterListeners.set(src, listeners)
-    if (photoId) requestVideoPoster(photoId, src)
-    return () => { listeners.delete(listener) }
-  }, [src, poster, photoId])
+  const shown = !failed ? poster : null
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", background: "radial-gradient(circle at 50% 35%, rgba(45,210,117,0.18), rgba(11,17,13,0.92) 58%, #070907 100%)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>

@@ -29,7 +29,7 @@ import { ANNOUNCEMENT_PHOTO_HREF, isHighlightPhotoHref, resolveHighlightHref } f
 import { publishAnnouncementPhoto } from "./highlightActions"
 
 type Config = Record<string, unknown>
-type Photo = { id: string; url: string; website_section: string | null; in_gallery?: boolean; media_type?: "photo" | "video"; mime_type?: string | null; poster_url?: string | null }
+type Photo = { id: string; url: string; website_section: string | null; in_gallery?: boolean; media_type?: "photo" | "video"; mime_type?: string | null; poster_url?: string | null; thumb_url?: string | null }
 type Section = "hero" | "about" | "services" | "tagline"
 type PhotoSlot = SitePhotoSlot
 type AnnouncementStyle = "default" | "light" | "dark" | "accent" | "image" | "artwork"
@@ -2200,7 +2200,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
                             <VideoPreviewTile src={photo.url} poster={photo.poster_url} photoId={photo.id} />
                           ) : (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={photo.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                            <img src={photo.thumb_url || photo.url} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                           )}
                           {isVideoMedia(photo.url, photo.mime_type) && (
                             <div style={{ position: "absolute", left: 10, top: 10, padding: "5px 8px", borderRadius: 999, backgroundColor: "rgba(0,0,0,0.72)", color: "white", fontSize: 10, fontWeight: 900, letterSpacing: "0.08em" }}>VIDEO</div>

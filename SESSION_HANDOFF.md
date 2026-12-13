@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Photos grid like the iPhone Photos app (approved by Shawn)
+
+- Shawn's iPhone check after PR #64: better, but many photo tiles showed "Business photo ?" and most videos stayed green. Real cause, checked on Audio Pro's files: every file is fine in storage; the grid loaded each full 2 MB original into a small square and the iPhone ran out of room. Phone-made video stills were unreliable (1 of ~25 made).
+- Built:
+  1. Server makes a small preview (480px, ~14 KB) for every photo and one still frame for every video (`src/lib/server/mediaPreviews.ts`, sharp + ffmpeg-static). Runs right after each upload, plus a job every 10 minutes (`/api/cron/media-previews`) that fills in older ones for every business (242 items total today). Failed items retry after a day.
+  2. Grid like iPhone Photos: small squares, 2px gaps, 3 across; pinch to switch 1 / 3 / 5 across (remembered on the phone). No buttons on tiles: tap opens the photo where heart, gallery, use on page, share and delete live; press and hold still opens Use on page. Small white heart marks favorites, small play mark marks videos.
+  3. New captures show quietly at the top of the grid from the phone while they save (no status text, per Shawn: Apple never tells you).
+- Database: `company_photos.thumb_url`, `thumb_path`, `preview_failed_at` added live.
+- Not done: deleting a photo doesn't delete its preview file yet. No-signal saving for photos/videos (app) and estimates: next, approved.
+- Verified: TypeScript, production build, preview tool run on real Audio Pro files. Not viewed on an iPhone.
+- Shawn's test after merge (give it ~30 minutes for older items): Audio Pro Photos: small squares, real pictures for every photo and video, no "?" tiles. Pinch out and in. Tap a photo: heart and the other actions are there.
+
 ## December 13 — Camera review + still pictures for videos (approved by Shawn)
 
 - Shawn's iPhone check: tapping the camera's bottom-left thumbnail closed the camera instead of showing the new captures, and Audio Pro's Photos page looked broken (black or sliver tiles).
