@@ -3,7 +3,8 @@ import { getCompany, requireOwnerAccess } from "@/lib/dashboard/getCompany"
 import { recordCustomerActivity } from "@/lib/customerActivity"
 import { mediaKindFromUrl } from "@/lib/mediaKind"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { NextResponse } from "next/server"
+import { NextResponse, after } from "next/server"
+import { makeMediaPreview } from "@/lib/server/mediaPreviews"
 import { deletePhotoPlacement, PhotoInUseError } from "@/lib/deletePhotoPlacement"
 import { StockPhotoPlacementError } from "@/lib/stockPhotoPlacement"
 import { assertStockPhotoAlbum, assertStockPhotoPatch } from "@/lib/stockPhotoPublication"
@@ -30,6 +31,8 @@ function photoPayload(photo: Record<string, unknown>, mimeType?: string | null) 
   }
 }
 
+export const maxDuration = 120
+
 export async function GET() {
   const identity = await resolveDashboardIdentity()
   if (!identity) return NextResponse.json({ photos: [] }, { status: 401 })
@@ -39,7 +42,7 @@ export async function GET() {
   const admin = createAdminClient()
   const { data } = await admin
     .from("company_photos")
-    .select("id, url, storage_path, poster_url, for_website, for_social, website_section, in_gallery, album_id, note, created_at")
+    .select("id, url, storage_path, poster_url, thumb_url, for_website, for_social, website_section, in_gallery, album_id, note, created_at")
     .eq("company_id", company.id)
     .order("created_at", { ascending: false })
 
@@ -155,6 +158,8 @@ export async function POST(req: Request) {
         await recordCustomerActivity({ eventType: "photo_uploaded", pathname: "/dashboard/photos",
           metadata: { photo_id: data.id, album_id: albumId, upload_mode: json ? "signed" : "form" } })
       } catch { /* A saved capture remains saved if activity tracking fails. */ }
+      // Small grid preview (photo) or still frame (video), made after the response is sent.
+      after(() => makeMediaPreview(admin, { id: data.id, company_id: company.id, url }).then(() => undefined))
       return NextResponse.json({ photo: photoPayload(data, mimeType) })
     }
     if (json) {

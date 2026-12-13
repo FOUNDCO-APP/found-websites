@@ -17,7 +17,7 @@ export default async function SitePage() {
     requireOwnerAccess(user?.id ?? "", user?.email ?? "", company),
     isAdminOverrideActive(),
     admin.from("website_config").select("*").eq("company_id", company.id).single(),
-    admin.from("company_photos").select("id, url, website_section, in_gallery, poster_url").eq("company_id", company.id).order("created_at", { ascending: false }),
+    admin.from("company_photos").select("id, url, website_section, in_gallery, poster_url, thumb_url").eq("company_id", company.id).order("created_at", { ascending: false }),
     admin.from("media").select("id, url").eq("company_id", company.id).eq("website_flag", true),
     admin.from("addon_subscriptions").select("addon_slug").eq("company_id", company.id).eq("active", true),
     getImportedStockPhotos(admin, company.id),

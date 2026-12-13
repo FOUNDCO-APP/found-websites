@@ -9,6 +9,7 @@ import CameraSheet, { type UploadedPhoto } from "@/components/dashboard/CameraSh
 import { isVideoMedia } from "@/lib/mediaKind"
 import VideoPreviewTile from "@/components/dashboard/VideoPreviewTile"
 import PendingCaptureTiles from "@/components/dashboard/PendingCaptureTiles"
+import { usePhotoGridColumns, usePinchToResizeGrid } from "@/lib/dashboard/usePhotoGridColumns"
 import { uploadDashboardMedia, ensureFreshSession } from "@/lib/uploadDashboardMedia"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
 import { normalizeAddressText } from "@/lib/addressNormalization"
@@ -33,6 +34,7 @@ type Photo = {
   media_type?: "photo" | "video"
   mime_type?: string | null
   poster_url?: string | null
+  thumb_url?: string | null
 }
 
 type Album = {
@@ -560,6 +562,34 @@ function PhotosPageInner() {
 
     load().catch(() => setLoading(false))
   }, [])
+
+  // Grid previews are made on the server right after upload. While any are still
+  // missing, quietly pick them up a few seconds later (only the preview fields change).
+  const previewChecks = useRef(0)
+  const [previewTick, setPreviewTick] = useState(0)
+  const missingPreviews = photos.some(p => isVideoMedia(p.url, p.mime_type) ? !p.poster_url : !p.thumb_url)
+  useEffect(() => {
+    if (loading || !missingPreviews || previewChecks.current >= 10) return
+    const timer = setTimeout(async () => {
+      previewChecks.current += 1
+      setPreviewTick(t => t + 1)
+      const res = await fetch("/api/photos", { cache: "no-store" }).catch(() => null)
+      const data = res && res.ok ? await res.json().catch(() => null) as { photos?: Photo[] } | null : null
+      if (!data?.photos) return
+      const fresh = new Map(data.photos.map(p => [p.id, p]))
+      setPhotos(current => {
+        let changed = false
+        const next = current.map(p => {
+          const f = fresh.get(p.id)
+          if (!f || (f.thumb_url === p.thumb_url && f.poster_url === p.poster_url)) return p
+          changed = true
+          return { ...p, thumb_url: f.thumb_url, poster_url: f.poster_url }
+        })
+        return changed ? next : current
+      })
+    }, previewChecks.current === 0 ? 4000 : 10000)
+    return () => clearTimeout(timer)
+  }, [loading, missingPreviews, previewTick])
 
   // Keep the remembered photos and jobs in step with changes made here.
   useEffect(() => {
@@ -1294,7 +1324,7 @@ function PhotosPageInner() {
             onShare={() => isPro ? setShareAlbum(activeAlbum) : setShowUpgrade(true)}
             onDelete={() => deleteAlbum(activeAlbum)}
           >
-            <PendingCaptureTiles captures={pendingForAlbum} gridColumns="repeat(2, minmax(0, 1fr))" />
+            <PendingCaptureTiles captures={pendingForAlbum} />
             {albumPhotos.length > 0 && (
               <DateGroupedGrid
                 photos={albumPhotos}
@@ -1954,6 +1984,9 @@ function DateGroupedGrid({
   // grouping stays for the general Photos/Gallery views.
   groupByDate?: boolean
 }) {
+  const columns = usePhotoGridColumns()
+  const pinchRef = usePinchToResizeGrid<HTMLDivElement>()
+  const tileGrid = { display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 2 } as const
   if (photos.length === 0) {
     return (
       <div style={{ paddingTop: 60, textAlign: "center" }}>
@@ -1980,7 +2013,7 @@ function DateGroupedGrid({
 
   if (!groupByDate) {
     return (
-      <div style={{ display: "grid", gridTemplateColumns: gridColumns, gap: 3 }}>
+      <div ref={pinchRef} style={tileGrid}>
         {photos.map(photo => (
           <PhotoCard
             key={photo.id}
@@ -2005,13 +2038,13 @@ function DateGroupedGrid({
   const groups = groupPhotosByDate(photos)
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+    <div ref={pinchRef} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       {groups.map(group => (
         <div key={group.label}>
           <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 10 }}>
             {group.label}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: gridColumns, gap: 3 }}>
+          <div style={tileGrid}>
             {group.photos.map(photo => (
               <PhotoCard
                 key={photo.id}
@@ -2853,7 +2886,9 @@ function ProjectPage({
 }
 
 // â”€â”€ Photo card â€” tap to open lightroom â”€â”€
-function PhotoCard({ photo, onView, onFlag, onGallery, onPlace, destinations, onShare, onRequestDelete, selectMode, selected, onToggleSelect, variant = "library" }: {
+// Grid tile, like the iPhone Photos grid: just the picture. Tap opens it (heart, gallery,
+// use on page, share and delete live there); press and hold opens "Use on page".
+function PhotoCard({ photo, onView, onPlace, selectMode, selected, onToggleSelect }: {
   photo: Photo
   onView: (photo: Photo) => void
   onFlag?: (id: string, field: "for_website" | "for_social", current: boolean) => void
@@ -2868,10 +2903,12 @@ function PhotoCard({ photo, onView, onFlag, onGallery, onPlace, destinations, on
   variant?: "library" | "job"
 }) {
   const isVideo = isVideoMedia(photo.url, photo.mime_type)
-  const isJobWorkspace = variant === "job"
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const longPressFired = useRef(false)
   const pointerStart = useRef<{ x: number; y: number } | null>(null)
+  const preview = isVideo ? photo.poster_url : (photo.thumb_url || photo.url)
+  const [shown, setShown] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   function clearLongPress() {
     if (longPressTimer.current) {
@@ -2897,149 +2934,55 @@ function PhotoCard({ photo, onView, onFlag, onGallery, onPlace, destinations, on
 
   return (
     <div
-      style={{
-        position: "relative",
-        borderRadius: isJobWorkspace ? 18 : 16,
-        overflow: "hidden",
-        aspectRatio: isJobWorkspace ? "4 / 3" : "1",
-        backgroundColor: isVideo || isJobWorkspace ? "#111813" : "transparent",
-        border: isJobWorkspace ? "1px solid rgba(255,255,255,0.08)" : isVideo ? "1px solid rgba(255,255,255,0.08)" : "none",
-        boxShadow: isJobWorkspace ? "0 16px 36px rgba(0,0,0,0.22)" : "none",
-      }}
+      style={{ position: "relative", aspectRatio: "1", overflow: "hidden", backgroundColor: "#151816" }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={clearLongPress}
       onPointerLeave={clearLongPress}
+      onPointerCancel={clearLongPress}
     >
       <button
         onClick={() => {
           if (longPressFired.current) { longPressFired.current = false; return }
           selectMode ? onToggleSelect?.(photo.id) : onView(photo)
         }}
-        aria-label={selectMode ? (isVideo ? "Select video" : "Select photo") : (isVideo ? "Open business video" : "Open business photo")}
+        aria-label={selectMode ? (isVideo ? "Select video" : "Select photo") : (isVideo ? "Open video" : "Open photo")}
         aria-pressed={selectMode ? Boolean(selected) : undefined}
         onContextMenu={(e) => e.preventDefault()}
-        style={{ width: "100%", height: "100%", padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "block", WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }}
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "block", WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }}
       >
-        {isVideo ? (
-          <VideoPreviewTile src={photo.url} poster={photo.poster_url} photoId={photo.id} />
-        ) : (
+        {preview && !failed && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={photo.url}
-            alt="Business photo"
+            src={preview}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            onLoad={() => setShown(true)}
+            onError={() => setFailed(true)}
             onContextMenu={(e) => e.preventDefault()}
-            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: shown ? 1 : 0, transition: "opacity 160ms ease", WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }}
           />
         )}
       </button>
+      {isVideo && (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="white" aria-hidden="true" style={{ position: "absolute", right: 6, bottom: 6, pointerEvents: "none", filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.6))" }}><path d="M7 4.5v15l12.5-7.5z" /></svg>
+      )}
+      {photo.for_social && !selectMode && (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="white" aria-label="Favorite" style={{ position: "absolute", left: 6, bottom: 6, pointerEvents: "none", filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.6))" }}>
+          <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
+        </svg>
+      )}
       {selectMode && (
         <>
-          <div style={{ position: "absolute", inset: 0, backgroundColor: selected ? `${SIGNAL_GREEN}40` : "rgba(0,0,0,0.15)", pointerEvents: "none", transition: "background-color 0.12s ease" }} />
-          <div style={{
-            position: "absolute", top: 8, right: 8, width: 22, height: 22, borderRadius: "50%",
-            border: `2px solid ${selected ? SIGNAL_GREEN : "rgba(255,255,255,0.7)"}`,
-            backgroundColor: selected ? SIGNAL_GREEN : "rgba(0,0,0,0.4)",
-            display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none",
-          }}>
-            {selected && (
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={FOUND_BLACK} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            )}
-          </div>
-        </>
-      )}
-      {isVideo && (
-        <div style={{ position: "absolute", left: selectMode ? 4 : undefined, right: selectMode ? undefined : 8, top: selectMode ? 32 : 8, padding: selectMode ? "2px 2px" : "5px 7px", borderRadius: 999, backgroundColor: "rgba(0,0,0,0.72)", color: "white", fontSize: 10, fontWeight: 900, letterSpacing: selectMode ? "0" : "0.08em", pointerEvents: "none" }}>VIDEO</div>
-      )}
-      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", boxShadow: isVideo ? "inset 0 0 0 1px rgba(255,255,255,0.05)" : "none" }} />
-      {/* Favorite / Gallery - always visible, tappable straight from the thumbnail
-          now instead of only inside the enlarged viewer. Hidden in select
-          mode so a tap always means "select," not "toggle a flag." */}
-      {(onFlag || onGallery) && !selectMode && (
-        <div style={{ position: "absolute", top: 8, left: 8, display: "flex", gap: 6 }}>
-          {onGallery && (() => {
-            const inGallery = photo.in_gallery || (photo.for_website && !photo.website_section)
-            return (
-          <button
-            onClick={(e) => { e.stopPropagation(); onGallery(photo) }}
-            aria-label={inGallery ? "Remove from gallery" : "Add to gallery"}
-            style={{ width: 31, height: 31, borderRadius: 10, border: "none", padding: 0, cursor: "pointer", backgroundColor: "rgba(0,0,0,0.58)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", display: "flex", alignItems: "center", justifyContent: "center" }}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={inGallery ? SIGNAL_GREEN : "rgba(255,255,255,0.76)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
-            </svg>
-          </button>
-            )
-          })()}
-          {onFlag && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onFlag(photo.id, "for_social", photo.for_social) }}
-            aria-label={photo.for_social ? "Remove from favorites" : "Add to favorites"}
-            style={{ width: 31, height: 31, borderRadius: 10, border: "none", padding: 0, cursor: "pointer", backgroundColor: "rgba(0,0,0,0.58)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", display: "flex", alignItems: "center", justifyContent: "center" }}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill={photo.for_social ? "#FF4B8B" : "none"} stroke={photo.for_social ? "#FF4B8B" : "rgba(255,255,255,0.76)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
-            </svg>
-          </button>
+          <div style={{ position: "absolute", inset: 0, backgroundColor: selected ? "rgba(255,255,255,0.18)" : "transparent", pointerEvents: "none" }} />
+          {selected && (
+            <div style={{ position: "absolute", right: 5, bottom: 5, width: 20, height: 20, borderRadius: "50%", border: "1.5px solid white", backgroundColor: SIGNAL_GREEN, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={FOUND_BLACK} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
           )}
-        </div>
-      )}
-      {onPlace && !selectMode && (
-        <button
-          onClick={(e) => { e.stopPropagation(); onPlace(photo) }}
-          aria-label={photo.website_section && photo.website_section !== "announcement" ? `Change page photo: ${photoSitePlacementLabel(photo, destinations) ?? "page"}` : "Use on page"}
-          style={{
-            position: "absolute", bottom: 8, left: 8,
-            height: 23, maxWidth: "calc(100% - 48px)", padding: "0 8px", borderRadius: 7,
-            border: photo.website_section && photo.website_section !== "announcement" ? `1px solid ${SIGNAL_GREEN}88` : "none", cursor: "pointer",
-            backgroundColor: photo.website_section && photo.website_section !== "announcement" ? "rgba(0,0,0,0.68)" : "rgba(0,0,0,0.55)",
-            backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)",
-            display: "flex", alignItems: "center", gap: 4, justifyContent: "center",
-          }}
-        >
-          {(() => {
-            const active = Boolean(photo.website_section && photo.website_section !== "announcement")
-            const activeColor = active ? "rgba(255,255,255,0.94)" : "rgba(255,255,255,0.85)"
-            const label = active ? (photoSitePlacementLabel(photo, destinations) ?? "On page") : "Use on page"
-            return (
-              <>
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={activeColor} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="4" width="18" height="16" rx="2"/>
-                  <rect x="6.5" y="8" width="7" height="6" rx="1" fill={activeColor} stroke="none"/>
-                </svg>
-                <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 9, fontWeight: 900, letterSpacing: "0.02em", color: activeColor, textTransform: "uppercase" }}>{label}</span>
-              </>
-            )
-          })()}
-        </button>
-      )}
-      {onShare && !selectMode && (
-        <button
-          onClick={(e) => { e.stopPropagation(); onShare(photo) }}
-          aria-label="Share photo"
-          style={{
-            position: "absolute", top: isVideo ? 36 : 8, right: 8,
-            width: 26, height: 26, borderRadius: 8, border: "none", padding: 0, cursor: "pointer",
-            backgroundColor: "rgba(0,0,0,0.55)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-          }}
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
-          </svg>
-        </button>
-      )}
-      {onRequestDelete && !selectMode && (
-        <button
-          onClick={(e) => { e.stopPropagation(); onRequestDelete(photo) }}
-          aria-label="Delete photo"
-          style={{ position: "absolute", bottom: 8, right: 8, width: 26, height: 26, borderRadius: 8, border: "none", padding: 0, cursor: "pointer", backgroundColor: "rgba(0,0,0,0.55)", backdropFilter: "blur(8px)", display: "flex", alignItems: "center", justifyContent: "center" }}
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,120,120,0.9)" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="3 6 5 6 21 6"/>
-            <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
-          </svg>
-        </button>
+        </>
       )}
     </div>
   )

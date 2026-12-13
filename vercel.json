@@ -18,6 +18,10 @@
     {
       "path": "/api/cron/account-purge",
       "schedule": "45 15 * * *"
+    },
+    {
+      "path": "/api/cron/media-previews",
+      "schedule": "*/10 * * * *"
     }
   ],
   "git": {
