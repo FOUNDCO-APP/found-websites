@@ -1,5 +1,8 @@
 ## December 12, 2026 - Google Play account, pricing decision
 
+## December 13, 2026 - Home top bar gear only
+- Removed the FOUND wordmark and repeated business name from the top of Home; only the gear remains. TypeScript and build pass; not viewed on an iPhone.
+
 ## December 13, 2026 - Account page
 - Gear opens a full-screen Account page: this business (Business Info, Team, Billing), your other businesses (switch, show all, add), Recently deleted with Restore, and your account (password, help, sign out, delete whole account). Business Info trimmed to this business only. Replaces the gear popup.
 
