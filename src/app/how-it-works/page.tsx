@@ -73,7 +73,7 @@ const FAQS = [
   },
   {
     q: "What business tools does Found include?",
-    a: "Depending on the plan, Found can include leads, contacts, field photos, online ordering, product checkout, bookings, estimates, deposits, payments, and email marketing. Automatic review requests are coming soon, not available yet.",
+    a: "Depending on the plan, Found can include leads, contacts, field photos, online ordering, product checkout, bookings, estimates, deposits, payments, and email marketing.",
   },
   {
     q: "Is Found different from Wix, Squarespace, or Shopify?",

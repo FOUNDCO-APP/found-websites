@@ -109,7 +109,6 @@ export const FOUND_PLAN_OPTIONS: FoundPlanOption[] = [
     homepageBullets: [
       "Bookings, estimates, payments, and email marketing",
       "Payment setup where it matters",
-      "Automatic review requests - coming soon",
       "Reach your full client list",
       "Your whole team, no extra charge",
       "Show clients their finished job",

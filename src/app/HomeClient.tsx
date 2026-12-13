@@ -508,7 +508,6 @@ export default function HomeClient() {
                     bullets: [
                       "Bookings, estimates, payments, and email marketing",
                       "Payment setup where it matters",
-                      "Automatic review requests - coming soon",
                       "Reach your full client list",
                       "Your whole team, no extra charge",
                       "Show clients their finished job",

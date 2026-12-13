@@ -1,4 +1,12 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — "Coming soon" items hidden for App Store review (approved by Shawn)
+
+- Apple rejects apps that show unfinished features, so every "coming soon" item is removed from the app and the website. Both are kept on the TASKS backlog.
+  1. "Build with AI · Coming soon" card on new and edit estimate (removed). Shawn's backlog item: an AI quote builder for every industry (balloon artist, plumber, remodeler, general contractor, photographer, ...).
+  2. "Automatic review requests - coming soon": removed from Home page plans, Plans comparison, Found Business plan page (row + FAQ), How it works FAQ and Plan & Billing.
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test after merge: open New estimate: no "Build with AI" card. Plan & Billing and foundco.app/plans: no "coming soon" anywhere.
+
 ## December 13 — New app icon W6 + green dot across the brand (approved by Shawn)
 
 - Shawn felt the FOUND icon looked faint next to word icons (theCut, Wix, Fresha). Icon rounds 2-4 on canvas https://claude.ai/artifact/AFbwNAjNRviwSaxcWMEzZ3 (role views written by one assistant). Shawn picked W6: the real FOUND letters, tighter, original weight, Signal Green dot in the O.

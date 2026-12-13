@@ -116,23 +116,6 @@ function CloseIconButton({ onClick, label = "Close" }: { onClick: () => void; la
     </button>
   )
 }
-// Coming soon (Shawn, Dec 12): AI that drafts an estimate from a photo.
-// Display only for now - no AI runs and nothing is charged.
-function AiEstimateComingSoon() {
-  return (
-    <div aria-disabled="true" style={{ display: "flex", alignItems: "center", gap: 12, padding: "13px 14px", borderRadius: 16, border: "1px dashed rgba(255,255,255,0.16)", backgroundColor: "rgba(255,255,255,0.02)", marginBottom: 14 }}>
-      <div aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: `${SIGNAL_GREEN}14`, color: SIGNAL_GREEN, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
-      </div>
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ color: "white", fontSize: 15, fontWeight: 750 }}>Build with AI</div>
-        <div style={{ color: "rgba(255,255,255,0.42)", fontSize: 13, lineHeight: 1.35, marginTop: 2 }}>Snap a photo and we&apos;ll draft the estimate for you.</div>
-      </div>
-      <span style={{ flexShrink: 0, padding: "4px 9px", borderRadius: 100, backgroundColor: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.55)", fontSize: 11, fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase" }}>Coming soon</span>
-    </div>
-  )
-}
-
 function BackBar({ title, subtitle, onBack }: { title: string; subtitle?: string | null; onBack: () => void }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0, 1fr) 44px", alignItems: "center", gap: 4 }}>
@@ -1113,7 +1096,6 @@ function BuilderSheet({ rateSheet, leads, initialLead, defaultTaxRate, locationB
 
         <section ref={el => { sectionRefs.current[2] = el }} style={sectionBlockStyle}>
           {sectionAnchor("3", "Work", lineItems.length ? `${lineItems.length} added` : undefined)}
-          <AiEstimateComingSoon />
 
           {rateSheet.length > 0 && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
@@ -1935,8 +1917,6 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
             <div style={{ margin: "-8px 0 18px" }}>
               <BackBar title="Estimate" subtitle={editName.trim() || null} onBack={() => returnToJob ? onClose() : setMode("view")} />
             </div>
-
-            <AiEstimateComingSoon />
 
             <div style={{ marginBottom: 20 }}>
               <p style={{ ...labelStyle }}>Customer</p>
