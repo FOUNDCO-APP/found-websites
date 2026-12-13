@@ -20,8 +20,8 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icons/found-app-icon-v3-32.png", sizes: "32x32", type: "image/png" },
-      { url: "/icons/found-app-icon-v4-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/found-favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/found-favicon-48.png", sizes: "48x48", type: "image/png" },
     ],
     apple: "/apple-touch-icon.png",
   },

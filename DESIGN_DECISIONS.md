@@ -1,7 +1,7 @@
 ## [2026-12-12] Page names come from one list (naming rule)
 
 ## [2026-12-13] App icon is the FOUND wordmark on black
-The FoundCo app icon and home-screen icons use the real FOUND logo (white) on Found Black, matching the opening screen. Browser-tab favicons keep the F because a wordmark is unreadable at 16-32 px. Approved by Shawn (team pick over logo-on-green and the old green F).
+The FoundCo app icons (iPhone, Android, website app) use W6: the real FOUND letters set tighter, with a Signal Green dot in the O. The website logo and the app opening screen keep the original wide spacing and add the same green dot in the O. Browser-tab favicons use the O with the dot (the F is retired). Approved by Shawn on Dec 13, 2026 after icon rounds 2-4 (team pick W6 over heavier W3 and dot-less W5/W2).
 
 ## [2026-12-13] Home has no FOUND branding
 Home belongs to the business: no FOUND wordmark and no repeated business name at the top, only the gear. The Found brand lives on the app icon and the opening screen. Approved by Shawn.

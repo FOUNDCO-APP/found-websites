@@ -1,5 +1,11 @@
 ## December 12, 2026 - Google Play account, pricing decision
 
+## December 13, 2026 — App icon W6 and green dot
+
+- App icons (iPhone, website app) are now W6: FOUND letters set tighter with a Signal Green dot in the O.
+- Website logo and the app opening screen keep the wide FOUND and add the green dot in the O.
+- Browser-tab favicon on Found's own sites is the O with the dot (F retired).
+
 ## December 13, 2026 — Camera rotation, yellow, Done
 - Done pill now turns in place (no jump); top row lowered 14pt so it fits sideways; flash, 16:9 and Done share one center line.
 
