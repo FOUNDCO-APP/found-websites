@@ -73,6 +73,11 @@ final class FoundCameraViewController: UIViewController {
     private let motion = CMMotionManager()
     private var deviceOrientation: UIDeviceOrientation = .portrait
     private var iconAngle: CGFloat = 0
+    /// Where the recording timer sits: top center when upright, or centered on
+    /// the edge that is "up" when the phone is sideways (like Apple Camera).
+    private var timerTopConstraints: [NSLayoutConstraint] = []
+    private var timerRightConstraints: [NSLayoutConstraint] = []
+    private var timerLeftConstraints: [NSLayoutConstraint] = []
     /// Photo shape, long side : short side. Opens at 16:9 every time (Shawn's default).
     private var aspect: CameraAspect = .wide
     /// The viewfinder takes the saved shape, centered above the dock, like the iPhone Camera.
@@ -925,8 +930,17 @@ final class FoundCameraViewController: UIViewController {
         let turned: [UIView] = [flashButton, aspectButton, doneButton, flipButton, thumbnailButton] + zoomButtons
         // Every control turns in place around its own center, like Apple Camera.
         // The top row sits low enough that the wide Done pill fits when sideways.
+        // The recording timer moves to the edge that is now up and turns with it.
+        NSLayoutConstraint.deactivate(timerTopConstraints + timerRightConstraints + timerLeftConstraints)
+        switch orientation {
+        case .landscapeLeft: NSLayoutConstraint.activate(timerRightConstraints)
+        case .landscapeRight: NSLayoutConstraint.activate(timerLeftConstraints)
+        default: NSLayoutConstraint.activate(timerTopConstraints)
+        }
         UIView.animate(withDuration: 0.3) {
             turned.forEach { $0.transform = CGAffineTransform(rotationAngle: angle) }
+            self.timerLabel.transform = CGAffineTransform(rotationAngle: angle)
+            self.view.layoutIfNeeded()
         }
     }
 
@@ -991,11 +1005,14 @@ final class FoundCameraViewController: UIViewController {
         previewView.clipsToBounds = true
         previewView.backgroundColor = .black
 
-        // Top bar: flash, shape (or HD/4K), the job name or the recording timer, Done.
-        [flashButton, aspectButton, destinationPill, timerLabel, doneButton].forEach {
+        // Top bar: flash, shape (or HD/4K), the job name, Done.
+        [flashButton, aspectButton, destinationPill, doneButton].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             topBar.addSubview($0)
         }
+        // The recording timer moves to whichever edge is up, so it lives on the main view.
+        timerLabel.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(timerLabel)
         flashButton.tintColor = .white
         flashButton.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold), forImageIn: .normal)
         flashButton.addTarget(self, action: #selector(flashPressed), for: .touchUpInside)
@@ -1173,8 +1190,6 @@ final class FoundCameraViewController: UIViewController {
             destinationPill.heightAnchor.constraint(equalToConstant: 30),
             destinationPill.leadingAnchor.constraint(greaterThanOrEqualTo: aspectButton.trailingAnchor, constant: 8),
             destinationPill.trailingAnchor.constraint(lessThanOrEqualTo: doneButton.leadingAnchor, constant: -8),
-            timerLabel.centerXAnchor.constraint(equalTo: topBar.centerXAnchor),
-            timerLabel.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
             timerLabel.heightAnchor.constraint(equalToConstant: 28),
 
             lockBadge.topAnchor.constraint(greaterThanOrEqualTo: previewView.topAnchor, constant: 12),
@@ -1224,6 +1239,21 @@ final class FoundCameraViewController: UIViewController {
             $0.layer.shadowRadius = 4
             $0.layer.shadowOffset = .zero
         }
+        // Recording timer: top center upright; sideways it turns and sits centered
+        // on the edge that faces up, 16pt in from the screen edge (Apple Camera style).
+        timerTopConstraints = [
+            timerLabel.centerXAnchor.constraint(equalTo: topBar.centerXAnchor),
+            timerLabel.centerYAnchor.constraint(equalTo: topBar.centerYAnchor)
+        ]
+        timerRightConstraints = [
+            timerLabel.centerYAnchor.constraint(equalTo: previewView.centerYAnchor),
+            timerLabel.centerXAnchor.constraint(equalTo: view.trailingAnchor, constant: -30)
+        ]
+        timerLeftConstraints = [
+            timerLabel.centerYAnchor.constraint(equalTo: previewView.centerYAnchor),
+            timerLabel.centerXAnchor.constraint(equalTo: view.leadingAnchor, constant: 30)
+        ]
+        NSLayoutConstraint.activate(timerTopConstraints)
         topBar.backgroundColor = .clear
         bottomBar.backgroundColor = .black
         updateModeControls()
