@@ -1,0 +1,44 @@
+name: Android test link
+
+# Posts the newest Appetize test file (FoundCo-android-test-N.apk, debug-signed, never for
+# Google Play) on the public "android-test" release so it downloads on any device without
+# signing in to GitHub. Runs when this file changes, or by hand from the Actions tab.
+on:
+  push:
+    paths:
+      - '.github/workflows/android-test-link.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - name: Find the newest successful Android build
+        id: run
+        run: |
+          RUN=$(gh api "repos/$REPO/actions/workflows/android.yml/runs?branch=$BRANCH&status=success&per_page=1" --jq '.workflow_runs[0]')
+          echo "id=$(echo "$RUN" | jq -r .id)" >> "$GITHUB_OUTPUT"
+          echo "number=$(echo "$RUN" | jq -r .run_number)" >> "$GITHUB_OUTPUT"
+      - name: Download its test file
+        run: gh run download "${{ steps.run.outputs.id }}" -R "$REPO" -n "FoundCo-android-test-${{ steps.run.outputs.number }}" -D apk
+      - name: Publish on the android-test release
+        run: |
+          N=${{ steps.run.outputs.number }}
+          cp apk/*.apk "FoundCo-android-test.apk"
+          NOTES="Appetize test file from Android build #$N. Debug-signed test build only; never upload this to Google Play."
+          if gh release view android-test -R "$REPO" >/dev/null 2>&1; then
+            gh release edit android-test -R "$REPO" --title "Android test build #$N" --notes "$NOTES" --prerelease
+          else
+            gh release create android-test -R "$REPO" --target "$GITHUB_SHA" --title "Android test build #$N" --notes "$NOTES" --prerelease
+          fi
+          gh release upload android-test "FoundCo-android-test.apk" -R "$REPO" --clobber
+          echo "https://github.com/$REPO/releases/download/android-test/FoundCo-android-test.apk"
