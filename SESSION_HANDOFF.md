@@ -1,4 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Live pinch and Apple-style full-screen photo (approved by Shawn)
+
+- Shawn's iPhone check of the new grid: "10 times better". Asked for a pinch that follows the fingers like iPhone Photos, and a cleaner full-screen view (the X and "4 of 60" felt weak; video controls hid behind them).
+- Team round (role views by one assistant), approved as written:
+  1. Pinch: the grid scales live under the fingers (soft rubber band past the ends), then springs to the nearest size (1 / 3 / 5 across) keeping the photo under the fingers in place. A pinch never opens a photo or the Use on page menu. (`usePhotoGridColumns.ts`)
+  2. Full-screen photo: X and counter removed. Glass back-arrow (top left), glass pill with when it was taken ("Today / 3:50 PM", top center), glass "•••" (top right) with Save to my iPhone, Move to a project, Set as project cover (inside a project), Add a note. Bottom buttons unchanged.
+  3. Videos: Found glass player bar above the buttons (play/pause, draggable timeline in Signal Green, time, mute); the video's own controls are gone. Videos start playing muted.
+  4. Swipe down closes, like Apple; swipe left/right still moves between photos.
+- Website only. Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: pinch slowly in Photos and pause mid-pinch (grid follows), let go (it settles). Open a photo: back arrow, date, •••; try Save to my iPhone and Move to a project. Open a video: play, drag the timeline, unmute. Swipe down to close.
+
 ## December 13 — No-signal saving for photos and videos (approved by Shawn)
 
 - Shawn: photos and videos must save on the iPhone no matter the signal and upload by themselves when signal returns, like iCloud, with no messages to the owner.

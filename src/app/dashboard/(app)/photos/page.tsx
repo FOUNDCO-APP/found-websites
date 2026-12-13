@@ -9,7 +9,7 @@ import CameraSheet, { type UploadedPhoto } from "@/components/dashboard/CameraSh
 import { isVideoMedia } from "@/lib/mediaKind"
 import VideoPreviewTile from "@/components/dashboard/VideoPreviewTile"
 import PendingCaptureTiles from "@/components/dashboard/PendingCaptureTiles"
-import { usePhotoGridColumns, usePinchToResizeGrid } from "@/lib/dashboard/usePhotoGridColumns"
+import { usePhotoGridColumns, usePinchToResizeGrid, recentlyPinched } from "@/lib/dashboard/usePhotoGridColumns"
 import { uploadDashboardMedia, ensureFreshSession } from "@/lib/uploadDashboardMedia"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
 import { normalizeAddressText } from "@/lib/addressNormalization"
@@ -762,6 +762,17 @@ function PhotosPageInner() {
     }
   }
 
+  // Move one photo into a project (or out of one) from the full-screen view.
+  async function movePhotoToAlbum(photo: Photo, albumId: string | null) {
+    const previous = photo.album_id
+    setPhotos(prev => prev.map(p => p.id === photo.id ? { ...p, album_id: albumId } : p))
+    const res = await fetch("/api/photos", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: photo.id, album_id: albumId }),
+    }).catch(() => null)
+    if (!res?.ok) setPhotos(prev => prev.map(p => p.id === photo.id ? { ...p, album_id: previous } : p))
+  }
+
   async function savePhotoNote(photo: Photo, note: string) {
     const trimmed = note.trim() || null
     setPhotos(prev => prev.map(p => p.id === photo.id ? { ...p, note: trimmed } : p))
@@ -1410,6 +1421,9 @@ function PhotosPageInner() {
           album={lightroomSource === "album" ? activeAlbum : null}
           onSetCover={workerSurface ? undefined : setCoverPhoto}
           onNoteSave={savePhotoNote}
+          albums={workerSurface ? undefined : albums}
+          albumLabel={albumLabel}
+          onMove={workerSurface ? undefined : movePhotoToAlbum}
         />
       )}
 
@@ -1638,7 +1652,7 @@ function PhotosPageInner() {
 }
 
 // â”€â”€ Lightroom viewer â”€â”€
-function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPlace, destinations, onShare, onRequestDelete, album, onSetCover, onNoteSave }: {
+function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPlace, destinations, onShare, onRequestDelete, album, onSetCover, onNoteSave, albums, albumLabel, onMove }: {
   photos: Photo[]
   initialIndex: number
   onClose: () => void
@@ -1651,9 +1665,15 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
   album?: Album | null
   onSetCover?: (photo: Photo) => void
   onNoteSave?: (photo: Photo, note: string) => Promise<void>
+  albums?: Album[]
+  albumLabel?: { singular: string; plural: string }
+  onMove?: (photo: Photo, albumId: string | null) => void
 }) {
   const [index, setIndex] = useState(initialIndex)
-  const [touchStart, setTouchStart] = useState<number | null>(null)
+  const touchStart = useRef<{ x: number; y: number } | null>(null)
+  const [dragY, setDragY] = useState(0)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [moveOpen, setMoveOpen] = useState(false)
   const [editingNote, setEditingNote] = useState(false)
   const [noteDraft, setNoteDraft] = useState("")
   const [savingNote, setSavingNote] = useState(false)
@@ -1694,71 +1714,152 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
     if (photos.length === 0) onCloseRef.current()
   }, [photos.length])
 
+  // Swipe left/right moves between photos; swipe down closes, like the iPhone Photos app.
   function onTouchStart(e: React.TouchEvent) {
-    setTouchStart(e.touches[0].clientX)
+    if (e.touches.length !== 1 || menuOpen || moveOpen) { touchStart.current = null; return }
+    touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+  }
+  function onTouchMove(e: React.TouchEvent) {
+    if (!touchStart.current || editingNote) return
+    const dx = e.touches[0].clientX - touchStart.current.x
+    const dy = e.touches[0].clientY - touchStart.current.y
+    if (dy > 0 && dy > Math.abs(dx) * 1.2) setDragY(dy)
   }
   function onTouchEnd(e: React.TouchEvent) {
-    if (touchStart === null) return
-    const diff = touchStart - e.changedTouches[0].clientX
+    const start = touchStart.current
+    touchStart.current = null
+    if (!start) return
+    if (dragY > 0) {
+      if (dragY > 110) onClose()
+      setDragY(0)
+      return
+    }
+    const diff = start.x - e.changedTouches[0].clientX
     if (Math.abs(diff) > 48) {
       if (diff > 0) setIndex(i => Math.min(photos.length - 1, i + 1))
       else setIndex(i => Math.max(0, i - 1))
     }
-    setTouchStart(null)
+  }
+
+  async function saveToPhone() {
+    setMenuOpen(false)
+    if (!photo) return
+    try {
+      const res = await fetch(photo.url)
+      const blob = await res.blob()
+      const ext = isVideoMedia(photo.url, photo.mime_type) ? (photo.url.split(".").pop()?.split("?")[0] || "mov") : "jpg"
+      const file = new File([blob], `found-${photo.id.slice(0, 8)}.${ext}`, { type: blob.type || (ext === "jpg" ? "image/jpeg" : "video/quicktime") })
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return }
+      const link = document.createElement("a")
+      link.href = URL.createObjectURL(file)
+      link.download = file.name
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 4000)
+    } catch { /* Share sheet closed or not available. */ }
   }
 
   if (!photo) return null
 
   return (
     <div
-      style={{ position: "fixed", inset: 0, zIndex: 100, backgroundColor: "#000", display: "flex", flexDirection: "column", animation: "lrFadeIn 0.18s ease" }}
+      style={{ position: "fixed", inset: 0, zIndex: 100, backgroundColor: `rgba(0,0,0,${Math.max(0.25, 1 - dragY / 500)})`, display: "flex", flexDirection: "column", animation: "lrFadeIn 0.18s ease" }}
       onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
     >
-      {/* Top bar */}
+      {/* Top bar: back, when it was taken, more. Glass, like the iPhone Photos app. */}
       <div style={{
-        position: "absolute", top: 0, left: 0, right: 0, zIndex: 101,
-        padding: "max(env(safe-area-inset-top, 0px), 20px) 20px 0",
-        display: "flex", alignItems: "center", justifyContent: "space-between",
+        position: "absolute", top: 0, left: 0, right: 0, zIndex: 102,
+        padding: "max(env(safe-area-inset-top, 0px), 16px) 16px 0",
+        display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
+        opacity: dragY ? 0 : 1, transition: "opacity 0.15s ease",
       }}>
-        <div style={{
-          backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
-          backgroundColor: "rgba(0,0,0,0.38)", borderRadius: 100,
-          padding: "5px 13px",
-        }}>
-          <span style={{ ...TYPE.footnote, color: "rgba(255,255,255,0.75)", fontWeight: 600 }}>
-            {index + 1} of {photos.length}
-          </span>
-        </div>
-        <button onClick={onClose} style={{
-          width: 34, height: 34, borderRadius: "50%",
-          backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
-          backgroundColor: "rgba(0,0,0,0.38)", border: "none", cursor: "pointer",
-          display: "flex", alignItems: "center", justifyContent: "center",
-        }}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.5" strokeLinecap="round">
-            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
+        <button onClick={onClose} aria-label="Back to photos" style={GLASS_CIRCLE}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        {photo.created_at && (
+          <div style={{ ...GLASS_PILL, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", lineHeight: 1.15 }}>
+            <span style={{ color: "white", fontSize: 15, fontWeight: 700 }}>{lightroomDay(photo.created_at)}</span>
+            <span style={{ color: "rgba(255,255,255,0.72)", fontSize: 12, fontWeight: 500 }}>{lightroomTime(photo.created_at)}</span>
+          </div>
+        )}
+        <button onClick={() => setMenuOpen(open => !open)} aria-label="More" aria-expanded={menuOpen} style={GLASS_CIRCLE}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="white" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
         </button>
       </div>
 
-      {/* Media */}
-      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", overflow: "hidden" }}>
-        {isVideoMedia(photo.url, photo.mime_type) ? (
-          <video src={photo.url} controls playsInline style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", userSelect: "none" }} />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={photo.url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", userSelect: "none", pointerEvents: "none" }} />
-        )}
+      {menuOpen && (
+        <>
+          <div onClick={() => setMenuOpen(false)} style={{ position: "absolute", inset: 0, zIndex: 103 }} />
+          <div role="menu" style={{
+            position: "absolute", zIndex: 104, right: 16, top: "calc(max(env(safe-area-inset-top, 0px), 16px) + 54px)",
+            minWidth: 236, borderRadius: 18, overflow: "hidden",
+            backgroundColor: "rgba(38,40,39,0.72)", backdropFilter: "blur(28px) saturate(160%)", WebkitBackdropFilter: "blur(28px) saturate(160%)",
+            border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 18px 50px rgba(0,0,0,0.45)",
+          }}>
+            <LightroomMenuItem label="Save to my iPhone" onClick={saveToPhone} icon={<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" />} />
+            {onMove && albums && albums.length > 0 && (
+              <LightroomMenuItem label={`Move to a ${(albumLabel?.singular ?? "Project").toLowerCase()}`} onClick={() => { setMenuOpen(false); setMoveOpen(true) }} icon={<path d="M3 7h6l2 2h10v10H3zM12 13h6m0 0l-2.5-2.5M18 13l-2.5 2.5" />} />
+            )}
+            {isJobPhoto && onSetCover && !isCover && (
+              <LightroomMenuItem label={`Set as ${(albumLabel?.singular ?? "project").toLowerCase()} cover`} onClick={() => { setMenuOpen(false); onSetCover(photo) }} icon={<polygon points="12 3 14.8 8.6 21 9.5 16.5 13.9 17.6 20 12 17.1 6.4 20 7.5 13.9 3 9.5 9.2 8.6 12 3" />} />
+            )}
+            {onNoteSave && (
+              <LightroomMenuItem label={photo.note ? "Edit note" : "Add a note"} onClick={() => { setMenuOpen(false); setEditingNote(true) }} icon={<path d="M4 20h4L19 9l-4-4L4 16v4z" />} />
+            )}
+          </div>
+        </>
+      )}
 
-        {/* Invisible tap zones */}
-        {index > 0 && (
-          <button onClick={() => setIndex(i => i - 1)} aria-label="Previous"
-            style={{ position: "absolute", left: 0, top: "10%", bottom: "25%", width: "28%", background: "none", border: "none", cursor: "pointer" }} />
-        )}
-        {index < photos.length - 1 && (
-          <button onClick={() => setIndex(i => i + 1)} aria-label="Next"
-            style={{ position: "absolute", right: 0, top: "10%", bottom: "25%", width: "28%", background: "none", border: "none", cursor: "pointer" }} />
+      {moveOpen && onMove && albums && (
+        <>
+          <div onClick={() => setMoveOpen(false)} style={{ position: "absolute", inset: 0, zIndex: 105, backgroundColor: "rgba(0,0,0,0.45)" }} />
+          <div style={{
+            position: "absolute", zIndex: 106, left: 0, right: 0, bottom: 0, maxHeight: "60%", overflowY: "auto",
+            borderRadius: "22px 22px 0 0", padding: "10px 0 max(env(safe-area-inset-bottom, 0px), 18px)",
+            backgroundColor: "rgba(28,30,29,0.92)", backdropFilter: "blur(28px)", WebkitBackdropFilter: "blur(28px)",
+            borderTop: "1px solid rgba(255,255,255,0.1)",
+          }}>
+            <div style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.2)", margin: "0 auto 12px" }} />
+            <div style={{ padding: "0 20px 8px", color: "white", fontSize: 17, fontWeight: 700 }}>Move to a {(albumLabel?.singular ?? "Project").toLowerCase()}</div>
+            {albums.map(item => (
+              <button key={item.id} onClick={() => { setMoveOpen(false); onMove(photo, item.id) }} style={{
+                display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", padding: "14px 20px",
+                background: "none", border: "none", borderTop: "1px solid rgba(255,255,255,0.06)", color: "white", fontSize: 16, textAlign: "left", cursor: "pointer",
+              }}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{albumDisplayName(item)}</span>
+                {photo.album_id === item.id && <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+              </button>
+            ))}
+            {photo.album_id && (
+              <button onClick={() => { setMoveOpen(false); onMove(photo, null) }} style={{
+                display: "block", width: "100%", padding: "14px 20px", background: "none", border: "none", borderTop: "1px solid rgba(255,255,255,0.06)",
+                color: "rgba(255,255,255,0.6)", fontSize: 16, textAlign: "left", cursor: "pointer",
+              }}>Remove from {(albumLabel?.singular ?? "project").toLowerCase()}</button>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Media */}
+      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", overflow: "hidden",
+        transform: dragY ? `translateY(${dragY}px) scale(${Math.max(0.75, 1 - dragY / 900)})` : undefined,
+        transition: dragY ? "none" : "transform 0.22s cubic-bezier(.2,.9,.3,1)" }}>
+        {isVideoMedia(photo.url, photo.mime_type) ? (
+          <LightroomVideo key={photo.id} src={photo.url} poster={photo.poster_url} raised={Boolean(onNoteSave && (isJobPhoto || editingNote || photo.note))} />
+        ) : (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo.url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", userSelect: "none", pointerEvents: "none" }} />
+            {index > 0 && (
+              <button onClick={() => setIndex(i => i - 1)} aria-label="Previous"
+                style={{ position: "absolute", left: 0, top: "12%", bottom: "25%", width: "28%", background: "none", border: "none", cursor: "pointer" }} />
+            )}
+            {index < photos.length - 1 && (
+              <button onClick={() => setIndex(i => i + 1)} aria-label="Next"
+                style={{ position: "absolute", right: 0, top: "12%", bottom: "25%", width: "28%", background: "none", border: "none", cursor: "pointer" }} />
+            )}
+          </>
         )}
       </div>
 
@@ -1768,9 +1869,10 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
         background: "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.55) 55%, transparent 100%)",
         display: "flex", flexDirection: "column", gap: 14,
         padding: `56px 24px max(env(safe-area-inset-bottom, 0px), 36px)`,
+        opacity: dragY ? 0 : 1, transition: "opacity 0.15s ease",
       }}>
-        {/* Photo note - job photos only */}
-        {isJobPhoto && onNoteSave && (
+        {/* Photo note: always on job photos; on other photos once one is added */}
+        {onNoteSave && (isJobPhoto || editingNote || photo.note) && (
           editingNote ? (
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <input
@@ -1953,6 +2055,135 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
         )}
       </div>
     </div>
+  )
+}
+
+const GLASS_CIRCLE: React.CSSProperties = {
+  width: 44, height: 44, borderRadius: "50%", flexShrink: 0, border: "1px solid rgba(255,255,255,0.16)", cursor: "pointer", padding: 0,
+  backgroundColor: "rgba(40,42,41,0.42)", backdropFilter: "blur(20px) saturate(160%)", WebkitBackdropFilter: "blur(20px) saturate(160%)",
+  display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 18px rgba(0,0,0,0.25)",
+}
+const GLASS_PILL: React.CSSProperties = {
+  padding: "6px 18px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.16)",
+  backgroundColor: "rgba(40,42,41,0.42)", backdropFilter: "blur(20px) saturate(160%)", WebkitBackdropFilter: "blur(20px) saturate(160%)",
+  boxShadow: "0 4px 18px rgba(0,0,0,0.25)",
+}
+
+function lightroomDay(iso: string) {
+  const date = new Date(iso)
+  const today = new Date()
+  const yesterday = new Date(); yesterday.setDate(today.getDate() - 1)
+  if (date.toDateString() === today.toDateString()) return "Today"
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday"
+  return date.toLocaleDateString(undefined, { month: "long", day: "numeric", ...(date.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}) })
+}
+function lightroomTime(iso: string) {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+}
+
+function LightroomMenuItem({ label, onClick, icon }: { label: string; onClick: () => void; icon: React.ReactNode }) {
+  return (
+    <button role="menuitem" onClick={onClick} style={{
+      display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, width: "100%",
+      padding: "13px 16px", background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,0.08)",
+      color: "white", fontSize: 16, fontWeight: 500, textAlign: "left", cursor: "pointer",
+    }}>
+      <span>{label}</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
+    </button>
+  )
+}
+
+// Video in the full-screen view: Found's own glass player bar (play/pause, a timeline you
+// can drag, mute) just above the action buttons, like the iPhone Photos app.
+function LightroomVideo({ src, poster, raised }: { src: string; poster?: string | null; raised?: boolean }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const trackRef = useRef<HTMLDivElement | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [muted, setMuted] = useState(true)
+  const [time, setTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const scrubbing = useRef(false)
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    video.muted = true
+    void video.play().catch(() => setPlaying(false))
+  }, [src])
+
+  function toggle() {
+    const video = videoRef.current
+    if (!video) return
+    if (video.paused) void video.play().catch(() => {}); else video.pause()
+  }
+  function seekFrom(clientX: number) {
+    const video = videoRef.current, track = trackRef.current
+    if (!video || !track || !duration) return
+    const rect = track.getBoundingClientRect()
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
+    video.currentTime = ratio * duration
+    setTime(video.currentTime)
+  }
+  const format = (value: number) => {
+    const total = Math.max(0, Math.floor(value))
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`
+  }
+  const progress = duration ? Math.min(1, time / duration) : 0
+
+  return (
+    <>
+      <video
+        ref={videoRef}
+        src={src}
+        poster={poster ?? undefined}
+        playsInline
+        preload="auto"
+        onClick={toggle}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+        onLoadedMetadata={e => setDuration(e.currentTarget.duration || 0)}
+        onTimeUpdate={e => { if (!scrubbing.current) setTime(e.currentTarget.currentTime) }}
+        onVolumeChange={e => setMuted(e.currentTarget.muted)}
+        style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", userSelect: "none" }}
+      />
+      <div
+        onTouchStart={e => e.stopPropagation()}
+        onTouchEnd={e => e.stopPropagation()}
+        style={{
+          ...GLASS_PILL, position: "absolute", left: 16, right: 16, zIndex: 3,
+          bottom: `calc(max(env(safe-area-inset-bottom, 0px), 36px) + ${raised ? 150 : 112}px)`,
+          padding: "8px 14px", display: "flex", alignItems: "center", gap: 12,
+        }}>
+        <button onClick={toggle} aria-label={playing ? "Pause" : "Play"} style={{ width: 32, height: 32, border: "none", background: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          {playing
+            ? <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            : <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M7 4.5v15l12.5-7.5z"/></svg>}
+        </button>
+        <span style={{ color: "rgba(255,255,255,0.75)", fontSize: 12, fontVariantNumeric: "tabular-nums", minWidth: 32 }}>{format(time)}</span>
+        <div
+          ref={trackRef}
+          onPointerDown={e => { scrubbing.current = true; e.currentTarget.setPointerCapture(e.pointerId); seekFrom(e.clientX) }}
+          onPointerMove={e => { if (scrubbing.current) seekFrom(e.clientX) }}
+          onPointerUp={() => { scrubbing.current = false }}
+          onPointerCancel={() => { scrubbing.current = false }}
+          style={{ flex: 1, height: 28, display: "flex", alignItems: "center", cursor: "pointer", touchAction: "none" }}
+        >
+          <div style={{ position: "relative", width: "100%", height: 5, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.25)" }}>
+            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${progress * 100}%`, borderRadius: 3, backgroundColor: SIGNAL_GREEN }} />
+            <div style={{ position: "absolute", top: "50%", left: `${progress * 100}%`, width: 14, height: 14, marginLeft: -7, marginTop: -7, borderRadius: "50%", backgroundColor: "white", boxShadow: "0 1px 4px rgba(0,0,0,0.4)" }} />
+          </div>
+        </div>
+        <span style={{ color: "rgba(255,255,255,0.75)", fontSize: 12, fontVariantNumeric: "tabular-nums", minWidth: 32, textAlign: "right" }}>{format(duration)}</span>
+        <button onClick={() => { const video = videoRef.current; if (video) video.muted = !video.muted }} aria-label={muted ? "Turn sound on" : "Mute"} style={{ width: 32, height: 32, border: "none", background: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" fill="white" />
+            {muted ? <><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></> : <path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/>}
+          </svg>
+        </button>
+      </div>
+    </>
   )
 }
 
@@ -2917,10 +3148,12 @@ function PhotoCard({ photo, onView, onPlace, selectMode, selected, onToggleSelec
     }
   }
   function handlePointerDown(e: React.PointerEvent) {
+    if (!e.isPrimary) { clearLongPress(); return }
     if (selectMode || !onPlace) return
     longPressFired.current = false
     pointerStart.current = { x: e.clientX, y: e.clientY }
     longPressTimer.current = setTimeout(() => {
+      if (recentlyPinched()) return
       longPressFired.current = true
       onPlace(photo)
     }, 500)
@@ -2934,6 +3167,7 @@ function PhotoCard({ photo, onView, onPlace, selectMode, selected, onToggleSelec
 
   return (
     <div
+      data-photo-id={photo.id}
       style={{ position: "relative", aspectRatio: "1", overflow: "hidden", backgroundColor: "#151816" }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -2944,6 +3178,7 @@ function PhotoCard({ photo, onView, onPlace, selectMode, selected, onToggleSelec
       <button
         onClick={() => {
           if (longPressFired.current) { longPressFired.current = false; return }
+          if (recentlyPinched()) return
           selectMode ? onToggleSelect?.(photo.id) : onView(photo)
         }}
         aria-label={selectMode ? (isVideo ? "Select video" : "Select photo") : (isVideo ? "Open video" : "Open photo")}

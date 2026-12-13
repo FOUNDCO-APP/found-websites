@@ -1,3 +1,7 @@
+## December 13, 2026 — Live pinch and Apple-style full-screen photo
+
+- Pinch follows the fingers and springs to 1/3/5 across. Full-screen view: glass back arrow, date pill, ••• menu (save, move, cover, note), glass video player bar, swipe down to close. Not viewed on an iPhone.
+
 ## December 13, 2026 — No-signal saving for photos and videos (iPhone app)
 
 - Camera shots stay in the app's own folder until the cloud has them and upload with iPhone's background upload, even with the app closed. Recovered on next open; never uploaded twice. Needs an Xcode Cloud build; not tested on an iPhone.
