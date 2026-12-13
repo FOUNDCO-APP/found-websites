@@ -1,5 +1,8 @@
 ## [2026-12-12] Page names come from one list (naming rule)
 
+## [2026-12-13] Home has no FOUND branding
+Home belongs to the business: no FOUND wordmark and no repeated business name at the top, only the gear. The Found brand lives on the app icon and the opening screen. Approved by Shawn.
+
 ## [2026-12-13] Account page owns everything about you
 Approved by Shawn (mockup https://claude.ai/artifact/28gJf2EzPuRSsMQp9R3PLM). The gear opens a full-screen Account page, iPhone Settings style: this business first, then your other businesses, recently deleted, then your account. Business Info only shows the business you are in; another business (deleted or not) never appears inside it.
 

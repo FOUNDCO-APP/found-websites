@@ -1,4 +1,12 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Home top bar: gear only (approved by Shawn)
+
+- Shawn: does Home need FOUND branding at the top? Most apps show their brand on the icon and opening screen, not on every Home visit.
+- Approved: the FOUND wordmark and the repeated business name are removed from the top of Home (the greeting already says the business name). Only the gear stays, top right. The opening screen and app icon carry the brand.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: open Home: no FOUND logo or business name at the top, just the gear; tap it, Account opens.
+- Next (in progress): app icon options mockup before going public.
+
 ## December 13 — Gear opens a full-screen Account page (approved by Shawn)
 
 - Shawn's iPhone test of per-business delete: it worked (Audio Pro deleted, other 40 untouched, Restore brought it back), but Restore for Audio Pro showed inside Rosa's Business Info, which made no sense. The gear popup also mixed this business with account settings.

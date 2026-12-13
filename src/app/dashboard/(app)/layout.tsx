@@ -125,34 +125,18 @@ async function DashboardChrome({ children }: { children: React.ReactNode }) {
           boxShadow: "inset 0 2px 0 rgba(50,208,116,0.7)",
         }}>
           <div style={{
-            display: "flex", alignItems: "center", justifyContent: "space-between",
+            display: "flex", alignItems: "center", justifyContent: "flex-end",
             maxWidth: 760, margin: "0 auto",
-            padding: "14px 20px",
-            paddingTop: "max(env(safe-area-inset-top), 14px)",
+            minHeight: 44,
+            padding: "6px 14px",
+            paddingTop: "max(env(safe-area-inset-top), 6px)",
           }}>
-            {/* FOUND wordmark hidden on desktop; sidebar has it */}
-            <Link href="/" className="found-header-wordmark" style={{ textDecoration: "none" }}>
-              <FoundWordmark height={18} color="white" />
-            </Link>
-
-            {/* Company name + account menu. Business switching (when
-                relevant) and everything else account-level - Team, Business
-                Info, Billing, Sign Out - now lives behind this one icon
-                instead of a page-nav destination or a plain text link. */}
-            {company?.name && (
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span style={{
-                  fontSize: 12, fontWeight: 700,
-                  color: "rgba(255,255,255,0.75)",
-                  maxWidth: 150,
-                  overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                }}>
-                  {company.name}
-                </span>
-                {memberRole === "owner" && (
-                  <AccountMenu hasMultiple={hasMultiple} />
-                )}
-              </div>
+            {/* Home belongs to the business: no FOUND wordmark and no
+                repeated business name (the greeting already shows it). The
+                brand lives on the app icon and the opening screen. Only the
+                gear stays, top right. */}
+            {company?.name && memberRole === "owner" && (
+              <AccountMenu hasMultiple={hasMultiple} />
             )}
           </div>
         </header>
