@@ -923,14 +923,10 @@ final class FoundCameraViewController: UIViewController {
         }
         iconAngle = angle
         let turned: [UIView] = [flashButton, aspectButton, doneButton, flipButton, thumbnailButton] + zoomButtons
-        // Done is a wide pill: turned sideways it is taller than the top bar and
-        // would run off the top of the screen, so nudge it down by the overhang.
-        let sideways = abs(abs(angle) - .pi / 2) < 0.01
-        let done = doneButton.bounds.size
-        let doneDrop = sideways ? max(0, (done.width - done.height) / 2) + 4 : 0
+        // Every control turns in place around its own center, like Apple Camera.
+        // The top row sits low enough that the wide Done pill fits when sideways.
         UIView.animate(withDuration: 0.3) {
             turned.forEach { $0.transform = CGAffineTransform(rotationAngle: angle) }
-            self.doneButton.transform = CGAffineTransform(translationX: 0, y: doneDrop).rotated(by: angle)
         }
     }
 
@@ -1157,7 +1153,9 @@ final class FoundCameraViewController: UIViewController {
             previewView.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor),
 
             // Top controls float over the viewfinder with no band behind them.
-            topBar.topAnchor.constraint(equalTo: safe.topAnchor, constant: 4),
+            // 18pt down: room for the Done pill to turn sideways in place without
+            // reaching the top edge. Flash, 16:9 and Done share one center line.
+            topBar.topAnchor.constraint(equalTo: safe.topAnchor, constant: 18),
             topBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             topBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             topBar.heightAnchor.constraint(equalToConstant: 48),
