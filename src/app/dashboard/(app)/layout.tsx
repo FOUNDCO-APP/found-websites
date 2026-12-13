@@ -1,13 +1,12 @@
 import { requireDashboardAccess } from "@/lib/auth/getAuthUser"
 import HomeOnlyHeader from "@/components/dashboard/HomeOnlyHeader"
-import { getCompany, hasMultipleCompanies, isAdminOverrideActive, getCompanyRole } from "@/lib/dashboard/getCompany"
+import { getCompany, isAdminOverrideActive, getCompanyRole } from "@/lib/dashboard/getCompany"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { redirect } from "next/navigation"
 import DashboardNav from "@/components/dashboard/DashboardNav"
 import DashboardLaunchLoader from "@/components/dashboard/DashboardLaunchLoader"
 import UploadStatusProvider from "@/components/dashboard/UploadStatusProvider"
 import UploadStatusInline from "@/components/dashboard/UploadStatusInline"
-import AccountMenu from "@/components/dashboard/AccountMenu"
 import CustomerActivityTracker from "@/components/dashboard/CustomerActivityTracker"
 import InstallPrompt from "@/components/dashboard/InstallPrompt"
 import TabDataWarmup from "@/components/dashboard/TabDataWarmup"
@@ -18,7 +17,6 @@ import { exitAdminView } from "@/app/admin/businesses/actions"
 import { Suspense } from "react"
 
 import { BLACK } from "@/lib/dashboard/typography"
-import FoundWordmark from "@/components/FoundWordmark"
 
 export const metadata = { title: "Found" }
 export const dynamic = "force-dynamic"
@@ -28,29 +26,7 @@ function DashboardShellFallback() {
   return (
     <div style={{ minHeight: "100dvh", backgroundColor: BLACK, fontFamily: "var(--font-inter, system-ui, sans-serif)" }}>
       <HomeOnlyHeader>
-      <header className="found-dashboard-header" style={{
-        position: "sticky", top: 0, zIndex: 40,
-        backgroundColor: "rgba(8,10,9,0.92)",
-        backdropFilter: "blur(16px)",
-        WebkitBackdropFilter: "blur(16px)",
-        borderBottom: "1px solid rgba(255,255,255,0.06)",
-        boxShadow: "inset 0 2px 0 rgba(50,208,116,0.7)",
-      }}>
-        <div style={{
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          maxWidth: 760, margin: "0 auto",
-          padding: "14px 20px",
-          paddingTop: "max(env(safe-area-inset-top), 14px)",
-        }}>
-          <FoundWordmark height={18} color="white" />
-          <span style={{
-            width: 78,
-            height: 12,
-            borderRadius: 999,
-            backgroundColor: "rgba(255,255,255,0.08)",
-          }} />
-        </div>
-      </header>
+        <div aria-hidden className="found-dashboard-header" style={{ height: "env(safe-area-inset-top, 0px)" }} />
       </HomeOnlyHeader>
       <main style={{ maxWidth: 760, margin: "0 auto", padding: "28px 20px 120px" }}>
         <DashboardLaunchLoader compact />
@@ -71,9 +47,8 @@ async function DashboardChrome({ children }: { children: React.ReactNode }) {
   const user = await requireDashboardAccess()
   const admin = createAdminClient()
 
-  const [company, hasMultiple, adminKeyValid] = await Promise.all([
+  const [company, adminKeyValid] = await Promise.all([
     getCompany(user?.id ?? "", user?.email ?? ""),
-    user ? hasMultipleCompanies(user.id, user.email ?? "") : Promise.resolve(false),
     isAdminOverrideActive(),
   ])
 
@@ -115,31 +90,12 @@ async function DashboardChrome({ children }: { children: React.ReactNode }) {
       <div className="found-dashboard-main">
 
         {/* Header hidden on desktop; sidebar carries wordmark and company name */}
+        {/* Home has no top bar (Dec 13): the greeting starts at the top and
+            the gear sits on its line. Only a thin blur stays behind the clock
+            and battery so scrolled content never collides with them. */}
         <HomeOnlyHeader>
-        <header className="found-dashboard-header" style={{
-          position: "sticky", top: 0, zIndex: 40,
-          backgroundColor: "rgba(8,10,9,0.92)",
-          backdropFilter: "blur(16px)",
-          WebkitBackdropFilter: "blur(16px)",
-          borderBottom: "1px solid rgba(255,255,255,0.06)",
-          boxShadow: "inset 0 2px 0 rgba(50,208,116,0.7)",
-        }}>
-          <div style={{
-            display: "flex", alignItems: "center", justifyContent: "flex-end",
-            maxWidth: 760, margin: "0 auto",
-            minHeight: 44,
-            padding: "6px 14px",
-            paddingTop: "max(env(safe-area-inset-top), 6px)",
-          }}>
-            {/* Home belongs to the business: no FOUND wordmark and no
-                repeated business name (the greeting already shows it). The
-                brand lives on the app icon and the opening screen. Only the
-                gear stays, top right. */}
-            {company?.name && memberRole === "owner" && (
-              <AccountMenu hasMultiple={hasMultiple} />
-            )}
-          </div>
-        </header>
+          <div aria-hidden className="found-dashboard-header found-status-scrim" />
+          <div aria-hidden className="found-dashboard-header" style={{ height: "env(safe-area-inset-top, 0px)" }} />
         </HomeOnlyHeader>
 
 
@@ -199,6 +155,14 @@ async function DashboardChrome({ children }: { children: React.ReactNode }) {
       />
 
       <style>{`
+        .found-status-scrim {
+          position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+          height: env(safe-area-inset-top, 0px);
+          background-color: rgba(8,10,9,0.72);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          pointer-events: none;
+        }
         html.found-hide-app-header .found-dashboard-header {
           display: none !important;
         }

@@ -14,14 +14,14 @@ function GearIcon({ active }: { active?: boolean }) {
 // The gear opens the full-screen Account page (this business, your other
 // businesses, recently deleted, your login). It used to be a small popup
 // that mixed this business with account settings and had no room to grow.
-export default function AccountMenu(_props: { hasMultiple?: boolean }) {
+export default function AccountMenu({ size = 30 }: { hasMultiple?: boolean; size?: number }) {
   return (
     <Link
       href="/account"
       prefetch
       aria-label="Account and settings"
       style={{
-        width: 30, height: 30, borderRadius: 9, flexShrink: 0,
+        width: size, height: size, borderRadius: 9, flexShrink: 0,
         display: "flex", alignItems: "center", justifyContent: "center",
       }}
     >

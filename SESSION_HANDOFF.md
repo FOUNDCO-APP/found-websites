@@ -1,4 +1,12 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Home has no top bar; gear on the greeting line (approved by Shawn)
+
+- Shawn's iPhone check: with the logo gone, Home still had an empty bar just for the gear, so content still scrolled under a bar.
+- Team round (role views written by one assistant), approved: no bar on Home at all (Apple App Store pattern). The gear sits on the "Good morning." line, top right, and scrolls away with the page. The gear on More stays as the second way into Account. A thin blur sits only behind the clock/battery so scrolled text never collides with them.
+- Also removed the now-unused "has multiple businesses" lookup from every dashboard page load.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+- Shawn's test after merge: open Home: no bar; "Good morning." starts near the top with the gear on the same line. Scroll: the gear scrolls away, and the clock area stays clean. Tap the gear: Account opens.
+
 ## December 13 — New app icon: real FOUND logo on black (approved by Shawn)
 
 - Mockup with the real logo files: https://claude.ai/artifact/86PzhdzP1hh5AceMGVNCoA. Shawn chose the team pick: A, the real white FOUND wordmark on Found Black (A2 green was the runner-up; today's green F retired).
