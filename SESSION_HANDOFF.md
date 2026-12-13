@@ -1,4 +1,11 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — Camera: recording timer moves to the top when sideways (approved by Shawn)
+
+- Shawn's iPhone check: recording video sideways, the red timer stayed at the portrait top, unturned. Apple Camera turns it and puts it centered on the edge that is up.
+- Fixed in `mobile/ios/App/App/FoundCameraViewController.swift`: the timer turns with the phone and moves to the middle of the edge facing up (phone turned left: right edge; turned right: left edge). Upright stays top center. Same request sent to the Android session.
+- Merging starts an Xcode Cloud build. Swift not compiled here; not viewed on an iPhone.
+- Shawn's test after the build installs: record video with the phone turned left, then right. The timer reads level and sits at the top of the sideways picture, like Apple Camera.
+
 ## December 13 — "Coming soon" items hidden for App Store review (approved by Shawn)
 
 - Apple rejects apps that show unfinished features, so every "coming soon" item is removed from the app and the website. Both are kept on the TASKS backlog.

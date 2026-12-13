@@ -1,3 +1,7 @@
+## December 13, 2026 — Camera recording timer follows the phone sideways
+
+- iPhone camera: the video timer now turns with the phone and sits centered on the edge facing up when sideways (Apple Camera style). Needs an Xcode Cloud build; not viewed on an iPhone.
+
 ## December 12, 2026 - Google Play account, pricing decision
 
 ## December 13, 2026 — Coming-soon items hidden
