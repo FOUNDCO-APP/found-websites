@@ -59,8 +59,11 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
 }) {
   const reviewOnly = !!initialReviewCaptureId
   // Inside the FoundCo iPhone app, photos and video use the native camera; the website/PWA keep the web camera.
-  const [nativeSession, setNativeSession] = useState<"idle" | "open" | "finishing">(() => (!initialReviewCaptureId && isNativeCameraAvailable()) ? "open" : "idle")
+  // "review": the owner tapped the iPhone camera's thumbnail; the review screen shows what was just taken
+  // and its back arrow reopens the iPhone camera.
+  const [nativeSession, setNativeSession] = useState<"idle" | "open" | "finishing" | "review">(() => (!initialReviewCaptureId && isNativeCameraAvailable()) ? "open" : "idle")
   const nativeStarted = useRef(false)
+  const nativeWantsReview = useRef(false)
   const nativeReads = useRef(0)
   const takeNativeCaptureRef = useRef<((file: NativeCapturedFile, failure: string, tries?: number) => void) | null>(null)
   // iPhone camera files: kept until FoundCo's own copy is saved, so a failed read or save can be retried.
@@ -779,6 +782,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
           onVideo: video => takeNativeCapture(video, "A video couldn’t be saved. Try again."),
         })
         if (!mounted.current) return
+        nativeWantsReview.current = !!result.review
         // Older app builds hand video back to the web camera; newer builds record it natively.
         if (result.switchTo === "video") {
           applyMode("video")
@@ -857,6 +861,14 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     }
     if (!notSaved.length && !encoding.current) {
       unsaved.current.clear()
+      // Thumbnail tapped in the iPhone camera: show the newest capture from this session instead of closing.
+      const newest = nativeWantsReview.current ? capturesRef.current.findIndex(c => sessionIds.current.has(c.id)) : -1
+      nativeWantsReview.current = false
+      if (newest >= 0) {
+        setNativeSession("review")
+        selectReview(newest)
+        return
+      }
       handleClose()
       return
     }
@@ -868,6 +880,13 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
         ? "This iPhone is out of storage. Free up some space, then try again."
         : `This phone couldn’t save it. Tap Keep camera open, then tap the capture to try again. (Code: ${reason ?? "still-saving"})`)
   }
+
+  // Leaving the review screen (back arrow, or its last capture deleted) goes back to the iPhone camera.
+  useEffect(() => {
+    if (nativeSession !== "review" || reviewIndex !== null) return
+    nativeStarted.current = false
+    setNativeSession("open")
+  }, [nativeSession, reviewIndex])
 
   function handleClose() {
     if (recorderRef.current?.state === "recording") {
@@ -944,7 +963,7 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
       <canvas ref={canvasRef} style={{ display: "none" }} />
       {/* While FoundCo's own iPhone camera is open or saving, show plain black behind it,
           never the web camera's controls or frame. */}
-      {nativeSession !== "idle" && <div data-native-camera-cover role={nativeSession === "finishing" ? "status" : undefined} aria-hidden={nativeSession === "finishing" ? undefined : true} style={{ position: "absolute", inset: 0, zIndex: 100, backgroundColor: "#000", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, color: "white" }}>
+      {nativeSession !== "idle" && nativeSession !== "review" && <div data-native-camera-cover role={nativeSession === "finishing" ? "status" : undefined} aria-hidden={nativeSession === "finishing" ? undefined : true} style={{ position: "absolute", inset: 0, zIndex: 100, backgroundColor: "#000", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, color: "white" }}>
         {nativeSession === "finishing" && !closeNotice && <>{spinner}<span style={{ fontSize: "1rem", fontWeight: 600 }}>Saving…</span></>}
       </div>}
 
