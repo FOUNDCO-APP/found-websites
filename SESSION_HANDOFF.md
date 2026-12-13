@@ -1,4 +1,18 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 13 — No-signal saving for photos and videos (approved by Shawn)
+
+- Shawn: photos and videos must save on the iPhone no matter the signal and upload by themselves when signal returns, like iCloud, with no messages to the owner.
+- Before: the FoundCo camera wrote each shot to a temporary folder iPhone may clear, the web page copied it into its own storage, deleted the iPhone file, and uploaded only while the app was open.
+- Built (iPhone app + website):
+  1. The camera keeps every shot in the app's own folder (`Application Support/FoundCaptures`, not backed up to iCloud) with a small note of which business and job it belongs to. The file is deleted only after the cloud confirms it.
+  2. Uploads use iPhone's background upload (`FoundBackgroundUploader`, session `app.foundco.capture-uploads`), so they keep going in the background or after the app is closed. iPhone wakes the app when they finish (`AppDelegate`).
+  3. If the app is closed before an upload is recorded, the next time it opens the upload code checks storage first and records the photo. Anything still in the app's folder that the dashboard doesn't know about is picked back up on open (`UploadStatusProvider`).
+  4. Each shot keeps the ID it was taken with (from its file name), so a shot can never upload twice.
+  5. No status messages; shots show in Photos from the phone right away.
+- Website and the PWA: unchanged behavior (only the app's camera uses this). Older app builds keep the old path.
+- Verified: TypeScript and production build. Swift not compiled here (first compile is the Xcode Cloud build after merge). Not tested on an iPhone.
+- Shawn's test after the new app build installs: turn on Airplane Mode, take 3 photos and a short video in a job, close the app fully. Turn Airplane Mode off, wait a minute without opening FoundCo, then open it: all 4 are in the job. Also try taking shots, closing the app right away with signal on, and checking from the website on the computer that they arrived.
+
 ## December 13 — Photos grid like the iPhone Photos app (approved by Shawn)
 
 - Shawn's iPhone check after PR #64: better, but many photo tiles showed "Business photo ?" and most videos stayed green. Real cause, checked on Audio Pro's files: every file is fine in storage; the grid loaded each full 2 MB original into a small square and the iPhone ran out of room. Phone-made video stills were unreliable (1 of ~25 made).

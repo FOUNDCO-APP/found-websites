@@ -1,5 +1,6 @@
 import { createDashboardUploadSession, readDashboardUploadContext, type DashboardMediaUpload, type MediaUploadProgress } from "@/lib/uploadDashboardMedia"
 import type { ResumableMediaResumeInfo } from "@/lib/resumableMediaUpload"
+import { deleteNativeCapture, isNativeUploadAvailable, uploadNativeCapture } from "@/lib/nativeCamera"
 
 export type DeviceScope = { accountId: string; companyId: string; endpoint?: string }
 export type DeviceCapture = {
@@ -12,6 +13,9 @@ export type DeviceCapture = {
   leaseMode?: "web-lock" | "fallback"
   resumeInfo?: ResumableMediaResumeInfo | null
   uploadProgress?: MediaUploadProgress
+  // FoundCo iPhone app: the original stays in the app's own folder until the cloud has it,
+  // and is sent with iPhone's background upload (keeps going when the app is closed).
+  nativePath?: string
 }
 
 const DATABASE = "found-device-captures-v1"
@@ -578,6 +582,9 @@ function createQueue(scope: DeviceScope) {
     const session = createDashboardUploadSession(row.blob, { uploadId: row.id, accountId: scope.accountId,
       companyId: scope.companyId, endpoint: scope.endpoint, fileName: row.fileName, albumId: row.albumId,
       resumable: true, previousResumeInfo: row.resumeInfo,
+      nativeUpload: row.nativePath && isNativeUploadAvailable()
+        ? (signedUrl: string, contentType: string) => uploadNativeCapture(row.nativePath!, signedUrl, contentType)
+        : undefined,
       onResumeInfo: async info => {
         // Only persist a new resume identity, never a token or every byte event.
         // This closure belongs to this attempt and its durable lease.
@@ -607,6 +614,7 @@ function createQueue(scope: DeviceScope) {
       // reconcilable durable record, never a second cloud upload identity.
       let cleaned = true
       try { await remove(scope, row.id) } catch { cleaned = false }
+      if (row.nativePath) void deleteNativeCapture({ path: row.nativePath })
       if (signedOut || generation !== attemptGeneration) {
         cache.delete(row.id); sessions.delete(row.id); broadcast(); return
       }
@@ -776,10 +784,11 @@ function createQueue(scope: DeviceScope) {
         document.removeEventListener("visibilitychange", wake); window.removeEventListener("found:signing-out", signingOut)
       }
     },
-    async enqueue(blob: Blob, options: { fileName: string; albumId?: string | null; id?: string }) {
+    async enqueue(blob: Blob, options: { fileName: string; albumId?: string | null; id?: string; nativePath?: string }) {
       const row: DeviceCapture = { id: options.id ?? crypto.randomUUID(), accountId: scope.accountId, companyId: scope.companyId,
         blob, fileName: options.fileName, mimeType: blob.type, albumId: options.albumId ?? null, createdAt: Date.now(),
-        localSaved: true, state: "saved", attempts: 0, firstAttemptAt: null, nextAttemptAt: 0 }
+        localSaved: true, state: "saved", attempts: 0, firstAttemptAt: null, nextAttemptAt: 0,
+        ...(options.nativePath ? { nativePath: options.nativePath } : {}) }
       try {
         await persist(row, true)
       } catch (caught) {
@@ -815,7 +824,10 @@ function createQueue(scope: DeviceScope) {
       await withLock(id, async () => {
         await remove(scope, id); cache.delete(id); sessions.delete(id); emit(); broadcast()
       })
+      if (row.nativePath) void deleteNativeCapture({ path: row.nativePath })
     },
+    /** Native files this queue still holds (so launch recovery doesn't add them twice). */
+    nativePaths() { return new Set([...cache.values()].map(row => row.nativePath).filter((p): p is string => !!p)) },
     releaseUploaded() { for (const [id, row] of cache) if (row.state === "uploaded") cache.delete(id); emit() },
   }
 }

@@ -8,7 +8,7 @@ import { createCameraProfileGuard, createProfiledRecorder, recordingMime, record
 import { verifyCameraOrientation, verifyRecordedOrientation, type OrientationResult } from "@/lib/cameraOrientation"
 import { CAMERA_ZOOM_LEVELS, supportsHardwareZoom, appliedZoomMatches, readZoomState, type CameraZoomLevel } from "@/lib/cameraZoom"
 import { useUploadStatus, getUploadAttentionLabel, getQueueErrorLabel } from "@/components/dashboard/UploadStatusProvider"
-import { isNativeCameraAvailable, openNativeCamera, readNativeCapture, deleteNativeCapture, type NativeCapturedFile } from "@/lib/nativeCamera"
+import { isNativeCameraAvailable, openNativeCamera, readNativeCapture, deleteNativeCapture, nativeCaptureId, type NativeCapturedFile } from "@/lib/nativeCamera"
 
 type AspectRatio = "16:9" | "4:3" | "1:1"
 type CameraMode = "photo" | "video"
@@ -296,9 +296,12 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     entry.saving = true
     updateCaptures(list => list.map(c => c.id === id ? { ...c, state: "saving", uploading: false } : c))
     try {
-      const row = await queue.enqueue(entry.blob, { id, fileName: entry.fileName, albumId: entry.albumId })
       const nativeFile = nativeFiles.current.get(id)
-      if (nativeFile) { nativeFiles.current.delete(id); void deleteNativeCapture(nativeFile) }
+      // Newer app builds keep the original in the app's own folder until the cloud has it;
+      // the queue deletes it then. Older builds use a temporary file that can go now.
+      const keepNative = !!nativeFile?.durable
+      const row = await queue.enqueue(entry.blob, { id, fileName: entry.fileName, albumId: entry.albumId, ...(keepNative ? { nativePath: nativeFile!.path } : {}) })
+      if (nativeFile) { nativeFiles.current.delete(id); if (!keepNative) void deleteNativeCapture(nativeFile) }
       if (mounted.current) applyQueueRow(row)
     } catch (caught) {
       const diagnostic = (caught as { diagnostic?: { category?: string; operation?: string; errorName?: string } } | null)?.diagnostic
@@ -329,9 +332,9 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     finally { retrying.current.delete(id) }
   }
 
-  function retainCapture(blob: Blob, fileName: string) {
+  function retainCapture(blob: Blob, fileName: string, knownId?: string | null) {
     if (!mounted.current) return
-    const id = crypto.randomUUID()
+    const id = knownId ?? crypto.randomUUID()
     sessionIds.current.add(id)
     createdHere.current.add(fileName)
     const previewUrl = URL.createObjectURL(blob)
@@ -764,7 +767,8 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
         .then(blob => {
           if (!mounted.current) return
           // The temporary iPhone file is removed only after FoundCo's own copy is saved.
-          const id = retainCapture(blob, file.fileName)
+          // The app names each capture with its own ID; keeping it means a capture can never upload twice.
+          const id = retainCapture(blob, file.fileName, nativeCaptureId(file.fileName))
           if (id) nativeFiles.current.set(id, file)
         })
         // A capture that couldn't be handed over keeps its iPhone copy and is read again after the camera closes.
@@ -777,7 +781,9 @@ export default function CameraSheet({ onClose, onUploaded, pendingAlbumId, initi
     }
     ;(async () => {
       try {
-        const result = await openNativeCamera({ destinationLabel, videoCodec: "h264" }, {
+        const result = await openNativeCamera({ destinationLabel, videoCodec: "h264",
+          companyId: uploadStatusRef.current.companyId ?? undefined, accountId: uploadStatusRef.current.accountId ?? undefined,
+          albumId: albumRef.current }, {
           onPhoto: photo => takeNativeCapture(photo, "A photo couldn’t be saved. Try again."),
           onVideo: video => takeNativeCapture(video, "A video couldn’t be saved. Try again."),
         })

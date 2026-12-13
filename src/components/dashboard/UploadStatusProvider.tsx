@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { getDeviceUploadQueue, type DeviceCapture } from "@/lib/deviceUploadQueue"
 import { reportMediaStorageDiagnostic } from "@/lib/mediaStorageDiagnostics"
 import { reportMediaUploadDiagnostic } from "@/lib/mediaUploadDiagnostics"
+import { listNativeCaptures, nativeCaptureId, readNativeCapture } from "@/lib/nativeCamera"
 
 export function getUploadAttentionLabel(category?: string): string {
   if (category === "integrity") return "Couldn’t read this capture."
@@ -74,6 +75,37 @@ export default function UploadStatusProvider({ children, companyId = null, accou
   const deviceQueue = binding?.controller ?? null
   const queueRows = binding?.rows ?? []
   const queueReady = binding?.ready ?? false
+
+  // FoundCo iPhone app: photos and videos still in the app's own folder (taken with no signal,
+  // or the app was closed before they reached the cloud) are picked back up and sent quietly.
+  // Each keeps the ID it was taken with, so nothing can upload twice.
+  const recovering = useRef(false)
+  useEffect(() => {
+    if (!deviceQueue || !queueReady || !accountId || !companyId) return
+    const queue = deviceQueue
+    let alive = true
+    async function recover() {
+      if (recovering.current || cameraCountRef.current) return
+      recovering.current = true
+      try {
+        const files = await listNativeCaptures()
+        const held = queue.nativePaths()
+        for (const file of files) {
+          if (!alive || cameraCountRef.current) break
+          if (!file.durable || file.companyId !== companyId || file.accountId !== accountId || held.has(file.path)) continue
+          if (file.createdAt && Date.now() - file.createdAt < 2 * 60_000) continue
+          try {
+            const blob = await readNativeCapture(file)
+            await queue.enqueue(blob, { id: nativeCaptureId(file.fileName) ?? undefined, fileName: file.fileName, albumId: file.albumId ?? null, nativePath: file.path })
+          } catch { /* Already queued or unreadable right now: try again next time. */ }
+        }
+      } finally { recovering.current = false }
+    }
+    void recover()
+    const onVisible = () => { if (document.visibilityState === "visible") void recover() }
+    document.addEventListener("visibilitychange", onVisible)
+    return () => { alive = false; document.removeEventListener("visibilitychange", onVisible) }
+  }, [deviceQueue, queueReady, accountId, companyId])
   const queueError = binding?.error ?? null
   const registerCameraPresentation = useCallback(() => {
     cameraCountRef.current++
