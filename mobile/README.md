@@ -85,6 +85,8 @@ GitHub > Actions > **Android app** > Run workflow. Each build also starts the ap
 checks the opening screen, the dashboard, the offline page and the camera (a test copy opens the camera directly
 on the emulator's simulated camera, takes a photo and a short video, and closes; screenshots are attached to the run).
 The test switch exists only in that test copy, never in the Google Play file.
+When the emulator check passes, that test copy is also attached as `FoundCo-android-test-<number>` (an .apk) for
+browser phones such as Appetize.io or BrowserStack. It is debug-signed: never upload it to Google Play.
 
 1. Open the finished run in GitHub > Actions > Android app.
 2. Under **Artifacts**, download `FoundCo-android-<number>` and unzip it: `FoundCo-android-<number>.aab`.

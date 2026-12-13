@@ -118,6 +118,15 @@ jobs:
           # Default emulator options plus a simulated camera on both sides, for the camera check.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           script: bash .github/scripts/android-emulator-check.sh mobile/android/app/build/outputs/apk/release/app-release.apk
+      # Test copy for browser phones (Appetize, BrowserStack). Only kept when the emulator check passes.
+      # Debug-signed: it can't be uploaded to Google Play or installed over the Play Store version.
+      - name: Name the test copy
+        run: cp mobile/android/app/build/outputs/apk/release/app-release.apk "FoundCo-android-test-${{ github.run_number }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FoundCo-android-test-${{ github.run_number }}
+          path: FoundCo-android-test-${{ github.run_number }}.apk
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()
         with:
