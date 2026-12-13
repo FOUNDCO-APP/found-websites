@@ -31,11 +31,31 @@ export default function ActivationBanner({
     return () => document.documentElement.classList.remove("found-not-live")
   }, [])
 
+  // Sit exactly on top of the real dock. Its height varies a few points by
+  // device (safe area, text size), and a guessed number let the dock cover
+  // the strip's bottom edge, so the row looked low (Shawn, Dec 13).
+  const [dockTop, setDockTop] = useState<number | null>(null)
+  useEffect(() => {
+    if (dockHidden) { setDockTop(null); return }
+    const nav = document.querySelector<HTMLElement>(".found-mobile-nav")
+    if (!nav) return
+    const update = () => {
+      const visible = getComputedStyle(nav).display !== "none"
+      setDockTop(visible ? nav.getBoundingClientRect().height : null)
+    }
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(nav)
+    window.addEventListener("resize", update)
+    return () => { ro.disconnect(); window.removeEventListener("resize", update) }
+  }, [dockHidden])
+
   return (
     <>
       <div
         className={`found-not-live-strip found-glass${dockHidden ? " is-edge" : ""}`}
         role="status"
+        style={dockTop != null ? { bottom: dockTop } : undefined}
       >
         <div style={{
           maxWidth: 720, margin: "0 auto", height: "100%",
