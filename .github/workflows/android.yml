@@ -114,6 +114,8 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
+          # A real phone shape (1080x2400, like Appetize's Pixel 7), so the camera layout check is meaningful.
+          profile: pixel_7
           disable-animations: false
           # Default emulator options plus a simulated camera on both sides, for the camera check.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
