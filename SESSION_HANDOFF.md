@@ -5,6 +5,7 @@
 - Cause: the camera read left/right backwards from the motion sensor (gravity x sign flipped). The same reading sets how sideways photos/videos are stored, so they may have saved upside down too.
 - Fixed in `mobile/ios/App/App/FoundCameraViewController.swift`: correct left/right reading; flash, 16:9, Done, zoom numbers, thumbnail and flip all turn upright with the phone (Apple Camera style; VIDEO | PHOTO stays flat); every camera yellow is now Apple's #FFD60A; Done is white on a dark see-through pill.
 - Blackmagic-style landscape re-layout logged for later (TASKS).
+- Follow-up (Shawn's iPhone check: controls upright sideways, but the turned Done pill ran off the top edge): Done now drops down by its overhang when sideways so the whole pill stays on screen. Needs another app build.
 - Merging starts an Xcode Cloud build. Swift not compiled here; not viewed on an iPhone.
 - Shawn's test after the build installs: turn the phone left and right: all small controls read upright. Take a sideways photo and video, check they play the right way up in Photos/the job. Done is easy to read on a bright wall.
 
