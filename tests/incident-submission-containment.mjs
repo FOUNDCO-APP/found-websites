@@ -33,6 +33,7 @@ for (const [key, value] of Object.entries({
 function submissionFixture({ company = tenant, existingContact = false, spam = false } = {}) {
   const writes = []
   const emails = []
+  const alerts = []
   const database = {
     from(table) {
       const filters = {}
@@ -75,6 +76,8 @@ function submissionFixture({ company = tenant, existingContact = false, spam = f
     } }) },
     'next/headers': { headers: async () => new Headers() },
     '@/lib/emailLog': { sendTrackedEmail: async (email) => { emails.push(email) } },
+    'next/server': { after: (task) => { alerts.push(task) } },
+    '@/lib/server/pushNotifications': { notifyBusinessOwners: async () => {} },
     '@/lib/emailBuilders': {
       buildLeadEmail: () => '', buildAutoReplyEmail: () => '',
       buildReservationEmail: () => '', buildReservationAutoReply: () => '',
@@ -85,7 +88,7 @@ function submissionFixture({ company = tenant, existingContact = false, spam = f
     '@/lib/security/rateLimit': { checkPublicRateLimit: () => ({ allowed: true }) },
     '@/lib/security/spamGuard': { checkLeadSpam: () => ({ isSpam: spam }) },
   })
-  return { actions, writes, emails }
+  return { actions, writes, emails, alerts }
 }
 
 for (const action of ['submitLead', 'submitReservation']) {
@@ -93,6 +96,7 @@ for (const action of ['submitLead', 'submitReservation']) {
   assert.equal((await fresh.actions[action](null, form)).success, true)
   assert.deepEqual(fresh.writes.map(({ table }) => table), ['leads', 'contacts'])
   assert.equal(fresh.emails.length, 2)
+  assert.equal(fresh.alerts.length, 1)
 
   const duplicate = submissionFixture({ existingContact: true })
   assert.equal((await duplicate.actions[action](null, form)).success, true)
@@ -103,6 +107,7 @@ for (const action of ['submitLead', 'submitReservation']) {
   assert.equal(flagged.writes.length, 1)
   assert.equal(flagged.writes[0].record.status, 'spam')
   assert.equal(flagged.emails.length, 0)
+  assert.equal(flagged.alerts.length, 0)
 
   for (const override of [{ is_test: true }, { account_kind: 'test' }, { active: false }, { retired_at: '2026-12-05' }]) {
     const blocked = submissionFixture({ company: { ...tenant, ...override } })

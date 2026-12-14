@@ -2,6 +2,10 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 14, 2026 — New-lead push notifications
+
+- Native FoundPush plugin + APNs sender + `push_devices` table. Alerts for new leads, reservations, bookings and paid orders; tapping opens the right page. Needs an Apple push key in Vercel and a new app build.
+
 ## December 14, 2026 — Face ID / Touch ID sign-in
 
 - Login screen in the FoundCo app offers Face ID / Touch ID after a password sign-in, then signs in with it automatically next time. Credentials live in the iPhone Keychain behind biometrics (`src/lib/nativeBiometric.ts`). Website/PWA unchanged.

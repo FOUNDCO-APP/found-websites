@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { headers } from "next/headers"
 import { sendTrackedEmail } from "@/lib/emailLog"
+import { after } from "next/server"
+import { notifyBusinessOwners } from "@/lib/server/pushNotifications"
 import {
   buildLeadEmail,
   buildAutoReplyEmail,
@@ -75,6 +77,12 @@ export async function submitReservation(_: unknown, formData: FormData) {
   }
 
   if (spamCheck.isSpam) return { success: true }
+
+  after(() => notifyBusinessOwners(companyId, {
+    title: company.name || "New reservation",
+    body: `New reservation request from ${name}${partySize ? `, party of ${partySize}` : ""}`,
+    path: "/leads",
+  }))
 
   const replyUrl = `https://foundco.app/reply/${replyToken}`
   const [hour, minute] = time.split(":")
@@ -206,6 +214,14 @@ export async function submitLead(_: unknown, formData: FormData) {
   }
 
   if (spamCheck.isSpam) return { success: true }
+
+  if (company) {
+    after(() => notifyBusinessOwners(companyId, {
+      title: company.name || "New lead",
+      body: `New request from ${name}${service ? `: ${service}` : ""}`,
+      path: "/leads",
+    }))
+  }
 
   const replyUrl = `https://foundco.app/reply/${replyToken}`
 

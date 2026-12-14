@@ -15,6 +15,7 @@
   },
   "ios": {
     "contentInset": "never",
-    "scrollEnabled": true
+    "scrollEnabled": true,
+    "handleApplicationNotifications": false
   }
 }
