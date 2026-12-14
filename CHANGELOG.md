@@ -4,6 +4,11 @@
 
 
 
+
+## December 14, 2026 - Pinch blend follows the fingers
+
+- `FoundPhotoGrid.swift`: reverted the per-square glide (build 117, felt worse); restored build 116's whole-grid zoom with the size crossfade driven by pinch distance instead of time. Settle completions are tokened so they can't cancel a new pinch.
+
 ## December 14, 2026 - Pinch glides between sizes
 
 - `FoundPhotoGrid.swift`: replaced the snapshot crossfade with a per-square glide (layout morph from on-screen positions to the new size, driven by a 120 fps display link). Fixes the double image Shawn saw mid-pinch.
