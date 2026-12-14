@@ -1,3 +1,7 @@
+## December 14, 2026 — Pinch rebuilt on Apple's transition layout
+
+- Photos grid pinch now uses UICollectionViewTransitionLayout (Apple's public tool for an interactive grid resize): squares move and resize with the fingers, no fading second grid. Swift not compiled here; not viewed on an iPhone.
+
 ## December 13, 2026 — Photos motion like iPhone Photos
 
 - Swipe between photos follows the thumb; swipe down flies the photo back into its grid square (and opening grows out of it); pinch glides through 1/2/3/4/5/7 across; iPhone-size top buttons. Not viewed on an iPhone.

@@ -1,4 +1,12 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Pinch rebuilt on Apple's own tool (Shawn's recording of build 118)
+
+- Shawn's recording: zooming toward the fingers works, but mid-pinch two grids show on top of each other (the fade between sizes). He asked whether we truly do what Apple does and use Apple's tool correctly.
+- Engineering answer (role views by one assistant): Apple doesn't publish how Photos does it (an Apple support engineer said so on Apple's developer forums). The public tool Apple names for this is the collection view's interactive transition layout (UICollectionViewTransitionLayout). We weren't using it; we used a whole-screen zoom plus a fading picture of the old grid, which is what made the double image.
+- Rebuilt (`FoundPhotoGrid.swift`, approved by Shawn): the pinch drives Apple's transition layout between two sizes at a time (1, 2, 3, 4, 5, 7, 9, 13 across). Every square moves and resizes with the fingers, one grid only. Passing a size lands on it and starts the next; going back reverses. Letting go finishes (past halfway or a quick flick) or goes back, with UIKit's own animation, and the photo under the fingers stays put. No fading picture, no whole-screen zoom. New photos arriving mid-pinch wait until it ends.
+- Watch for: a very fast pinch through several sizes may feel like small steps, because UIKit lands each size before the next starts.
+- Needs a new app build after merge. Swift not compiled here. Not viewed on an iPhone.
+
 ## December 14 — Pinch: back to build 116, blend follows the fingers (Shawn's recording of build 117)
 
 - Shawn: build 117 (squares sliding) felt worse than 116. His recording compared ours with Apple Photos: in ours the squares flew apart with black between them; Apple zooms the whole screen toward the fingers and, mid-pinch, shows the two sizes blended, with the blend following the fingers.
