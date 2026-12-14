@@ -18,6 +18,7 @@ import { formatPhoneDisplay } from "@/lib/formatPhone"
 import VideoPreviewTile from "@/components/dashboard/VideoPreviewTile"
 import { getFeaturedUpdateDraft, isGenericFeaturedCopy, isStarterFeaturedTitle, isLastResortFeaturedTitle } from "@/lib/featuredUpdate"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
+import { tapLight, tickSelection } from "@/lib/nativeHaptics"
 import { getAvailablePrimaryActions, getSiteCTAs } from "@/lib/industryCTAs"
 import { getEffectiveAddons, ALL_ADDONS } from "@/lib/featureAccess"
 import SiteFeatureVisibilityPanel from "@/components/dashboard/SiteFeatureVisibilityPanel"
@@ -30,7 +31,7 @@ import { ANNOUNCEMENT_PHOTO_HREF, isHighlightPhotoHref, resolveHighlightHref } f
 import { publishAnnouncementPhoto } from "./highlightActions"
 
 type Config = Record<string, unknown>
-type Photo = { id: string; url: string; website_section: string | null; in_gallery?: boolean; media_type?: "photo" | "video"; mime_type?: string | null; poster_url?: string | null; thumb_url?: string | null; album_id?: string | null }
+type Photo = { id: string; url: string; website_section: string | null; in_gallery?: boolean; media_type?: "photo" | "video"; mime_type?: string | null; poster_url?: string | null; thumb_url?: string | null; album_id?: string | null; for_social?: boolean | null; created_at?: string | null }
 type Section = "hero" | "about" | "services" | "tagline"
 type PhotoSlot = SitePhotoSlot
 type AnnouncementStyle = "default" | "light" | "dark" | "accent" | "image" | "artwork"
@@ -874,6 +875,26 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         flashSaveError("Couldn't update that photo. Try again.")
       } else {
         flashSaveNotice(include ? getPhotoSlotSaveNotice("gallery") : getPhotoSlotSaveNotice("gallery", "removed"), getPhotoSlotPublicUrl("gallery"))
+      }
+    })
+  }
+
+  // Adding several photos at once saves them together and shows ONE
+  // confirmation, not one per photo.
+  function handleAddManyToGallery(ids: string[]) {
+    if (!ids.length) return
+    const previousPhotos = localPhotos
+    const idSet = new Set(ids)
+    setLocalPhotos(prev => prev.map(p => idSet.has(p.id) ? { ...p, in_gallery: true } : p))
+    startTransition(async () => {
+      const results = await runSiteEditorAction("add_gallery_photos", () => Promise.all(ids.map(id => toggleGalleryPhoto(id, true))), () => setLocalPhotos(previousPhotos), "Couldn't add those photos. Try again.")
+      if (!results) return
+      const failed = new Set(ids.filter((_, i) => results[i] && "error" in (results[i] as object)))
+      if (failed.size) {
+        setLocalPhotos(prev => prev.map(p => failed.has(p.id) ? { ...p, in_gallery: false } : p))
+        flashSaveError(failed.size === ids.length ? "Couldn't add those photos. Try again." : `${ids.length - failed.size} added. ${failed.size} didn't save, try those again.`)
+      } else {
+        flashSaveNotice(`${ids.length} photo${ids.length === 1 ? " is" : "s are"} now on your website.`, getPhotoSlotPublicUrl("gallery"))
       }
     })
   }
@@ -1866,9 +1887,35 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       </>
       )}
 
-      {view === "galleryPicker" && (
+      {view === "galleryPicker" && (() => {
+        const favIds = galleryEligible.filter(p => p.for_social).map(p => p.id)
+        const allPicked = galleryEligible.length > 0 && pickedForGallery.length === galleryEligible.length
+        const favsPicked = favIds.length > 0 && favIds.length === pickedForGallery.length && favIds.every(id => pickedForGallery.includes(id))
+        const anyPicked = pickedForGallery.length > 0
+        const now = Date.now()
+        const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0)
+        const groupOf = (p: Photo) => {
+          const t = p.created_at ? new Date(p.created_at).getTime() : 0
+          if (t >= dayStart.getTime()) return "Today"
+          if (t >= now - 7 * 86400000) return "This week"
+          if (t >= now - 31 * 86400000) return "This month"
+          return "Earlier"
+        }
+        const groups: { label: string; photos: Photo[] }[] = []
+        for (const p of galleryEligible) {
+          const label = groupOf(p)
+          const g = groups.find(x => x.label === label)
+          if (g) g.photos.push(p); else groups.push({ label, photos: [p] })
+        }
+        const chip = (active: boolean) => ({ minHeight: 36, padding: "0 14px", borderRadius: 999, border: `1px solid ${active ? GREEN : "rgba(255,255,255,0.16)"}`, backgroundColor: active ? `${GREEN}22` : "rgba(255,255,255,0.05)", color: active ? GREEN : "white", fontSize: 14, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", whiteSpace: "nowrap" as const, transition: "all 160ms ease" })
+        const toggle = (id: string) => {
+          tickSelection()
+          setPickedForGallery(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+        }
+        return (
       <>
       <BackHeader label="Choose photos" onBack={() => setView("photos")} />
+      <style>{`@keyframes foundCheckPop{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.18);opacity:1}100%{transform:scale(1)}}`}</style>
       <div style={{ padding: "16px 20px 0" }}>
         {galleryEligible.length === 0 ? (
           <p style={{ margin: "8px 0 0", ...TYPE.subhead, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.5 }}>
@@ -1877,33 +1924,60 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         ) : (
           <>
             <p style={{ margin: "0 0 12px", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.5 }}>{galleryPhotos.length < OWN_GALLERY_GOAL ? `Tap the photos of your work you want customers to see. Pick at least ${OWN_GALLERY_GOAL - galleryPhotos.length} and the example pictures Found put on your Gallery go away.` : "Tap as many as you like. Newest photos are first."}</p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4 }}>
-              {galleryEligible.map(p => {
-                const selected = pickedForGallery.includes(p.id)
-                return (
-                  <button key={p.id} onClick={() => setPickedForGallery(prev => selected ? prev.filter(id => id !== p.id) : [...prev, p.id])} aria-pressed={selected} style={{ position: "relative", padding: 0, border: "none", borderRadius: 10, overflow: "hidden", aspectRatio: "1", cursor: "pointer", backgroundColor: "#161B18" }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={(isVideoMedia(p.url) ? p.poster_url : p.url) || p.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                    {selected && <span style={{ position: "absolute", inset: 0, border: `3px solid ${GREEN}`, borderRadius: 10 }} />}
-                    <span style={{ position: "absolute", top: 6, right: 6, width: 26, height: 26, borderRadius: "50%", border: `2px solid ${selected ? GREEN : "white"}`, backgroundColor: selected ? GREEN : "rgba(0,0,0,0.25)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      {selected && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={BLACK} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>}
-                    </span>
-                  </button>
-                )
-              })}
+            <div style={{ display: "flex", gap: 8, marginBottom: 6, overflowX: "auto" as const, paddingBottom: 4 }}>
+              <button type="button" onClick={() => { tapLight(); setPickedForGallery(allPicked ? [] : galleryEligible.map(p => p.id)) }} style={chip(allPicked)}>
+                {allPicked ? "Clear" : `Select all · ${galleryEligible.length}`}
+              </button>
+              {favIds.length > 0 && (
+                <button type="button" onClick={() => { tapLight(); setPickedForGallery(favsPicked ? [] : favIds) }} style={chip(favsPicked)}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill={favsPicked ? GREEN : "white"} aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.4 2.6.8-1.4 2.3-2.6 4.4-2.6 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>
+                  My favorites · {favIds.length}
+                </button>
+              )}
+              {anyPicked && !allPicked && (
+                <button type="button" onClick={() => { tapLight(); setPickedForGallery([]) }} style={chip(false)}>Clear</button>
+              )}
             </div>
+            {groups.map(g => (
+              <div key={g.label}>
+                <div style={{ margin: "14px 0 8px", fontSize: 13, fontWeight: 700, letterSpacing: "0.02em", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{g.label}</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4 }}>
+                  {g.photos.map(p => {
+                    const selected = pickedForGallery.includes(p.id)
+                    const order = pickedForGallery.indexOf(p.id) + 1
+                    return (
+                      <button key={p.id} onClick={() => toggle(p.id)} aria-pressed={selected} style={{ position: "relative", padding: 0, border: "none", borderRadius: 10, overflow: "hidden", aspectRatio: "1", cursor: "pointer", backgroundColor: "#161B18", transform: selected ? "scale(0.94)" : "scale(1)", transition: "transform 180ms cubic-bezier(.2,.8,.2,1), opacity 180ms ease", opacity: anyPicked && !selected ? 0.55 : 1 }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={(isVideoMedia(p.url) ? p.poster_url : p.thumb_url || p.url) || p.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                        {selected && <span style={{ position: "absolute", inset: 0, border: `3px solid ${GREEN}`, borderRadius: 10 }} />}
+                        {p.for_social && (
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="white" aria-label="Favorite" style={{ position: "absolute", left: 7, bottom: 7, filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.6))" }}><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.4 2.6.8-1.4 2.3-2.6 4.4-2.6 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>
+                        )}
+                        {isVideoMedia(p.url) && (
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="white" aria-label="Video" style={{ position: "absolute", right: 7, bottom: 7, filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.6))" }}><path d="M8 5v14l11-7z"/></svg>
+                        )}
+                        <span style={{ position: "absolute", top: 6, right: 6, width: 26, height: 26, borderRadius: "50%", border: `2px solid ${selected ? GREEN : "white"}`, backgroundColor: selected ? GREEN : "rgba(0,0,0,0.25)", display: "flex", alignItems: "center", justifyContent: "center", color: BLACK, fontSize: 13, fontWeight: 800 }}>
+                          {selected && <span key={order} style={{ animation: "foundCheckPop 260ms ease-out" }}>{order}</span>}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
             <button
-              disabled={pickedForGallery.length === 0}
-              onClick={() => { pickedForGallery.forEach(id => handleToggleGallery(id, true)); setPickedForGallery([]); setView("photos") }}
-              style={{ position: "sticky", bottom: "calc(var(--found-dock-h, 84px) + 12px)", width: "100%", minHeight: 50, marginTop: 16, borderRadius: 14, border: "none", backgroundColor: pickedForGallery.length ? GREEN : "#22302A", color: pickedForGallery.length ? BLACK : "rgba(255,255,255,0.45)", fontSize: 16, fontWeight: 700, cursor: pickedForGallery.length ? "pointer" : "default" }}
+              disabled={!anyPicked}
+              onClick={() => { tapLight(); handleAddManyToGallery(pickedForGallery); setPickedForGallery([]); setView("photos") }}
+              style={{ position: "sticky", bottom: "calc(var(--found-dock-h, 84px) + 12px)", width: "100%", minHeight: 52, marginTop: 18, borderRadius: 14, border: "none", backgroundColor: anyPicked ? GREEN : "#22302A", color: anyPicked ? BLACK : "rgba(255,255,255,0.45)", fontSize: 16, fontWeight: 700, cursor: anyPicked ? "pointer" : "default", boxShadow: anyPicked ? `0 10px 28px ${GREEN}40` : "none", transition: "all 200ms ease" }}
             >
-              {pickedForGallery.length ? `Put ${pickedForGallery.length} photo${pickedForGallery.length === 1 ? "" : "s"} on my website` : "Tap photos to choose"}
+              {anyPicked ? `Put ${pickedForGallery.length} photo${pickedForGallery.length === 1 ? "" : "s"} on my website` : "Tap photos to choose"}
             </button>
           </>
         )}
       </div>
       </>
-      )}
+        )
+      })()}
 
       {view === "businessInfo" && (
       <>

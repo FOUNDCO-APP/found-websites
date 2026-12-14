@@ -1,4 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Gallery photo picker: quick picks, dates, one confirmation (approved by Shawn)
+
+- Shawn's iPhone check of the new "Choose photos" page: much better; wanted Select all / favorites and more polish. Also: adding 7 photos showed the "View site" confirmation once per photo.
+- Built (`SiteEditor.tsx`, `site/page.tsx`):
+  1. Quick picks at the top: "Select all · N" (becomes "Clear"), "♥ My favorites · N" (only when hearted photos exist), and Clear once something is picked.
+  2. Photos grouped by date (Today, This week, This month, Earlier); small white heart on favorites, play mark on videos; small previews load instead of full photos.
+  3. Tapping a photo: it shrinks slightly, green ring, numbered check pops in; unpicked photos dim. Light vibration in the app (website/PWA skip it).
+  4. Bug fix: adding several photos now saves them together and shows ONE message: "7 photos are now on your website" with View live. If some fail, it says how many.
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test: Edit My Site > Gallery > Choose photos: Select all, My favorites, pick a few by hand, tap the button; one message only.
+
 ## December 14 — Gallery: your photos vs. Found's example pictures (approved by Shawn)
 
 - Shawn's iPhone check: "Finish your site" said "Add 3 photos" while his Gallery looked full. The Gallery was showing Found's sample pictures, and the photos he took (in Photos) weren't on the website. Nothing explained the difference, and the word "samples" read like photos he'd taken.
