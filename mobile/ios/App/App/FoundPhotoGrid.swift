@@ -40,14 +40,14 @@ public class FoundPhotoGridPlugin: CAPPlugin, CAPBridgedPlugin {
     private var covered = false
     private var savedScrollsToTop = true
 
-    private var webView: WKWebView? { bridge?.webView }
+    private var hostWebView: WKWebView? { bridge?.webView }
 
     @objc func show(_ call: CAPPluginCall) {
         let frame = Self.rect(from: call.options["frame"] as? [String: Any])
         let sections = (call.options["sections"] as? [[String: Any]] ?? []).map(GridSection.init(json:))
         let columns = call.getInt("columns")
         DispatchQueue.main.async { [weak self] in
-            guard let self = self, let web = self.webView else {
+            guard let self = self, let web = self.hostWebView else {
                 call.reject("The photo grid isn't available.", "UNAVAILABLE")
                 return
             }
@@ -101,7 +101,7 @@ public class FoundPhotoGridPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func reveal(_ call: CAPPluginCall) {
         let id = call.getString("id") ?? ""
         DispatchQueue.main.async { [weak self] in
-            guard let self = self, let grid = self.grid, let web = self.webView, self.active,
+            guard let self = self, let grid = self.grid, let web = self.hostWebView, self.active,
                   let rect = grid.reveal(id: id) else {
                 call.resolve([:])
                 return
@@ -124,13 +124,13 @@ public class FoundPhotoGridPlugin: CAPPlugin, CAPBridgedPlugin {
         active = false
         covered = false
         grid?.isHidden = true
-        webView?.scrollView.scrollsToTop = savedScrollsToTop
+        hostWebView?.scrollView.scrollsToTop = savedScrollsToTop
     }
 
     private func makeGrid(in web: WKWebView, columns: Int?) -> FoundPhotoGridView {
         let grid = FoundPhotoGridView(frame: .zero, columns: columns)
         grid.onTap = { [weak self] id, rect in
-            guard let self = self, let web = self.webView, let grid = self.grid else { return }
+            guard let self = self, let web = self.hostWebView, let grid = self.grid else { return }
             var data: [String: Any] = Self.json(grid.convert(rect, to: web))
             data["id"] = id
             self.notifyListeners("photoTapped", data: data)
