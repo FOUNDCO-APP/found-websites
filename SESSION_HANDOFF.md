@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Pinch keeps the grid full-screen (Shawn's screen recording)
+
+- Shawn's recording, iPhone Photos next to Found: Found's pinch still felt rough. In the frames: the grid shrank into a small box in the middle on fast pinches, squares went black, and two layers overlapped.
+- Causes: a fast pinch could only change one size per finger movement, so the grid was shrunk far below the screen width; rapid size changes stacked several faded copies; pictures loaded only when they came into view.
+- Fix (`usePhotoGridColumns.ts`, Photos grid):
+  1. The grid always fills the screen edge to edge. It shows the size with at least as many columns as the fingers ask for, enlarged to match, so sizes change only when the squares are the same size (only the arrangement changes).
+  2. A fast pinch jumps straight to the right size; only one fading copy exists at a time (160 ms).
+  3. On release it settles on the nearest size.
+  4. More sizes, like Apple's tiny overview: 1, 2, 3, 4, 5, 7, 9 and 13 across.
+  5. The first 300 small previews load right away; empty squares are dark gray, not black.
+- Verified: TypeScript and production build. Not viewed on an iPhone.
+
 ## December 13 — Pinch crossfade instead of rearranging (Shawn's iPhone check)
 
 - Shawn: swipe between photos, swipe down and open all work; pinch switches sizes but looks glitchy because every photo flies to its new spot.

@@ -2382,6 +2382,9 @@ function DateGroupedGrid({
   // The size lives in a CSS variable on the outer element so a pinch can change it instantly.
   const sizeVar = { "--photo-cols": columns } as React.CSSProperties
   const tileGrid = { display: "grid", gridTemplateColumns: "repeat(var(--photo-cols, 3), minmax(0, 1fr))", gap: 2 } as const
+  // Small previews (about 14 KB each) for the first few hundred photos load right away, so
+  // pinching to a bigger size never shows empty squares while pictures arrive.
+  const eagerIds = new Set(photos.slice(0, 300).map(photo => photo.id))
   if (photos.length === 0) {
     return (
       <div style={{ paddingTop: 60, textAlign: "center" }}>
@@ -2424,6 +2427,7 @@ function DateGroupedGrid({
             selected={selectedIds?.has(photo.id)}
             onToggleSelect={onToggleSelect}
             variant={cardVariant}
+            eager={eagerIds.has(photo.id)}
           />
         ))}
       </div>
@@ -2455,6 +2459,7 @@ function DateGroupedGrid({
                 selected={selectedIds?.has(photo.id)}
                 onToggleSelect={onToggleSelect}
                 variant={cardVariant}
+                eager={eagerIds.has(photo.id)}
               />
             ))}
           </div>
@@ -3283,8 +3288,9 @@ function ProjectPage({
 // â”€â”€ Photo card â€” tap to open lightroom â”€â”€
 // Grid tile, like the iPhone Photos grid: just the picture. Tap opens it (heart, gallery,
 // use on page, share and delete live there); press and hold opens "Use on page".
-function PhotoCard({ photo, onView, onPlace, selectMode, selected, onToggleSelect }: {
+function PhotoCard({ photo, onView, onPlace, selectMode, selected, onToggleSelect, eager }: {
   photo: Photo
+  eager?: boolean
   onView: (photo: Photo) => void
   onFlag?: (id: string, field: "for_website" | "for_social", current: boolean) => void
   onGallery?: (photo: Photo) => void
@@ -3332,7 +3338,7 @@ function PhotoCard({ photo, onView, onPlace, selectMode, selected, onToggleSelec
   return (
     <div
       data-photo-id={photo.id}
-      style={{ position: "relative", aspectRatio: "1", overflow: "hidden", backgroundColor: "#151816" }}
+      style={{ position: "relative", aspectRatio: "1", overflow: "hidden", backgroundColor: "#202322" }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={clearLongPress}
@@ -3355,7 +3361,7 @@ function PhotoCard({ photo, onView, onPlace, selectMode, selected, onToggleSelec
           <img
             src={preview}
             alt=""
-            loading="lazy"
+            loading={eager ? "eager" : "lazy"}
             decoding="async"
             draggable={false}
             onLoad={() => setShown(true)}

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
 
 // Photos grid size, like the iPhone Photos app: pinch out for bigger squares,
-// pinch in for smaller ones (1, 2, 3, 4, 5 or 7 across). Remembered on this phone.
-const OPTIONS = [1, 2, 3, 4, 5, 7] as const
+// pinch in for smaller ones (1 to 13 across). Remembered on this phone.
+const OPTIONS = [1, 2, 3, 4, 5, 7, 9, 13] as const
 const KEY = "found.photoGridColumns"
 const listeners = new Set<() => void>()
 let current = 3
@@ -42,8 +42,18 @@ const SPRING = "cubic-bezier(.2,.9,.3,1)"
 
 // Changes the grid to a new size with a quick crossfade, like the iPhone Photos app: a
 // still copy of the old arrangement fades out on top while the new one fades in under it,
-// so nothing flies around. The photo under the fingers stays in the same place.
+// so nothing flies around. The photo under the fingers stays in the same place. Only one
+// copy exists at a time, so a fast pinch never stacks layers on top of each other.
+let ghostNode: HTMLElement | null = null
+let ghostTimer: ReturnType<typeof setTimeout> | null = null
+function dropGhost() {
+  if (ghostTimer) clearTimeout(ghostTimer)
+  ghostTimer = null
+  ghostNode?.remove()
+  ghostNode = null
+}
 function crossfadeTo(node: HTMLElement, columns: number, containerScale: number, anchorId: string | null) {
+  dropGhost()
   const rect = node.getBoundingClientRect()
   const oldScale = rect.width / node.offsetWidth || 1
   const ghost = node.cloneNode(true) as HTMLElement
@@ -51,28 +61,24 @@ function crossfadeTo(node: HTMLElement, columns: number, containerScale: number,
   ghost.removeAttribute("id")
   Object.assign(ghost.style, {
     position: "fixed", left: `${rect.left}px`, top: `${rect.top}px`, width: `${node.offsetWidth}px`, margin: "0",
-    transformOrigin: "0 0", transform: `scale(${oldScale})`, transition: "none", pointerEvents: "none", zIndex: "1",
+    transformOrigin: "0 0", transform: `scale(${oldScale})`, transition: "none", pointerEvents: "none", zIndex: "1", opacity: "1",
   })
   ghost.setAttribute("aria-hidden", "true")
 
   const anchor = anchorId ? node.querySelector<HTMLElement>(`[data-photo-id="${CSS.escape(anchorId)}"]`) : null
   const anchorBefore = anchor?.getBoundingClientRect()
+  node.style.transition = "none"
   node.style.setProperty("--photo-cols", String(columns))
   node.style.transform = `scale(${containerScale})`
   setColumns(columns)
   if (anchor && anchorBefore) window.scrollBy(0, anchor.getBoundingClientRect().top - anchorBefore.top)
 
   document.body.appendChild(ghost)
-  node.style.opacity = "0"
-  void node.offsetWidth
-  node.style.transition = "opacity 200ms ease"
-  node.style.opacity = "1"
-  ghost.style.transition = "opacity 200ms ease"
+  ghostNode = ghost
+  void ghost.offsetWidth
+  ghost.style.transition = "opacity 160ms ease"
   ghost.style.opacity = "0"
-  setTimeout(() => {
-    ghost.remove()
-    if (gestureActive) node.style.transition = "none"
-  }, 220)
+  ghostTimer = setTimeout(dropGhost, 180)
 }
 let gestureActive = false
 
@@ -98,6 +104,8 @@ export function usePinchToResizeGrid<T extends HTMLElement>() {
     node.style.transition = "none"
     gestureActive = true
     node.style.willChange = "transform"
+    // While enlarged past the screen edges, never let the page scroll sideways.
+    document.documentElement.style.overflowX = "clip"
   }, [])
 
   const onMove = useCallback((e: TouchEvent) => {
@@ -111,12 +119,17 @@ export function usePinchToResizeGrid<T extends HTMLElement>() {
     if (effective < min) effective = min - (min - effective) * 0.3
     if (effective > max) effective = max + (effective - max) * 0.3
     g.effective = effective
-    // Pass to the next size once the fingers are past the halfway point between sizes.
+    // Show the size with at least as many columns as the fingers ask for, scaled up to
+    // match. The grid then always fills the screen edge to edge (never a shrunken box),
+    // and a size change happens when both sizes have the same tile size, so only the
+    // arrangement changes. A little slack stops it flicking back and forth.
     const index = OPTIONS.indexOf(current as typeof OPTIONS[number])
-    const smaller = OPTIONS[index + 1], bigger = OPTIONS[index - 1]
-    if (smaller && effective > (current + smaller) / 2 + 0.15) crossfadeTo(node, smaller, smaller / effective, g.anchorId)
-    else if (bigger && effective < (current + bigger) / 2 - 0.15) crossfadeTo(node, bigger, bigger / effective, g.anchorId)
-    else node.style.transform = `scale(${current / effective})`
+    const previous = index > 0 ? OPTIONS[index - 1] : 0
+    if (effective > current + 0.08 || effective < previous - 0.08) {
+      const target = OPTIONS.find(option => option >= effective) ?? max
+      if (target !== current) { crossfadeTo(node, target, target / effective, g.anchorId); return }
+    }
+    node.style.transform = `scale(${current / effective})`
   }, [])
 
   const onEnd = useCallback((e: TouchEvent) => {
@@ -125,14 +138,18 @@ export function usePinchToResizeGrid<T extends HTMLElement>() {
     gesture.current = null
     gestureActive = false
     lastPinchAt = Date.now()
-    node.style.transition = `transform 320ms ${SPRING}, opacity 200ms ease`
+    // Settle on whichever size is closest to where the fingers let go.
+    const nearest = OPTIONS.reduce((best, option) => Math.abs(option - g.effective) < Math.abs(best - g.effective) ? option : best, OPTIONS[0])
+    if (nearest !== current) crossfadeTo(node, nearest, nearest / g.effective, g.anchorId)
+    void node.offsetWidth
+    node.style.transition = `transform 320ms ${SPRING}`
     node.style.transform = "scale(1)"
     const finish = () => {
       node.removeEventListener("transitionend", finish)
       node.style.transition = ""
       node.style.transform = ""
-      node.style.opacity = ""
       node.style.willChange = ""
+      if (!gestureActive) document.documentElement.style.overflowX = ""
     }
     node.addEventListener("transitionend", finish)
     setTimeout(finish, 380)
