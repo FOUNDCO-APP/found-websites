@@ -1,5 +1,8 @@
 ## December 12, 2026 — FoundCo permanent prices and app-store payments (Approved)
 
+## [2026-12-14] Photos grid is native in the FoundCo app
+Shawn approved using Apple's UICollectionView for the Photos grid in the iPhone app instead of polishing the web grid. Focus is the native app and Apple quality; the PWA is no longer the priority. Website keeps the web grid.
+
 ## [2026-12-12] Deleting a business vs. deleting the account
 Approved by Shawn. Owners with many businesses must be able to delete one without touching the rest. Business Info offers "Delete {business}" (that business only, login stays) as the main action, and a quieter "Delete my whole account" (Apple 5.1.1(v)) that warns with the business count and requires typing that number. Each deleted business is restorable for 30 days.
 

@@ -17,9 +17,18 @@ final class FoundBridgeViewController: CAPBridgeViewController {
     private var openingScreen: FoundOpeningView?
     private var loadingObservation: NSKeyValueObservation?
     private var sawLoading = false
+    private var gridLoadingObservation: NSKeyValueObservation?
+
+    private let photoGrid = FoundPhotoGridPlugin()
 
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(FoundCameraPlugin())
+        bridge?.registerPluginInstance(photoGrid)
+    }
+
+    // FoundCo's web view lets touches through to Apple's photo grid on the Photos screen.
+    override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
+        FoundWebView(frame: frame, configuration: configuration)
     }
 
     override func viewDidLoad() {
@@ -39,6 +48,11 @@ final class FoundBridgeViewController: CAPBridgeViewController {
         webView?.scrollView.showsHorizontalScrollIndicator = false
 
         if let webView = webView {
+            // A page load never leaves the photo grid showing behind another page.
+            gridLoadingObservation = webView.observe(\.isLoading, options: [.new]) { [weak self] webView, _ in
+                guard webView.isLoading else { return }
+                DispatchQueue.main.async { self?.photoGrid.hideGrid() }
+            }
             loadingObservation = webView.observe(\.isLoading, options: [.initial, .new]) { [weak self] webView, _ in
                 let loading = webView.isLoading
                 DispatchQueue.main.async { self?.loadingChanged(loading) }

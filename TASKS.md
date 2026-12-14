@@ -8,6 +8,8 @@
 - [ ] No-signal saving for estimates.
 - [ ] Send the same instructions to the Android conversation once the iPhone side is confirmed.
 - [x] Photos grid like iPhone Photos: server previews for all businesses, pinch to resize, actions inside the photo.
+- [x] Apple's native photo grid in the FoundCo app (Dec 14, needs app build and iPhone test).
+- [ ] Native grid, second pass: Select mode, Projects/job photos, pull to refresh (after Shawn confirms the first pass).
 - [ ] Delete a photo's preview / video's still picture when it is deleted.
 - [ ] Decide limits for what a business that is not activated can use.
 

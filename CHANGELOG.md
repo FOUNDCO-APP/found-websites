@@ -2,6 +2,10 @@
 
 - Swipe between photos follows the thumb; swipe down flies the photo back into its grid square (and opening grows out of it); pinch glides through 1/2/3/4/5/7 across; iPhone-size top buttons. Not viewed on an iPhone.
 
+## December 14, 2026 - Native photo grid in the FoundCo app
+- New `FoundPhotoGrid` Capacitor plugin: UICollectionView grid with blended pinch layout, image cache, long press, scroll-to-top; `FoundWebView` passes touches in the open space to it.
+- Photos page uses it in the app for All Photos/Gallery (not Select mode); viewer opens from and returns to native squares.
+
 ## December 14, 2026 - Photos pinch keeps grid full-screen
 - Pinch shows the size with at least as many columns as asked (enlarged), so the grid never shrinks into a box; fast pinches jump straight to the right size; one crossfade copy at a time; settle on nearest size on release.
 - Sizes 1, 2, 3, 4, 5, 7, 9, 13 across. First 300 previews load eagerly; placeholder squares dark gray.
