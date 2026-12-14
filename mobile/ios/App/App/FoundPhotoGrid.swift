@@ -307,6 +307,8 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
     private var transition: (layout: UICollectionViewTransitionLayout, next: ZoomGridLayout)?
     /// Waiting for UIKit to finish or reverse a transition.
     private var transitionBusy = false
+    /// The size a finishing transition will land on (a new pinch starts from there).
+    private var landingColumns: Int?
     /// New photos that arrived mid-pinch, shown once the pinch is done.
     private var pendingSections: [GridSection]?
 
@@ -474,10 +476,11 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
             collectionView.panGestureRecognizer.isEnabled = false
             collectionView.panGestureRecognizer.isEnabled = true
             collectionView.setContentOffset(collectionView.contentOffset, animated: false)
-            pinchStart = Double(layout.columns)
+            // Pinching again while the last one settles starts from where it is landing.
+            pinchStart = Double(landingColumns ?? layout.columns)
             pinchValue = pinchStart
             finger = pinch.location(in: self)
-            anchor = anchorAt(pinch.location(in: collectionView))
+            anchor = anchorAt(pinch.location(in: collectionView), in: collectionView.collectionViewLayout)
         case .changed:
             guard anchor != nil else { return }
             finger = pinch.location(in: self)
@@ -518,10 +521,14 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         if p >= 1 {
             // Passed the next size: land on it and keep going from there.
             current.layout.transitionProgress = 1
+            current.layout.invalidateLayout()
+            collectionView.layoutIfNeeded()
             endTransition(finish: true)
         } else if p <= 0 {
             // Went back past where it started: return, then go the other way.
             current.layout.transitionProgress = 0
+            current.layout.invalidateLayout()
+            collectionView.layoutIfNeeded()
             endTransition(finish: false)
         } else {
             current.layout.transitionProgress = p
@@ -541,15 +548,19 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         let next = ZoomGridLayout(columns: columns)
         next.sections = layout.sections
         let transitionLayout = collectionView.startInteractiveTransition(to: next) { [weak self] completed, _ in
-            self?.transitionEnded(completed: completed, next: next)
+            // Let UIKit finish swapping layouts before anything starts the next transition.
+            DispatchQueue.main.async { self?.transitionEnded(completed: completed, next: next) }
         }
         transition = (layout: transitionLayout, next: next)
+        // Lay out both sizes now, so their positions are known from the first move.
+        collectionView.layoutIfNeeded()
     }
 
     /// Hands the rest of the move to UIKit, landing the photo under the fingers.
     private func endTransition(finish: Bool) {
         guard let current = transition else { return }
         transitionBusy = true
+        landingColumns = finish ? current.next.columns : layout.columns
         let landing = finish ? current.next : layout
         landing.pinnedOffsetY = anchoredOffset(in: landing)
         if finish {
@@ -562,6 +573,7 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
     private func transitionEnded(completed: Bool, next: ZoomGridLayout) {
         transition = nil
         transitionBusy = false
+        landingColumns = nil
         layout.pinnedOffsetY = nil
         next.pinnedOffsetY = nil
         if completed {
@@ -600,9 +612,11 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
     /// kept inside the grid so no empty space shows at the top or bottom.
     private func anchoredOffset(in layout: UICollectionViewLayout) -> CGFloat {
         let current = collectionView.contentOffset.y
-        guard let anchor = anchor, let frame = layout.layoutAttributesForItem(at: anchor.indexPath)?.frame else { return current }
-        let point = frame.minY + anchor.fy * frame.height
         let maxY = max(0, layout.collectionViewContentSize.height + bottomInset - collectionView.bounds.height)
+        guard let anchor = anchor, let frame = layout.layoutAttributesForItem(at: anchor.indexPath)?.frame else {
+            return min(max(0, current), maxY)
+        }
+        let point = frame.minY + anchor.fy * frame.height
         return min(max(0, point - (finger.y - collectionView.frame.minY)), maxY)
     }
 
@@ -611,7 +625,7 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         other === collectionView.panGestureRecognizer
     }
 
-    private func anchorAt(_ point: CGPoint) -> (indexPath: IndexPath, fx: CGFloat, fy: CGFloat)? {
+    private func anchorAt(_ point: CGPoint, in layout: UICollectionViewLayout) -> (indexPath: IndexPath, fx: CGFloat, fy: CGFloat)? {
         let candidates = layout.layoutAttributesForElements(in: CGRect(x: 0, y: point.y - 400, width: collectionView.bounds.width, height: 800)) ?? []
         let items = candidates.filter { $0.representedElementCategory == .cell }
         guard let best = items.min(by: { distance($0.frame, point) < distance($1.frame, point) }) else { return nil }
