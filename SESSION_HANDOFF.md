@@ -1,4 +1,13 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Pinch rebuilt the way iPhone Photos does it (approved by Shawn)
+
+- Three specialist engineers (UIKit motion, Core Animation, interaction design; AI roles in `.claude/agents/`) reviewed build 120 independently against Shawn's recording and real iPhone Photos footage. All three: Photos zooms the whole grid as one picture under the fingers, never shows black, and blends briefly (~0.2-0.3s) between sizes with the squares the same size at that moment. Build 120's Apple transition tool made squares slide diagonally into staircases and froze then jumped at every size (65 frozen frames vs 0 in Apple's), so it can't reach the last 5-10%.
+- Rebuilt (`FoundPhotoGrid.swift`): three copies of the grid, each at its own size. The pinch zooms them all under the fingers (photo under the fingers stays put, up/down and sideways). The next size is laid out before it's needed and blends in over a fixed 0.2 seconds (a pause can't hold two grids). Bigger squares sit on top, smaller underneath, so the bottom copy always covers the edges. A fast pinch jumps straight to the right size. Letting go springs to the nearest size (a quick flick carries on to the next), with no jump. Pinching again mid-spring picks up where it is.
+- 120 frames a second turned on (`CADisableMinimumFrameDurationOnPhone` in Info.plist; it was probably capped at 60).
+- Pictures: 2 across now loads 1200px (was 2400), 1 across 2400px; sharper pictures load only once the grid is at rest; no fade-in of pictures mid-pinch.
+- Needs a new app build after merge. Swift not compiled here (reviewed by a separate agent). Not viewed on an iPhone.
+- Shawn's test: pinch slowly and fast through every size, pause mid-pinch (one grid, not two), pinch near the top of the grid (no black band), flick, pinch again while it's still settling.
+
 ## December 14 — Pinch on Apple's tool accepted for now (build 120)
 
 - Shawn tested build 120 (pinch on UICollectionViewTransitionLayout): "much better than the double blurred image", about 90-95% satisfied. Decision: leave it as is and come back later only with a solid answer, not more trial builds.
