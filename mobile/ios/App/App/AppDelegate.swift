@@ -5,7 +5,17 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Reconnect to capture uploads that kept going while FoundCo was closed.
         _ = FoundBackgroundUploader.shared.session
+        // New-lead alerts: catch a tap on an alert that opened the app.
+        FoundPushCenter.shared.install()
         return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        FoundPushCenter.shared.didRegister(deviceToken: deviceToken)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        FoundPushCenter.shared.didFailToRegister(error)
     }
 
     /// iPhone wakes FoundCo in the background when capture uploads finish.

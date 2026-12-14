@@ -24,6 +24,7 @@ final class FoundBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(FoundCameraPlugin())
         bridge?.registerPluginInstance(photoGrid)
+        bridge?.registerPluginInstance(FoundPushPlugin())
     }
 
 

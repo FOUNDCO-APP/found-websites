@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import Stripe from "stripe"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { MenuCategory } from "@/types/company"
 import { checkPublicRateLimit, rateLimitResponse } from "@/lib/security/rateLimit"
 import { sendTrackedEmail } from "@/lib/emailLog"
+import { notifyBusinessOwners } from "@/lib/server/pushNotifications"
 
 function cleanText(value: unknown, max = 500) {
   return typeof value === "string" ? value.trim().slice(0, max) : ""
@@ -174,6 +175,12 @@ export async function POST(req: NextRequest) {
   const fulfillment = fulfillmentDetails(existingAnswers, businessName, pickupLocation)
   const fulfillmentHtml = detailBlockHtml(fulfillment.label, fulfillment.body)
   const orderNotes = typeof existingAnswers.notes === "string" ? existingAnswers.notes : ""
+
+  after(() => notifyBusinessOwners(companyId, {
+    title: businessName,
+    body: `New paid order from ${lead.name || "a customer"}: ${total}`,
+    path: "/leads?view=orders",
+  }))
 
   if (ownerEmail) {
     await sendTrackedEmail({

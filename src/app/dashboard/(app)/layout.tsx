@@ -1,5 +1,6 @@
 import { requireDashboardAccess } from "@/lib/auth/getAuthUser"
 import HomeOnlyHeader from "@/components/dashboard/HomeOnlyHeader"
+import PushAlertsSetup from "@/components/dashboard/PushAlertsSetup"
 import { getCompany, isAdminOverrideActive, getCompanyRole } from "@/lib/dashboard/getCompany"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { redirect } from "next/navigation"
@@ -137,6 +138,7 @@ async function DashboardChrome({ children }: { children: React.ReactNode }) {
       </div>
 
       <InstallPrompt trigger="auto" />
+      <PushAlertsSetup enabled={!viewingAsAdmin && !!user && !!company && memberRole !== "worker"} />
 
       <DashboardNav
         companyName={company?.name ?? null}

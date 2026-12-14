@@ -63,7 +63,7 @@ Hidden everywhere (app and website) so Apple's reviewer never sees unfinished fe
 - [ ] Automatic Codemagic builds did NOT start on the camera merge (Dec 11): Shawn started build 4 (main, fce0cfb) by hand. Connect the GitHub webhook in Codemagic (app settings > Webhooks) so pushes to main build on their own.
 - [ ] Confirm build 1.0 (4), the native camera, installs from TestFlight with no compliance prompt.
 - [ ] On Shawn's iPhone: password login, business switcher, camera photo + video, library upload, offline screen.
-- [x] Face ID / Touch ID sign-in (built Dec 14, website-only; awaiting merge + iPhone test). Next: new-lead push notifications, then time and place on job photos.
+- [x] Face ID / Touch ID sign-in (built Dec 14, website-only; awaiting merge + iPhone test). Next: new-lead push notifications (built Dec 14, needs APNs key + app build), then time and place on job photos.
 - [ ] Native iPhone camera (approved December 11), in this order:
   - [ ] 1. Photos like the iPhone Camera, with a 16:9 / 4:3 / 1:1 switch. Opens at 16:9 every time, from any entry point (PR #3; awaiting merge and iPhone test).
   - [ ] 2. Native video: built on a branch (1080p default, 4K switch, stabilization, sound, sideways saves upright, 48 MB cap). Needs merge, one app build and Shawn's iPhone test. Wi-Fi-only upload option still to do.

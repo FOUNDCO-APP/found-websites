@@ -1,4 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — New-lead push notifications (approved by Shawn, needs a new app build + Apple push key)
+
+- Shawn's #2 for today. Alerts for: new website requests/leads, reservation requests, bookings, paid online orders and paid shop orders (same moments that already email the owner; spam never alerts).
+- iPhone app (`mobile/`, starts an Xcode Cloud build on merge): new `FoundPushPlugin.swift` (asks permission, gets the iPhone's push token, opens the right page when an alert is tapped, shows alerts even while FoundCo is open), `AppDelegate` token hooks, `App.entitlements` (aps-environment), `capacitor.config.json` `ios.handleApplicationNotifications: false` so FoundCo's own handler gets alert taps.
+- Website: Home shows a small card above the dock in the app only: "Know the moment a lead comes in" (Turn on / Not now). Once allowed, the phone re-saves itself quietly each time the app opens. Owners only (not team members, not admin View As). Tapping an alert opens Leads, Orders or Schedule.
+- Server: new table `push_devices` (applied live, server-only, RLS on). `POST/DELETE /api/push/register`. `src/lib/server/pushNotifications.ts` sends straight to Apple with Found's push key, after the page has answered (no slower forms). A phone gets alerts for every business its signed-in person owns; dead phones are switched off automatically.
+- Needs from Shawn before alerts actually send: an APNs key (.p8) and its Key ID, saved in Vercel as `APNS_PRIVATE_KEY` and `APNS_KEY_ID` (team H6XV9LM6D7 and bundle app.foundco are defaults). Without them nothing sends and nothing breaks.
+- If the Xcode Cloud build fails on signing: turn on Push Notifications for the app.foundco identifier at developer.apple.com.
+- Swift not compiled here. Not viewed on an iPhone.
+- Shawn's test after the build installs and the key is saved: open FoundCo, tap Turn on, Allow; send yourself a test request from a test business's website: the iPhone buzzes; tap it: Leads opens.
+
 ## December 14 — Face ID / Touch ID sign-in in the FoundCo app (approved by Shawn)
 
 - Shawn's order for today: 1) Face ID / Touch ID sign-in, 2) new-lead push notifications, 3) time and place on job photos.

@@ -1,10 +1,11 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getAvailableSlots } from "@/lib/bookings/getAvailableSlots"
 import { buildBookingNotification, buildBookingConfirmation } from "@/lib/emailBuilders"
 import { getBookingNoun } from "@/lib/bookings/bookingVocab"
 import { checkPublicRateLimit, rateLimitResponse } from "@/lib/security/rateLimit"
 import { sendTrackedEmail } from "@/lib/emailLog"
+import { notifyBusinessOwners } from "@/lib/server/pushNotifications"
 
 function clean(v: unknown, max = 200): string {
   return typeof v === "string" ? v.trim().slice(0, max) : ""
@@ -142,6 +143,12 @@ export async function POST(req: NextRequest) {
 
   const bookingNoun = getBookingNoun(company.industry_category)
   const nounCap = bookingNoun.noun.charAt(0).toUpperCase() + bookingNoun.noun.slice(1)
+
+  after(() => notifyBusinessOwners(companyId, {
+    title: company.name || `New ${bookingNoun.noun}`,
+    body: `New ${bookingNoun.noun} from ${name}`,
+    path: "/schedule",
+  }))
 
   // 4. Owner notification email
   if (company.email) {
