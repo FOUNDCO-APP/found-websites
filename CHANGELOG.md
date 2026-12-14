@@ -1,3 +1,9 @@
+## December 14, 2026 — Pinch rebuilt the way iPhone Photos does it
+
+- Replaced UICollectionViewTransitionLayout pinch with three stacked grid copies zoomed under the fingers and a fixed 0.2s blend between sizes; spring settle; fast pinch jumps to the target size.
+- Info.plist: CADisableMinimumFrameDurationOnPhone (120Hz).
+- Grid pictures: 1200px at 2 across, full pictures only at rest, no fade-in mid-pinch.
+
 ## December 14, 2026 — Pinch rebuilt on Apple's transition layout
 
 - Photos grid pinch now uses UICollectionViewTransitionLayout (Apple's public tool for an interactive grid resize): squares move and resize with the fingers, no fading second grid. Swift not compiled here; not viewed on an iPhone.
