@@ -1,4 +1,9 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Pinch on Apple's tool accepted for now (build 120)
+
+- Shawn tested build 120 (pinch on UICollectionViewTransitionLayout): "much better than the double blurred image", about 90-95% satisfied. Decision: leave it as is and come back later only with a solid answer, not more trial builds.
+- Possible future direction (not started): smoother fast pinches through several sizes (today UIKit lands each size before the next starts).
+
 ## December 14 — Pinch rebuilt on Apple's own tool (Shawn's recording of build 118)
 
 - Shawn's recording: zooming toward the fingers works, but mid-pinch two grids show on top of each other (the fade between sizes). He asked whether we truly do what Apple does and use Apple's tool correctly.
