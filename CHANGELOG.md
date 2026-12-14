@@ -3,6 +3,11 @@
 - Swipe between photos follows the thumb; swipe down flies the photo back into its grid square (and opening grows out of it); pinch glides through 1/2/3/4/5/7 across; iPhone-size top buttons. Not viewed on an iPhone.
 
 
+
+## December 14, 2026 - Pinch glides between sizes
+
+- `FoundPhotoGrid.swift`: replaced the snapshot crossfade with a per-square glide (layout morph from on-screen positions to the new size, driven by a 120 fps display link). Fixes the double image Shawn saw mid-pinch.
+
 ## December 14, 2026 - Native pinch, native full-screen photo, Use on Page full screen
 
 - `FoundPhotoGrid.swift`: pinch now zooms the grid as one piece and crossfades into the next column count (no per-photo blending, no gaps); settles to the nearest size; previews prefetched (150) and shown instantly as placeholders; layout simplified to whole column counts.
