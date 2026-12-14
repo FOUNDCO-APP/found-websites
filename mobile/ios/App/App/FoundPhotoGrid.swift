@@ -288,28 +288,27 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         }
     }
 
-    private let layout: ZoomGridLayout
+    private var layout: ZoomGridLayout
     private let collectionView: UICollectionView
     private var sections: [GridSection] = []
 
-    // Pinch, like the iPhone Photos app: the grid zooms as one picture toward the fingers.
-    // Passing a size blends the two sizes, and the blend follows the fingers (pause and it
-    // holds, go back and it comes back), so there's never a pop. It only ever zooms in past
-    // the screen edges, so the screen is always full: no gaps, no black.
+    // Pinch, like the iPhone Photos app, built on Apple's own tool for it: the collection
+    // view's interactive transition layout. Each square moves and resizes with the fingers
+    // between two sizes (say 3 across and 5 across), so there is only ever one grid on screen.
     private var pinchStart: Double = 3
     /// How many columns the fingers ask for right now (fractional).
     private var pinchValue: Double = 3
+    private var pinchActive = false
+    private var pinchVelocity: Double = 0
     private var anchor: (indexPath: IndexPath, fx: CGFloat, fy: CGFloat)?
-    /// Where the fingers are, in this view.
+    /// Where the fingers are, in the collection view's frame.
     private var finger: CGPoint = .zero
-    /// The size that was on screen before the last one passed, blending out on top.
-    private var ghost: (view: UIView, columns: Int, scale: CGFloat, translation: CGPoint, finger: CGPoint,
-                        switchValue: Double, startAlpha: CGFloat)?
-    /// How much more pinch it takes for the old size to blend away completely (30%).
-    private static let blendSpan = log(1.3)
-    /// Which settle is running, so a new pinch isn't undone by an older settle finishing.
-    private var settleToken = 0
-    private let settleDuration: TimeInterval = 0.32
+    /// The transition in progress and the size it is heading to.
+    private var transition: (layout: UICollectionViewTransitionLayout, next: ZoomGridLayout)?
+    /// Waiting for UIKit to finish or reverse a transition.
+    private var transitionBusy = false
+    /// New photos that arrived mid-pinch, shown once the pinch is done.
+    private var pendingSections: [GridSection]?
 
     init(frame: CGRect, columns: Int?) {
         let saved = UserDefaults.standard.integer(forKey: FoundPhotoGridView.columnsKey)
@@ -348,6 +347,11 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func update(sections newSections: [GridSection]) {
+        // Never reload under a pinch: hold the new photos until it's done.
+        if transition != nil || transitionBusy {
+            pendingSections = newSections
+            return
+        }
         guard newSections != sections else { return }
         let sameShape = newSections.map { $0.items.map(\.id) } == sections.map { $0.items.map(\.id) }
             && newSections.map(\.title) == sections.map(\.title)
@@ -465,11 +469,7 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
     @objc private func handlePinch(_ pinch: UIPinchGestureRecognizer) {
         switch pinch.state {
         case .began:
-            settleToken += 1
-            // Any settle still running ends where it is.
-            collectionView.layer.removeAllAnimations()
-            collectionView.transform = .identity
-            removeGhost()
+            pinchActive = true
             // Stop any scroll in progress so only the pinch moves the grid.
             collectionView.panGestureRecognizer.isEnabled = false
             collectionView.panGestureRecognizer.isEnabled = true
@@ -481,31 +481,129 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         case .changed:
             guard anchor != nil else { return }
             finger = pinch.location(in: self)
+            pinchVelocity = Double(pinch.velocity)
             let lo = Double(Self.options.first!), hi = Double(Self.options.last!)
-            var value = pinchStart / max(Double(pinch.scale), 0.01)
-            // A soft stop past the biggest and smallest sizes.
-            if value < lo { value = lo - (lo - value) * 0.15 }
-            if value > hi { value = hi + (value - hi) * 0.15 }
-            pinchValue = value
-            let shown = Self.columnsToShow(for: value, current: layout.columns)
-            if shown != layout.columns { switchLayout(to: shown) }
-            applyZoom()
+            pinchValue = min(max(pinchStart / max(Double(pinch.scale), 0.01), lo), hi)
+            followFingers()
         case .ended, .cancelled, .failed:
+            pinchActive = false
             guard anchor != nil else { return }
-            settle()
+            pinchVelocity = Double(pinch.velocity)
+            letGo()
         default:
             break
         }
     }
 
-    /// The size to lay out while the fingers ask for `value` columns: the one with at least
-    /// that many columns (so it only ever zooms in and fills the screen). A small margin
-    /// stops it flicking back and forth on the line between two sizes.
-    private static func columnsToShow(for value: Double, current: Int) -> Int {
-        var columns = current
-        while value > Double(columns), let next = options.first(where: { $0 > columns }) { columns = next }
-        while let previous = options.last(where: { $0 < columns }), value < Double(previous) * 0.97 { columns = previous }
-        return columns
+    /// Moves the transition to where the fingers are, starting the next one when a size is
+    /// passed (or the previous one when the fingers go back).
+    private func followFingers() {
+        guard !transitionBusy else { return }
+        guard let current = transition else {
+            let columns = layout.columns
+            let target: Int?
+            if pinchValue > Double(columns) + 0.001 {
+                target = Self.options.first { $0 > columns }
+            } else if pinchValue < Double(columns) - 0.001 {
+                target = Self.options.last { $0 < columns }
+            } else {
+                target = nil
+            }
+            guard let next = target else { return }
+            beginTransition(to: next)
+            followFingers()
+            return
+        }
+        let p = progress(from: layout.columns, to: current.next.columns)
+        if p >= 1 {
+            // Passed the next size: land on it and keep going from there.
+            current.layout.transitionProgress = 1
+            endTransition(finish: true)
+        } else if p <= 0 {
+            // Went back past where it started: return, then go the other way.
+            current.layout.transitionProgress = 0
+            endTransition(finish: false)
+        } else {
+            current.layout.transitionProgress = p
+            current.layout.invalidateLayout()
+            collectionView.layoutIfNeeded()
+            keepAnchorUnderFingers()
+        }
+    }
+
+    /// How far between two sizes the fingers are, by square size (what the eye sees).
+    private func progress(from: Int, to: Int) -> CGFloat {
+        let a = 1 / Double(from), b = 1 / Double(to)
+        return CGFloat((a - 1 / pinchValue) / (a - b))
+    }
+
+    private func beginTransition(to columns: Int) {
+        let next = ZoomGridLayout(columns: columns)
+        next.sections = layout.sections
+        let transitionLayout = collectionView.startInteractiveTransition(to: next) { [weak self] completed, _ in
+            self?.transitionEnded(completed: completed, next: next)
+        }
+        transition = (layout: transitionLayout, next: next)
+    }
+
+    /// Hands the rest of the move to UIKit, landing the photo under the fingers.
+    private func endTransition(finish: Bool) {
+        guard let current = transition else { return }
+        transitionBusy = true
+        let landing = finish ? current.next : layout
+        landing.pinnedOffsetY = anchoredOffset(in: landing)
+        if finish {
+            collectionView.finishInteractiveTransition()
+        } else {
+            collectionView.cancelInteractiveTransition()
+        }
+    }
+
+    private func transitionEnded(completed: Bool, next: ZoomGridLayout) {
+        transition = nil
+        transitionBusy = false
+        layout.pinnedOffsetY = nil
+        next.pinnedOffsetY = nil
+        if completed {
+            layout = next
+            UISelectionFeedbackGenerator().selectionChanged()
+        }
+        if pinchActive {
+            followFingers()
+            return
+        }
+        finishSettle()
+    }
+
+    /// Letting go: finish toward the size the fingers were heading for, or go back.
+    private func letGo() {
+        guard let current = transition, !transitionBusy else {
+            if transition == nil && !transitionBusy { finishSettle() }
+            return
+        }
+        let p = progress(from: layout.columns, to: current.next.columns)
+        // A quick flick in the direction of travel finishes it, like Photos.
+        let towardMoreColumns = current.next.columns > layout.columns
+        let flick = towardMoreColumns ? pinchVelocity < -0.5 : pinchVelocity > 0.5
+        endTransition(finish: p > 0.5 || (p > 0.08 && flick))
+    }
+
+    /// Scrolls so the photo that was under the fingers stays under them while it resizes.
+    private func keepAnchorUnderFingers() {
+        let y = anchoredOffset(in: collectionView.collectionViewLayout)
+        if abs(collectionView.contentOffset.y - y) > 0.25 {
+            collectionView.contentOffset = CGPoint(x: 0, y: y)
+        }
+    }
+
+    /// The scroll position that puts the anchor photo under the fingers in `layout`,
+    /// kept inside the grid so no empty space shows at the top or bottom.
+    private func anchoredOffset(in layout: UICollectionViewLayout) -> CGFloat {
+        let current = collectionView.contentOffset.y
+        guard let anchor = anchor, let frame = layout.layoutAttributesForItem(at: anchor.indexPath)?.frame else { return current }
+        let point = frame.minY + anchor.fy * frame.height
+        let maxY = max(0, layout.collectionViewContentSize.height + bottomInset - collectionView.bounds.height)
+        return min(max(0, point - (finger.y - collectionView.frame.minY)), maxY)
     }
 
     // A pinch can start while one finger is already scrolling; scrolling then stops.
@@ -528,136 +626,13 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         return dx * dx + dy * dy
     }
 
-    /// The anchor photo's point under the fingers, in the grid's own (unzoomed) coordinates.
-    private func anchorContentPoint() -> CGPoint? {
-        guard let anchor = anchor, let frame = layout.layoutAttributesForItem(at: anchor.indexPath)?.frame else { return nil }
-        return CGPoint(x: frame.minX + anchor.fx * frame.width, y: frame.minY + anchor.fy * frame.height)
-    }
-
-    /// A zoom (about the grid's center) that puts `point` under `target` at `scale`.
-    /// With clamp, it never lets an edge of the grid come into view.
-    private func zoomTransform(mapping point: CGPoint, to target: CGPoint, scale: CGFloat, clamp: Bool) -> CGAffineTransform {
-        let size = collectionView.bounds.size
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        var tx = target.x - center.x - scale * (point.x - center.x)
-        var ty = target.y - center.y - scale * (point.y - center.y)
-        if clamp {
-            let mx = max(0, (scale - 1) * size.width / 2), my = max(0, (scale - 1) * size.height / 2)
-            tx = min(max(tx, -mx), mx)
-            ty = min(max(ty, -my), my)
-        }
-        return CGAffineTransform(translationX: tx, y: ty).scaledBy(x: scale, y: scale)
-    }
-
-    /// Zooms the grid to what the fingers ask for, keeping the photo under them in place.
-    private func applyZoom() {
-        guard let q = anchorContentPoint() else { return }
-        let size = collectionView.bounds.size
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let scale = CGFloat(Double(layout.columns) / pinchValue)
-        UIView.performWithoutAnimation {
-            // Scroll so the photo needs as little sliding as possible, then zoom on the fingers.
-            let wantY = center.y + (finger.y - center.y) / scale
-            let maxY = max(0, collectionView.contentSize.height + bottomInset - size.height)
-            let offset = min(max(0, q.y - wantY), maxY)
-            collectionView.contentOffset = CGPoint(x: 0, y: offset)
-            collectionView.layoutIfNeeded()
-            collectionView.transform = zoomTransform(mapping: CGPoint(x: q.x, y: q.y - offset), to: finger, scale: scale, clamp: true)
-            updateGhost(target: finger, value: pinchValue)
-        }
-    }
-
-    /// The ghost keeps following the fingers from wherever it was when it was made.
-    private func updateGhost(target: CGPoint, value: Double) {
-        guard let ghost = ghost else { return }
-        let size = collectionView.bounds.size
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let scale = CGFloat(Double(ghost.columns) / value)
-        let k = scale / ghost.scale
-        let tx = target.x - center.x + k * (center.x + ghost.translation.x - ghost.finger.x)
-        let ty = target.y - center.y + k * (center.y + ghost.translation.y - ghost.finger.y)
-        ghost.view.transform = CGAffineTransform(translationX: tx, y: ty).scaledBy(x: scale, y: scale)
-        // The blend follows the fingers: fully the old size where it switched, fully the new
-        // size a little further on.
-        let distance = abs(log(value / ghost.switchValue)) / Self.blendSpan
-        ghost.view.alpha = ghost.startAlpha * CGFloat(max(0, 1 - distance))
-    }
-
-    /// Passing a size: a still picture of the old size sits on top and blends away as the
-    /// fingers keep going, while the new size takes over underneath; both follow the fingers.
-    private func switchLayout(to columns: Int) {
-        // Going back to the size that's blending out: the size on screen now was mostly
-        // hidden, so its picture starts as see-through as it was.
-        let startAlpha: CGFloat = ghost?.columns == columns ? 1 - (ghost?.view.alpha ?? 0) : 1
-        removeGhost()
-        let size = collectionView.bounds.size
-        if startAlpha > 0.01, let snapshot = collectionView.snapshotView(afterScreenUpdates: false) {
-            snapshot.isUserInteractionEnabled = false
-            snapshot.bounds = CGRect(origin: .zero, size: size)
-            snapshot.center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let current = collectionView.transform
-            snapshot.transform = current
-            snapshot.alpha = startAlpha
-            insertSubview(snapshot, aboveSubview: collectionView)
-            ghost = (view: snapshot, columns: layout.columns, scale: current.a,
-                     translation: CGPoint(x: current.tx, y: current.ty), finger: finger,
-                     switchValue: pinchValue, startAlpha: startAlpha)
-        }
-        UIView.performWithoutAnimation {
-            layout.columns = columns
-            collectionView.layoutIfNeeded()
-        }
-    }
-
-    private func removeGhost() {
-        ghost?.view.layer.removeAllAnimations()
-        ghost?.view.removeFromSuperview()
-        ghost = nil
-    }
-
-    /// Letting go: settle on whichever size is closest (by square size, what the eye sees).
-    private func settle() {
-        let value = min(max(pinchValue, Double(Self.options.first!)), Double(Self.options.last!))
-        let target = Self.options.min { abs(1 / Double($0) - 1 / value) < abs(1 / Double($1) - 1 / value) } ?? 3
-        if target != layout.columns {
-            switchLayout(to: target)
-            applyZoom()
-        }
-        guard let q = anchorContentPoint() else {
-            collectionView.transform = .identity
-            finishSettle()
-            return
-        }
-        // Where the photo ends up with the grid back at its normal size.
-        let size = collectionView.bounds.size
-        let maxY = max(0, collectionView.contentSize.height + bottomInset - size.height)
-        let current = collectionView.contentOffset.y
-        let final = min(max(0, q.y - finger.y), maxY)
-        // Scroll there now, and move the zoom by the same amount so nothing jumps.
-        let transform = collectionView.transform
-        let scale = transform.a
-        UIView.performWithoutAnimation {
-            collectionView.contentOffset = CGPoint(x: 0, y: final)
-            collectionView.layoutIfNeeded()
-            collectionView.transform = CGAffineTransform(translationX: transform.tx, y: transform.ty + scale * (final - current)).scaledBy(x: scale, y: scale)
-        }
-        let landing = CGPoint(x: q.x, y: q.y - final)
-        UIView.animate(withDuration: settleDuration, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-            self.collectionView.transform = .identity
-            self.updateGhost(target: landing, value: Double(target))
-            // Letting go finishes the blend.
-            self.ghost?.view.alpha = 0
-        } completion: { [weak self, token = settleToken] _ in
-            guard let self = self, self.settleToken == token else { return }
-            self.removeGhost()
-            self.finishSettle()
-        }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.5)
-    }
-
     private func finishSettle() {
         anchor = nil
         UserDefaults.standard.set(layout.columns, forKey: Self.columnsKey)
+        if let pending = pendingSections {
+            pendingSections = nil
+            update(sections: pending)
+        }
         // Sharper pictures when the squares are big.
         for indexPath in collectionView.indexPathsForVisibleItems {
             if let cell = collectionView.cellForItem(at: indexPath) as? GridCell { configure(cell, at: indexPath) }
@@ -671,6 +646,8 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
 final class ZoomGridLayout: UICollectionViewLayout {
     var sections: [(hasHeader: Bool, count: Int)] = [] { didSet { invalidateLayout() } }
     var columns: Int { didSet { if columns != oldValue { invalidateLayout() } } }
+    /// Where to scroll when a pinch lands on this layout (keeps the photo under the fingers).
+    var pinnedOffsetY: CGFloat?
 
     private let gap: CGFloat = 2
     private let headerHeight: CGFloat = 34
@@ -719,6 +696,11 @@ final class ZoomGridLayout: UICollectionViewLayout {
         cellFrames = cells
         headerFrames = headers
         height = y
+    }
+
+    override func targetContentOffset(forProposedContentOffset proposedContentOffset: CGPoint) -> CGPoint {
+        guard let y = pinnedOffsetY else { return super.targetContentOffset(forProposedContentOffset: proposedContentOffset) }
+        return CGPoint(x: 0, y: y)
     }
 
     override var collectionViewContentSize: CGSize {
