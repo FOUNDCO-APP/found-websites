@@ -67,6 +67,10 @@ public class FoundPhotoGridPlugin: CAPPlugin, CAPBridgedPlugin {
             if grid.superview !== web { web.addSubview(grid) }
             // On top of the page, exactly in the space the page leaves open under the tabs.
             web.bringSubviewToFront(grid)
+            // A heart or note refreshes the grid while a photo is open: the photo stays on top.
+            if let viewer = self.viewer, viewer.superview === web {
+                web.bringSubviewToFront(viewer)
+            }
             grid.frame = frame
             grid.bottomInset = 8
             grid.update(sections: sections)
