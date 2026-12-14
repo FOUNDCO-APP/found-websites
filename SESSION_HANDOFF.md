@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Edit My Site redesign from the approved mockup (Shawn: "publish this and push it")
+
+- Mockup Shawn approved: https://claude.ai/artifact/A36NH4Lx9RLvhgQcbzwLZC. Team round (role views by one assistant): approve; menu fix helps the Menu tool in More too.
+- Built (`SiteEditor.tsx`, `CatalogManager.tsx`):
+  1. Hub renamed "My website". No big homepage photo: a slim card with a thumbnail, business name, Live (or Not live yet) · web address and View. "Finish your site" shows a progress bar ("2 of 4 done"). Groups: Quick changes (special, main photo), Edit your pages (Home, About, Menu or Services/Products, Gallery, Contact), Settings (Business details). The Pages dropdown is gone from the hub; "Change my words" screen removed (each page has its own words and AI row).
+  2. One header on every Edit My Site screen: green back arrow, page name centered, "Pages ⌄" on the right (the boxed back button and "YOU ARE EDITING" are gone).
+  3. AI rewrite is a row in the list on Home and About (no separate box). Contact: "Small label above the title" is now "Words above the form title".
+  4. Menu/products (also More > Menu/Products): search across every item at the top, a green Add button, categories as rows ("Tacos · 14 items · 1 sold out"). Tapping a category opens its own page with compact rows (small photo, name, price) and a sold-out switch that saves through the existing menu save. "How guests get orders" is one row with its own page. Item editing is a full-screen page (was a slide-up), with a category picker for new items. Removing a category asks in the Found pop-up.
+  5. Gallery: green "Add photos" opens a full-page picker (tap many, one Add button). "Your photos · N" and "Sample photos · N" (tagged SAMPLE) are shown separately; Gallery header photo row at the bottom. Booking/estimate/menu header photos moved to Business details.
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test: More > Edit My Site on Rosa's: hub layout; open each page from Edit your pages; Menu: search "asada", open Tacos, flip a sold-out switch, edit an item, add one; Gallery: Add photos, remove a sample.
+
 ## December 14 — Edit My Site: cleanup after Shawn's iPhone check of step 2
 
 - Shawn's iPhone check of the new page screens: About and Contact good. Five fixes asked; built (`SiteEditor.tsx`):

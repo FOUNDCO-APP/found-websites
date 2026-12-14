@@ -1,7 +1,9 @@
-﻿"use client"
+"use client"
 import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 import React, { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
+import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
 import Link from "next/link"
 import { updateMenuItems, uploadMenuItemPhoto } from "@/app/dashboard/(app)/site/actions"
 import { TYPE, TEXT_OPACITY, GREEN, BLACK } from "@/lib/dashboard/typography"
@@ -214,7 +216,6 @@ export default function CatalogManager({ mode, companyName, slug, initialCategor
   const [addingCategory, setAddingCategory] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState("")
   const [editingCategoryIndex, setEditingCategoryIndex] = useState<number | null>(null)
-  const [categoryActionIndex, setCategoryActionIndex] = useState<number | null>(null)
   const [categoryDraftName, setCategoryDraftName] = useState("")
   const [editingItem, setEditingItem] = useState<{ catIndex: number; itemIndex: number | null } | null>(null)
   const [itemDraft, setItemDraft] = useState<ItemDraft>(EMPTY_DRAFT)
@@ -224,7 +225,10 @@ export default function CatalogManager({ mode, companyName, slug, initialCategor
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState("")
-  const [expandedCategories, setExpandedCategories] = useState<Set<number>>(new Set())
+  const [openCat, setOpenCat] = useState<number | null>(null)
+  const [catSearch, setCatSearch] = useState("")
+  const [showFulfillment, setShowFulfillment] = useState(false)
+  const { confirm: foundConfirm, confirmElement } = useFoundConfirm()
 
   const sheetOpen = Boolean(editingItem)
 
@@ -282,9 +286,11 @@ export default function CatalogManager({ mode, companyName, slug, initialCategor
   }, [sheetOpen])
 
   const itemCount = categories.reduce((sum, category) => sum + category.items.length, 0)
-  const compactCatalog = itemCount > 20 || categories.length > 5
-  const showSearch = itemCount > 8 || categories.length > 3
   const searchTerm = search.trim().toLowerCase()
+  const searchResults = searchTerm
+    ? categories.flatMap((category, catIndex) => category.items.map((item, itemIndex) => ({ item, catIndex, itemIndex })))
+      .filter(({ item, catIndex }) => item.name.toLowerCase().includes(searchTerm) || item.description.toLowerCase().includes(searchTerm) || categories[catIndex].category.toLowerCase().includes(searchTerm))
+    : []
   const publicHref = `${getPublicSiteOrigin(slug, customDomain)}${copy.previewPath}`
   const fulfillmentLabel = catalogSettings.fulfillment === "both" ? (isProducts ? "Pickup and shipping" : "Pickup and delivery") : catalogSettings.fulfillment === "shipping" ? (isProducts ? "Shipping only" : "Delivery only") : catalogSettings.fulfillment === "pickup" ? "Pickup only" : "Checkout paused"
 
@@ -324,7 +330,6 @@ export default function CatalogManager({ mode, companyName, slug, initialCategor
     if (saving) return
     const next = [...categories]
     next.splice(index, 1)
-    setCategoryActionIndex(null)
     await persist(next)
   }
 
@@ -397,6 +402,40 @@ export default function CatalogManager({ mode, companyName, slug, initialCategor
     })
     const ok = await persist(next)
     if (ok) setEditingItem(null)
+  }
+
+  async function toggleSoldOut(catIndex: number, itemIndex: number) {
+    if (saving) return
+    const next = categories.map((category, categoryIndex) => categoryIndex !== catIndex ? category : {
+      ...category,
+      items: category.items.map((item, index) => index !== itemIndex ? item : { ...item, availability: item.availability === "sold_out" ? "active" as const : "sold_out" as const }),
+    })
+    await persist(next)
+  }
+
+  function renderItemRow(item: CatalogItem, catIndex: number, itemIndex: number, divider: boolean, categoryLabel?: string) {
+    const image = uniqueImages(item)[0]
+    const soldOut = item.availability === "sold_out"
+    const hidden = item.availability === "hidden"
+    const initials = item.name.split(/\s+/).filter(Boolean).map(word => word[0]).join("").slice(0, 2).toUpperCase()
+    const sub = soldOut ? "Sold out" : hidden ? "Hidden from your site" : categoryLabel ?? (item.description || "Tap to edit")
+    return (
+      <div key={`${catIndex}-${itemIndex}-${item.name}`} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 14px", borderTop: divider ? DIVIDER : "none" }}>
+        <button onClick={() => openItem(catIndex, itemIndex)} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, padding: 0, border: "none", background: "none", color: "white", textAlign: "left", cursor: "pointer" }}>
+          {image
+            ? <img src={image} alt="" style={{ width: 48, height: 48, borderRadius: 10, objectFit: "cover", flexShrink: 0, opacity: soldOut ? 0.45 : 1 }} />
+            : <span style={{ width: 48, height: 48, borderRadius: 10, flexShrink: 0, backgroundColor: "rgba(255,255,255,0.07)", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.55)", fontSize: 15, fontWeight: 700 }}>{initials}</span>}
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", opacity: soldOut ? 0.5 : 1 }}>{item.name}</span>
+            <span style={{ display: "block", marginTop: 2, fontSize: 13, color: soldOut ? "#F0B54A" : "rgba(255,255,255,0.55)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</span>
+          </span>
+          <span style={{ fontSize: 15, fontWeight: 600, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", color: item.price ? "white" : "rgba(255,255,255,0.4)", opacity: soldOut ? 0.5 : 1 }}>{item.price ? priceLabel(item.price) : "No price"}</span>
+        </button>
+        <button role="switch" aria-checked={!soldOut} aria-label={soldOut ? `${item.name} is sold out. Turn back on` : `Mark ${item.name} sold out`} onClick={() => void toggleSoldOut(catIndex, itemIndex)} disabled={saving} style={{ position: "relative", width: 46, height: 28, flexShrink: 0, borderRadius: 14, border: "none", padding: 0, cursor: "pointer", backgroundColor: soldOut ? "rgba(255,255,255,0.18)" : GREEN, transition: "background-color 0.2s" }}>
+          <span style={{ position: "absolute", top: 2, left: soldOut ? 2 : 20, width: 24, height: 24, borderRadius: "50%", backgroundColor: "white", boxShadow: "0 1px 3px rgba(0,0,0,0.35)", transition: "left 0.2s" }} />
+        </button>
+      </div>
+    )
   }
 
   async function removeItem(catIndex: number, itemIndex: number) {
@@ -485,138 +524,125 @@ export default function CatalogManager({ mode, companyName, slug, initialCategor
 
         {embedded && saved && <div style={{ marginBottom: 12, borderRadius: 100, padding: "9px 12px", backgroundColor: `${GREEN}16`, color: GREEN, ...TYPE.footnote, fontWeight: 900, textAlign: "center" }}>Saved</div>}
 
-        <section style={{ marginBottom: 18, borderRadius: 22, padding: 16, border: "1px solid rgba(255,255,255,0.08)", background: "linear-gradient(135deg, rgba(49,209,88,0.13), rgba(255,255,255,0.035))" }}>
-          <p style={{ margin: "0 0 4px", ...TYPE.caption, color: GREEN }}>{fulfillmentLabel}</p>
-          <h2 style={{ margin: "0 0 6px", ...TYPE.headline, color: "white" }}>{isProducts ? "How customers receive purchases" : "How guests receive orders"}</h2>
-          <p style={{ margin: "0 0 14px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{isProducts ? "Set pickup, shipping, both, or pause checkout without making the site look broken." : "Choose what this business can actually handle today."}</p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 }}>
-            {(["both", "pickup", "shipping", "unavailable"] as FulfillmentMode[]).map((modeValue) => {
-              const active = catalogSettings.fulfillment === modeValue
-              const label = modeValue === "both" ? "Both" : modeValue === "shipping" ? (isProducts ? "Ship" : "Deliver") : modeValue === "pickup" ? "Pickup" : "Pause"
-              return <button key={modeValue} onClick={() => void saveSettings({ ...catalogSettings, fulfillment: modeValue })} disabled={saving} style={{ border: active ? `1px solid ${GREEN}` : "1px solid rgba(255,255,255,0.09)", borderRadius: 14, padding: "11px 7px", backgroundColor: active ? `${GREEN}18` : "rgba(255,255,255,0.04)", color: active ? GREEN : `rgba(255,255,255,${TEXT_OPACITY.secondary})`, ...TYPE.footnote, fontWeight: 850 }}>{label}</button>
-            })}
+        {error && <p style={{ margin: "0 0 12px", borderRadius: 14, padding: "12px 13px", backgroundColor: "rgba(255,69,58,0.13)", border: "1px solid rgba(255,69,58,0.28)", color: "#FF453A", ...TYPE.footnote, fontWeight: 760 }}>{error}</p>}
+
+        {categories.length === 0 && !addingCategory ? (
+          <div style={{ borderRadius: 16, backgroundColor: ROW_BG, padding: "40px 22px", textAlign: "center" }}>
+            <p style={{ margin: "0 0 8px", ...TYPE.title, color: "white" }}>{copy.emptyTitle}</p>
+            <p style={{ margin: "0 auto 20px", maxWidth: 430, ...TYPE.body, lineHeight: 1.5, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{copy.emptyBody}</p>
+            <button onClick={() => setAddingCategory(true)} style={greenButton}>{copy.addCategory}</button>
           </div>
-        </section>
-        <section style={{ borderRadius: 24, overflow: "hidden", border: "1px solid rgba(255,255,255,0.08)", background: "linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.02))" }}>
-          <div style={{ padding: "18px 18px 14px", borderBottom: "1px solid rgba(255,255,255,0.07)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <div>
-              <p style={{ margin: "0 0 3px", ...TYPE.title, color: "white" }}>{companyName}</p>
-              <p style={{ margin: 0, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{categories.length} categories - {itemCount} items</p>
-            </div>
-            <div style={{ display: "grid", gap: 8, justifyItems: "end" }}>
-              {categories.length > 0 && <button onClick={() => openItem(0, null)} style={{ border: "none", borderRadius: 999, padding: "12px 16px", backgroundColor: GREEN, color: BLACK, ...TYPE.subhead, fontWeight: 850, cursor: "pointer" }}>{copy.addItem}</button>}
-              <button onClick={() => setAddingCategory(true)} style={{ border: "1px solid rgba(255,255,255,0.08)", borderRadius: 999, padding: "9px 12px", backgroundColor: "rgba(255,255,255,0.035)", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, ...TYPE.footnote, fontWeight: 800, cursor: "pointer" }}>Category</button>
-            </div>
-          </div>
+        ) : (
+          <>
+            {itemCount > 0 && (
+              <SearchField value={search} onChange={setSearch} placeholder={`Search all ${itemCount} ${itemCount === 1 ? copy.itemNoun : `${copy.itemNoun}s`}`} />
+            )}
 
-          {error && <p style={{ margin: 18, borderRadius: 14, padding: "12px 13px", backgroundColor: "rgba(255,69,58,0.13)", border: "1px solid rgba(255,69,58,0.28)", color: "#FF453A", ...TYPE.footnote, fontWeight: 760 }}>{error}</p>}
+            {searchTerm ? (
+              <>
+                <SectionLabel>{searchResults.length} {searchResults.length === 1 ? "result" : "results"}</SectionLabel>
+                <div style={groupStyle}>
+                  {searchResults.length === 0
+                    ? <p style={{ margin: 0, padding: "22px 16px", textAlign: "center", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.subhead }}>Nothing matches “{search.trim()}”.</p>
+                    : searchResults.map(({ item, catIndex, itemIndex }, i) => renderItemRow(item, catIndex, itemIndex, i > 0, categories[catIndex]?.category))}
+                </div>
+              </>
+            ) : (
+              <>
+                {categories.length > 0 && <button onClick={() => openItem(0, null)} style={{ ...greenButton, width: "100%", marginTop: itemCount > 0 ? 14 : 0 }}>+ {copy.addItem}</button>}
 
-          {categories.length === 0 && !addingCategory && (
-            <div style={{ padding: "48px 24px", textAlign: "center" }}>
-              <p style={{ margin: "0 0 8px", ...TYPE.title, color: "white" }}>{copy.emptyTitle}</p>
-              <p style={{ margin: "0 auto 22px", maxWidth: 430, ...TYPE.body, lineHeight: 1.55, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{copy.emptyBody}</p>
-              <button onClick={() => setAddingCategory(true)} style={{ border: "none", borderRadius: 999, padding: "15px 22px", backgroundColor: GREEN, color: BLACK, ...TYPE.subhead, fontWeight: 850 }}>{copy.addCategory}</button>
+                <SectionLabel>Categories</SectionLabel>
+                <div style={groupStyle}>
+                  {categories.map((category, catIndex) => {
+                    const soldOut = category.items.filter(item => item.availability === "sold_out").length
+                    return <ListRow key={`${category.category}-${catIndex}`} divider={catIndex > 0} icon="list" title={category.category} sub={`${category.items.length} ${category.items.length === 1 ? "item" : "items"}${soldOut ? ` · ${soldOut} sold out` : ""}`} onClick={() => { setCatSearch(""); setOpenCat(catIndex) }} />
+                  })}
+                  {addingCategory ? (
+                    <div style={{ padding: 14, borderTop: categories.length ? DIVIDER : undefined }}>
+                      <input value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && void addCategory()} autoFocus placeholder={copy.categoryPlaceholder} style={inputStyle({ marginBottom: 10 })} />
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 9 }}>
+                        <button onClick={() => { setAddingCategory(false); setNewCategoryName("") }} disabled={saving} style={{ borderRadius: 13, padding: "13px 0", border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "transparent", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, ...TYPE.subhead, fontWeight: 700 }}>Cancel</button>
+                        <button onClick={() => void addCategory()} disabled={!newCategoryName.trim() || saving} style={{ borderRadius: 13, padding: "13px 0", border: "none", backgroundColor: newCategoryName.trim() && !saving ? GREEN : "rgba(255,255,255,0.08)", color: newCategoryName.trim() && !saving ? BLACK : `rgba(255,255,255,${TEXT_OPACITY.disabled})`, ...TYPE.subhead, fontWeight: 800 }}>{saving ? "Saving..." : "Add category"}</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <ListRow divider={categories.length > 0} icon="plus" title="Add a category" onClick={() => setAddingCategory(true)} />
+                  )}
+                </div>
+
+                <SectionLabel>{isProducts ? "Checkout" : "Ordering"}</SectionLabel>
+                <div style={groupStyle}>
+                  <ListRow icon="truck" title={isProducts ? "How customers get purchases" : "How guests get orders"} sub={fulfillmentLabel} onClick={() => setShowFulfillment(true)} />
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </div>
+
+      {openCat !== null && categories[openCat] && (() => {
+        const category = categories[openCat]
+        const term = catSearch.trim().toLowerCase()
+        const rows = category.items.map((item, itemIndex) => ({ item, itemIndex })).filter(({ item }) => !term || item.name.toLowerCase().includes(term) || item.description.toLowerCase().includes(term))
+        return (
+          <FullPage title={editingCategoryIndex === openCat ? "Rename" : category.category} onBack={() => { setOpenCat(null); setEditingCategoryIndex(null) }}>
+            {category.items.length > 8 && <SearchField value={catSearch} onChange={setCatSearch} placeholder={`Search ${category.category}`} />}
+            <button onClick={() => openItem(openCat, null)} style={{ ...greenButton, width: "100%", marginTop: category.items.length > 8 ? 14 : 0 }}>+ Add to {category.category}</button>
+            <SectionLabel>{category.items.length} {category.items.length === 1 ? "item" : "items"}</SectionLabel>
+            {category.items.length > 0 && <p style={{ margin: "-4px 4px 10px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Switch off anything you&apos;ve run out of.</p>}
+            <div style={groupStyle}>
+              {rows.length === 0
+                ? <p style={{ margin: 0, padding: "22px 16px", textAlign: "center", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.subhead }}>{category.items.length ? "Nothing matches." : `No ${copy.itemNoun}s yet.`}</p>
+                : rows.map(({ item, itemIndex }, i) => renderItemRow(item, openCat, itemIndex, i > 0))}
             </div>
-          )}
-
-          {addingCategory && (
-            <div style={{ padding: 18, borderBottom: "1px solid rgba(255,255,255,0.07)", backgroundColor: `${GREEN}08` }}>
-              <p style={{ margin: "0 0 9px", ...TYPE.caption, color: GREEN }}>New {copy.categoryNoun}</p>
-              <input value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && void addCategory()} autoFocus placeholder={copy.categoryPlaceholder} style={inputStyle({ marginBottom: 10 })} />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 9 }}>
-                <button onClick={() => { setAddingCategory(false); setNewCategoryName("") }} disabled={saving} style={{ borderRadius: 13, padding: "13px 0", border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "transparent", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, ...TYPE.subhead, fontWeight: 700 }}>Cancel</button>
-                <button onClick={() => void addCategory()} disabled={!newCategoryName.trim() || saving} style={{ borderRadius: 13, padding: "13px 0", border: "none", backgroundColor: newCategoryName.trim() && !saving ? GREEN : "rgba(255,255,255,0.08)", color: newCategoryName.trim() && !saving ? BLACK : `rgba(255,255,255,${TEXT_OPACITY.disabled})`, ...TYPE.subhead, fontWeight: 850 }}>{saving ? "Saving..." : "Add Category"}</button>
-              </div>
-            </div>
-          )}
-
-          {showSearch && (
-            <div style={{ padding: "0 18px 16px", borderBottom: "1px solid rgba(255,255,255,0.055)" }}>
-              <label style={{ display: "block", position: "relative" }}>
-                <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "rgba(255,255,255,0.36)", ...TYPE.footnote, fontWeight: 900 }}>Search</span>
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={isProducts ? "Find a product" : "Find a menu item"}
-                  style={{ ...inputStyle({ paddingLeft: 72, backgroundColor: "rgba(255,255,255,0.055)" }) }}
-                />
-              </label>
-              {compactCatalog && !searchTerm && (
-                <p style={{ margin: "8px 2px 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.4 }}>Large {isProducts ? "product lists" : "menus"} start collapsed. Open only the category you need.</p>
+            <div style={{ ...groupStyle, marginTop: 22 }}>
+              {editingCategoryIndex === openCat ? (
+                <div style={{ padding: 14 }}>
+                  <input value={categoryDraftName} onChange={(event) => setCategoryDraftName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && void saveCategoryName(openCat)} autoFocus style={inputStyle({ marginBottom: 10 })} />
+                  <button onClick={() => void saveCategoryName(openCat)} disabled={saving} style={{ ...greenButton, width: "100%" }}>{saving ? "Saving..." : "Save name"}</button>
+                </div>
+              ) : (
+                <ListRow icon="pencil" title="Rename this category" sub={category.category} onClick={() => { setCategoryDraftName(category.category); setEditingCategoryIndex(openCat) }} />
               )}
             </div>
-          )}
-          {categories.map((category, catIndex) => {
-            const categoryMatches = searchTerm.length > 0 && category.category.toLowerCase().includes(searchTerm)
-            const visibleItems = searchTerm && !categoryMatches
-              ? category.items.filter(item => item.name.toLowerCase().includes(searchTerm) || item.description.toLowerCase().includes(searchTerm))
-              : category.items
-            if (searchTerm && !categoryMatches && visibleItems.length === 0) return null
-            const categoryCollapsed = !searchTerm && compactCatalog && !expandedCategories.has(catIndex)
-            return (
-            <div key={`${category.category}-${catIndex}`} style={{ borderTop: catIndex === 0 && !addingCategory ? "none" : "1px solid rgba(255,255,255,0.055)", padding: "20px 18px 22px" }}>
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, position: "relative", marginBottom: categoryCollapsed ? 0 : 14 }}>
-                <button
-                  type="button"
-                  aria-label={categoryCollapsed ? `Open ${category.category}` : `Close ${category.category}`}
-                  onClick={() => setExpandedCategories(prev => { const next = new Set(prev); if (next.has(catIndex)) next.delete(catIndex); else next.add(catIndex); return next })}
-                  style={{ width: 32, height: 32, marginTop: 1, borderRadius: 999, border: "1px solid rgba(255,255,255,0.07)", backgroundColor: "rgba(255,255,255,0.035)", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, ...TYPE.subhead, fontWeight: 900, cursor: "pointer", transform: categoryCollapsed ? "rotate(-90deg)" : undefined }}
-                >v</button>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  {editingCategoryIndex === catIndex ? (
-                    <input value={categoryDraftName} onChange={(event) => setCategoryDraftName(event.target.value)} onBlur={() => void saveCategoryName(catIndex)} onKeyDown={(event) => event.key === "Enter" && void saveCategoryName(catIndex)} autoFocus style={{ width: "100%", background: "transparent", border: "none", outline: "none", color: "white", ...TYPE.title, fontWeight: 820 }} />
-                  ) : (
-                    <button onClick={() => { setCategoryDraftName(category.category); setEditingCategoryIndex(catIndex); setCategoryActionIndex(null) }} style={{ display: "block", width: "100%", padding: 0, border: "none", background: "none", color: "white", textAlign: "left", ...TYPE.title, fontWeight: 820, cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{category.category}</button>
-                  )}
-                  <p style={{ margin: "5px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>{category.items.length} {category.items.length === 1 ? copy.itemNoun : `${copy.itemNoun}s`}</p>
-                </div>
-                <button aria-label={`Category actions for ${category.category}`} onClick={() => setCategoryActionIndex(categoryActionIndex === catIndex ? null : catIndex)} style={{ width: 36, height: 36, borderRadius: 999, border: "1px solid rgba(255,255,255,0.07)", backgroundColor: "rgba(255,255,255,0.035)", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.subhead, fontWeight: 850, lineHeight: 1, cursor: "pointer" }}>...</button>
-                {categoryActionIndex === catIndex && (
-                  <div style={{ position: "absolute", right: 0, top: 44, zIndex: 5, width: 188, borderRadius: 16, overflow: "hidden", border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "#151917", boxShadow: "0 18px 45px rgba(0,0,0,0.38)" }}>
-                    <button onClick={() => { setCategoryActionIndex(null); setCategoryDraftName(category.category); setEditingCategoryIndex(catIndex) }} style={{ width: "100%", border: "none", padding: "13px 14px", background: "none", color: "white", textAlign: "left", ...TYPE.footnote, fontWeight: 800 }}>Rename category</button>
-                    <button onClick={() => void removeCategory(catIndex)} style={{ width: "100%", border: "none", borderTop: "1px solid rgba(255,255,255,0.07)", padding: "13px 14px", background: "none", color: "rgba(255,100,100,0.76)", textAlign: "left", ...TYPE.footnote, fontWeight: 800 }}>Remove category</button>
-                  </div>
-                )}
-              </div>
+            <button onClick={async () => { const index = openCat; if (await foundConfirm({ title: `Remove ${category.category}?`, message: `Its ${category.items.length} ${category.items.length === 1 ? "item comes" : "items come"} off your site too.`, confirmLabel: "Remove category", cancelLabel: "Keep it", destructive: true })) { setOpenCat(null); void removeCategory(index) } }} disabled={saving} style={{ width: "100%", marginTop: 14, padding: "14px 0", borderRadius: 14, border: "1px solid rgba(255,70,70,0.24)", backgroundColor: "transparent", color: "#ff6b62", ...TYPE.subhead, fontWeight: 700 }}>Remove this category</button>
+          </FullPage>
+        )
+      })()}
 
-              {!categoryCollapsed && <div style={{ display: "grid", gap: 10 }}>
-                {visibleItems.map((item) => {
-                  const itemIndex = category.items.indexOf(item)
-                  const images = uniqueImages(item)
-                  const variants = normalizeVariants(item.options ?? [], item.variants, Boolean(item.inventory_tracking))
-                  const tracked = Boolean(item.inventory_tracking && variants.length)
-                  const totalStock = tracked ? variants.reduce((sum, variant) => sum + (variant.stock ?? 0), 0) : null
-                  const optionCount = normalizeOptions(item.options).reduce((sum, option) => sum + option.choices.length, 0)
-                  const status = tracked ? `${totalStock} in stock` : optionCount ? `${optionCount} choices` : images.length ? `${images.length} ${images.length === 1 ? "photo" : "photos"}` : "Needs photo"
-                  return (
-                    <button key={`${item.name}-${itemIndex}`} onClick={() => openItem(catIndex, itemIndex)} style={{ border: "1px solid rgba(255,255,255,0.045)", borderRadius: 20, padding: 10, background: "transparent", display: "grid", gridTemplateColumns: "84px minmax(0, 1fr) auto", alignItems: "center", gap: 14, textAlign: "left", cursor: "pointer" }}>
-                      {images[0] ? <img src={images[0]} alt="" style={{ width: 84, height: 84, borderRadius: 18, objectFit: "contain", backgroundColor: "rgba(255,255,255,0.96)", flexShrink: 0 }} /> : <div style={{ width: 84, height: 84, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.055)", border: "1px solid rgba(255,255,255,0.055)", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.34)", ...TYPE.footnote, fontWeight: 850 }}>Photo</div>}
-                      <span style={{ minWidth: 0 }}>
-                        <span style={{ display: "block", ...TYPE.subhead, fontWeight: 900, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.name}</span>
-                        {item.description && <span style={{ display: "block", marginTop: 5, ...TYPE.footnote, lineHeight: 1.35, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</span>}
-                        <span style={{ display: "inline-flex", marginTop: 9, borderRadius: 999, padding: "5px 9px", backgroundColor: tracked ? `${GREEN}14` : "rgba(255,255,255,0.055)", color: tracked ? GREEN : `rgba(255,255,255,${TEXT_OPACITY.secondary})`, ...TYPE.footnote, fontWeight: 850 }}>{status}</span>
-                      </span>
-                      <span style={{ display: "grid", justifyItems: "end", gap: 7, flexShrink: 0 }}>
-                        <span style={{ ...TYPE.subhead, fontWeight: 950, color: item.price ? GREEN : "rgba(255,255,255,0.42)", whiteSpace: "nowrap" }}>{item.price ? priceLabel(item.price) : "No price"}</span>
-                        <span style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, fontWeight: 850 }}>Tap to edit</span>
-                      </span>
-                    </button>
-                  )
-                })}
-                <button onClick={() => openItem(catIndex, null)} style={{ border: `1px solid ${GREEN}33`, borderRadius: 18, padding: "15px 16px", backgroundColor: `${GREEN}10`, color: GREEN, textAlign: "center", ...TYPE.subhead, fontWeight: 900, cursor: "pointer" }}>+ {copy.addItem}</button>
-              </div>}
-            </div>
-            )
-          })}
-        </section>
-      </div>
+      {showFulfillment && (
+        <FullPage title={isProducts ? "How customers get purchases" : "How guests get orders"} onBack={() => setShowFulfillment(false)}>
+          <p style={{ margin: "0 4px 12px", ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>Choose what you can handle today. You can change it anytime.</p>
+          <div style={groupStyle}>
+            {(["both", "pickup", "shipping", "unavailable"] as FulfillmentMode[]).map((modeValue, i) => {
+              const active = catalogSettings.fulfillment === modeValue
+              const title = modeValue === "both" ? (isProducts ? "Pickup and shipping" : "Pickup and delivery") : modeValue === "shipping" ? (isProducts ? "Shipping only" : "Delivery only") : modeValue === "pickup" ? "Pickup only" : "Paused"
+              const sub = modeValue === "both" ? "Customers choose at checkout" : modeValue === "shipping" ? (isProducts ? "Every order ships" : "Every order is delivered") : modeValue === "pickup" ? "No address asked" : "Not taking orders right now"
+              return (
+                <button key={modeValue} onClick={() => void saveSettings({ ...catalogSettings, fulfillment: modeValue })} disabled={saving} style={{ width: "100%", minHeight: 60, padding: "10px 16px", border: "none", borderTop: i > 0 ? DIVIDER : "none", background: "none", color: "white", display: "flex", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer" }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 16, fontWeight: 600 }}>{title}</span>
+                    <span style={{ display: "block", fontSize: 13, color: "rgba(255,255,255,0.6)" }}>{sub}</span>
+                  </span>
+                  {active && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>}
+                </button>
+              )
+            })}
+          </div>
+        </FullPage>
+      )}
 
       {editingItem && (
         <>
-          <div onClick={() => setEditingItem(null)} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.72)", backdropFilter: "blur(7px)", zIndex: 50 }} />
-          <div style={{ position: "fixed", left: 12, right: 12, bottom: "calc(84px + env(safe-area-inset-bottom))", zIndex: 60, maxHeight: "min(82dvh, 720px)", overflowY: "auto", borderRadius: 30, border: "1px solid rgba(255,255,255,0.12)", backgroundColor: "#111613", boxShadow: "0 -26px 90px rgba(0,0,0,0.62)", padding: "22px 20px 24px" }}>
-            <div style={{ width: 38, height: 4, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.16)", margin: "0 auto 18px" }} />
-            <p style={{ margin: "0 0 15px", ...TYPE.caption, color: GREEN }}>{editingItem.itemIndex === null ? `Add ${copy.itemNoun}` : `Edit ${copy.itemNoun}`}</p>
+          <FullPage title={editingItem.itemIndex === null ? `New ${copy.itemNoun}` : `Edit ${copy.itemNoun}`} onBack={() => setEditingItem(null)} zIndex={95}>
+            {editingItem.itemIndex === null && categories.length > 1 && (
+              <div style={{ marginBottom: 14 }}>
+                <p style={{ margin: "0 0 8px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, fontWeight: 700 }}>Category</p>
+                <select value={editingItem.catIndex} onChange={(event) => setEditingItem({ catIndex: Number(event.target.value), itemIndex: null })} style={inputStyle({ appearance: "none" })}>
+                  {categories.map((category, index) => <option key={index} value={index}>{category.category}</option>)}
+                </select>
+              </div>
+            )}
 
             <div style={{ marginBottom: 14 }}>
               <p style={{ margin: "0 0 10px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, fontWeight: 800 }}>{copy.photoLabel}</p>
@@ -723,10 +749,74 @@ export default function CatalogManager({ mode, companyName, slug, initialCategor
               <button onClick={() => setEditingItem(null)} disabled={saving} style={{ borderRadius: 14, padding: "14px 0", border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "transparent", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, ...TYPE.subhead, fontWeight: 750 }}>Cancel</button>
               <button onClick={() => void saveItem()} disabled={!itemDraft.name.trim() || saving} style={{ borderRadius: 14, padding: "14px 0", border: "none", backgroundColor: itemDraft.name.trim() && !saving ? GREEN : "rgba(255,255,255,0.08)", color: itemDraft.name.trim() && !saving ? BLACK : `rgba(255,255,255,${TEXT_OPACITY.disabled})`, ...TYPE.subhead, fontWeight: 900 }}>{saving ? "Saving..." : copy.save}</button>
             </div>
-          </div>
+          </FullPage>
         </>
       )}
+      {confirmElement}
     </main>
+  )
+}
+
+const ROW_BG = "#161B18"
+const DIVIDER = "1px solid rgba(255,255,255,0.08)"
+const groupStyle: React.CSSProperties = { borderRadius: 16, backgroundColor: ROW_BG, overflow: "hidden" }
+const greenButton: React.CSSProperties = { display: "block", border: "none", borderRadius: 14, padding: "15px 18px", backgroundColor: GREEN, color: BLACK, fontSize: 16, fontWeight: 700, cursor: "pointer" }
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <p style={{ margin: "24px 4px 10px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{children}</p>
+}
+
+function SearchField({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
+  return (
+    <label style={{ display: "flex", alignItems: "center", gap: 8, height: 44, padding: "0 12px", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.08)" }}>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} style={{ flex: 1, minWidth: 0, background: "none", border: "none", outline: "none", color: "white", fontSize: 16 }} />
+      {value && <button type="button" onClick={() => onChange("")} aria-label="Clear search" style={{ border: "none", background: "none", color: "rgba(255,255,255,0.5)", fontSize: 14, fontWeight: 700, cursor: "pointer", padding: 4 }}>Clear</button>}
+    </label>
+  )
+}
+
+function ListIcon({ icon }: { icon: "list" | "plus" | "truck" | "pencil" }) {
+  const p = { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: GREEN, strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true }
+  switch (icon) {
+    case "list": return <svg {...p}><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>
+    case "plus": return <svg {...p}><path d="M12 5v14M5 12h14"/></svg>
+    case "truck": return <svg {...p}><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>
+    case "pencil": return <svg {...p}><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+  }
+}
+
+function ListRow({ icon, title, sub, onClick, divider }: { icon: "list" | "plus" | "truck" | "pencil"; title: string; sub?: string; onClick: () => void; divider?: boolean }) {
+  return (
+    <button onClick={onClick} style={{ width: "100%", minHeight: 60, padding: "10px 14px", border: "none", borderTop: divider ? DIVIDER : "none", background: "none", color: "white", display: "flex", alignItems: "center", gap: 14, textAlign: "left", cursor: "pointer" }}>
+      <span style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: `${GREEN}24`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><ListIcon icon={icon} /></span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
+        {sub && <span style={{ display: "block", marginTop: 2, fontSize: 13, color: "rgba(255,255,255,0.6)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</span>}
+      </span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="m9 6 6 6-6 6"/></svg>
+    </button>
+  )
+}
+
+// Full-screen page (the dashboard never uses slide-ups for tasks). Portaled
+// to <body> so it covers the bottom dock and every sticky header.
+function FullPage({ title, onBack, children, zIndex = 90 }: { title: string; onBack: () => void; children: React.ReactNode; zIndex?: number }) {
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
+  if (!mounted) return null
+  return createPortal(
+    <div style={{ position: "fixed", inset: 0, zIndex, backgroundColor: BLACK, display: "flex", flexDirection: "column" }}>
+      <div style={{ flexShrink: 0, display: "grid", gridTemplateColumns: "56px minmax(0, 1fr) 56px", alignItems: "center", minHeight: 48, padding: "calc(env(safe-area-inset-top, 0px) + 4px) 6px 4px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        <button type="button" onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", border: "none", background: "none", color: GREEN, cursor: "pointer", padding: 0 }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+        <h1 style={{ margin: 0, textAlign: "center", ...TYPE.headline, fontWeight: 700, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</h1>
+        <span />
+      </div>
+      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: "16px 16px calc(env(safe-area-inset-bottom, 0px) + 40px)" }}>{children}</div>
+    </div>,
+    document.body,
   )
 }
 function presetButtonStyle(): React.CSSProperties {
