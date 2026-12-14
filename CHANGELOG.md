@@ -1,3 +1,7 @@
+## December 14, 2026 — Edit My Site jobs hub
+
+- New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
+
 ## December 14, 2026 — Edit My Site quick fixes
 
 - Merged Logo/Contact Info tiles, removed duplicate Photo library tile, plain-word labels throughout, fixed stale heart-to-site copy.

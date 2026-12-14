@@ -1,4 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Edit My Site: "What do you want to update?" built (approved by Shawn)
+
+- Built from the approved mockup (https://claude.ai/artifact/6GktXazxhmhRq83uvqz1PV) in `SiteEditor.tsx`.
+- New first screen "Your site": a live-site preview card (tap opens the live site), a "Finish your site" strip only when something's missing (main photo, logo, 3 gallery photos, services), then the jobs: Change my main photo, Post a special or news, Phone, email & address, My services (or My menu / My products), Change my words, My gallery, Colors & look. Each row shows what's there now.
+- New screens: "Special or news" (the same editor as on Home, on its own) and "Your words" (homepage headline and line, story, contact page, bottom of homepage, with AI).
+- The old page tiles are kept under "Edit page by page"; Back returns to wherever you came from.
+- Phone row says "Phone, email & address" (hours live in Schedule, not here).
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test: More > Edit My Site. Try each row, the Finish strip (on a test business missing a logo), Change my words, and Edit page by page > About > Back.
+
 ## December 14 — Edit My Site: team audit, quick fixes, redesign mockup (approved by Shawn)
 
 - Shawn asked the team to audit Edit My Site: owners should be able to update their site from the driver's seat without feeling like they're editing a website.
