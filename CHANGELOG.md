@@ -2,6 +2,10 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 14, 2026 — Face ID / Touch ID sign-in
+
+- Login screen in the FoundCo app offers Face ID / Touch ID after a password sign-in, then signs in with it automatically next time. Credentials live in the iPhone Keychain behind biometrics (`src/lib/nativeBiometric.ts`). Website/PWA unchanged.
+
 ## December 14, 2026 - Page top photo as the only photo control
 
 - Removed duplicate page-photo rows (Home main, About, Contact, Services, Gallery header) in Edit My Site; the top photo's camera button is now a labeled "Change photo" / "Add photo" pill. Home's Bottom photo row kept.
