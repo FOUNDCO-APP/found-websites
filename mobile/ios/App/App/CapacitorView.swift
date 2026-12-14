@@ -26,10 +26,6 @@ final class FoundBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(photoGrid)
     }
 
-    // FoundCo's web view lets touches through to Apple's photo grid on the Photos screen.
-    override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
-        FoundWebView(frame: frame, configuration: configuration)
-    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
