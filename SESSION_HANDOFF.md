@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Gallery: your photos vs. Found's example pictures (approved by Shawn)
+
+- Shawn's iPhone check: "Finish your site" said "Add 3 photos" while his Gallery looked full. The Gallery was showing Found's sample pictures, and the photos he took (in Photos) weren't on the website. Nothing explained the difference, and the word "samples" read like photos he'd taken.
+- Built (`SiteEditor.tsx`, `site/page.tsx`, `[slug]/gallery/page.tsx`):
+  1. Finish item now says "Add 3 of your photos" and opens the photo picker directly. The picker explains: pick at least 3 and the example pictures Found put on your Gallery go away. Button: "Put N photos on my website".
+  2. Gallery page: "You have N photos you took that aren't on your website yet" above a green "Choose photos" button.
+  3. "Sample photos" renamed "Example pictures from Found" (tag EXAMPLE), with a line saying they're not your photos. They hide by themselves once 3 of your own photos are on the Gallery, in the editor and on the public Gallery page (base plan; Pro never showed them). With 1-2 of your own, the public Gallery shows yours first, then examples.
+  4. Photos inside a Job are no longer offered in the Gallery picker (they reach the website through the Job).
+- Home page photo strip unchanged (still fills to 4 tiles).
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test: Your site > "Add 3 of your photos" > pick 3 > Gallery page shows them, examples gone; public /gallery shows only your photos.
+
 ## December 14 — Edit My Site redesign from the approved mockup (Shawn: "publish this and push it")
 
 - Mockup Shawn approved: https://claude.ai/artifact/A36NH4Lx9RLvhgQcbzwLZC. Team round (role views by one assistant): approve; menu fix helps the Menu tool in More too.

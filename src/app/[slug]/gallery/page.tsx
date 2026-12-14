@@ -290,9 +290,11 @@ export default async function GalleryPage({ params }: { params: Promise<{ slug: 
     .filter(photo => !photo.album_id || publishedIds.has(photo.album_id))
     .map(photo => ({ url: photo.url, posterUrl: photo.poster_url }))
   const stockPhotos = isGuard ? imgs : (company.website_config?.stock_images as string[] | null) ?? imgs
-  const mediaPhotos: GalleryMedia[] = ownerPhotos.length
+  // Found's example pictures fill in until the owner has 3 of their own on
+  // the Gallery; after that only the owner's photos show.
+  const mediaPhotos: GalleryMedia[] = ownerPhotos.length >= 3
     ? ownerPhotos
-    : stockPhotos.filter(Boolean).map(url => ({ url, isStock: true }))
+    : [...ownerPhotos, ...stockPhotos.filter(Boolean).map(url => ({ url, isStock: true }))]
   const hasPhotos = mediaPhotos.length > 0
   const hasStock = mediaPhotos.some(isIllustrative) || Boolean(galleryHero && resolveStockPhoto(galleryHero))
   const galleryIntro = continuousGallery ? `A closer look at ${company.name}.` : galleryIntroduction(company.name, hasStock, mediaPhotos.some(photo => !isIllustrative(photo)))

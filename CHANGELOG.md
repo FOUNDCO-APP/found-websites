@@ -2,6 +2,10 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 14, 2026 - Gallery: own photos vs. Found examples
+
+- Finish item "Add 3 of your photos" opens the picker; Gallery page shows how many of your photos aren't on the website; "Sample photos" renamed "Example pictures from Found" and hidden (editor + public Gallery) once 3 of your own are on it; Job photos left out of the Gallery picker.
+
 ## December 14, 2026 - Edit My Site redesign (approved mockup)
 
 - Hub "My website": live status card, progress bar, Quick changes / Edit your pages / Settings groups; words screen removed.
