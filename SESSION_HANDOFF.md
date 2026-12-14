@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Edit My Site step 2: page screens like "Your site" (approved by Shawn)
+
+- Shawn approved the page mockups (https://claude.ai/artifact/6GktXazxhmhRq83uvqz1PV) and asked the team whether "Post a special or news" should become a big block at the top. Team decision: no. The special stays as the first row. The live preview keeps the top spot, and a big block would sit empty when nothing is posted and push the list down on small phones.
+- Built (`SiteEditor.tsx`): About, Contact, Services and Menu/Products now open with an edge-to-edge page preview (photo, title, line, camera button, "View page"). No wrapper card. Under it is a "What do you want to change on ...?" list of rows, the same style as "Your site".
+  - About: Our story, Line under the page title, About photo, then "Let AI rewrite my story".
+  - Contact: Phone, email & address (opens Logo & contact), Page title, Welcome line, Contact photo. A "Message form" group holds Form title, Form note and the small label above the title.
+  - Services: the service list stays (add, edit, remove, search, AI), headed "Your services · N", then a "This page" group (Intro line, which is shared with the homepage supporting line, and the page photo).
+  - Menu/Products: the same preview, then the existing item editor.
+- Each row opens the existing full-screen editors. No slide-ups.
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test: Your site > Pages ⌄ > About, Contact, Services (or Menu/Products). Tap each row, edit, Save, View page.
+
 ## December 14 — Edit My Site step 1: Pages button, no-logo choice, starter special (approved by Shawn)
 
 - Shawn's iPhone check of the reordered screen: "phenomenal". Team audit (role views by one assistant) found three things; Shawn approved all.
