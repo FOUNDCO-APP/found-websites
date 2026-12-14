@@ -5,6 +5,7 @@
 - Core Animation specialist measured it frame by frame: 16 one-frame sideways jumps (up to a column) in ours, 0 in Apple's. Cause: in `place()` the sideways limit switched on suddenly when a grid reached full size. Fix: the same gradual limit on both sides of full size (`FoundPhotoGrid.swift`). A shrunk grid may drift slightly sideways under the fingers, like Photos.
 - Heart fix: refreshing the grid after a heart/note kept bringing it in front of the native photo; the open photo now stays on top (`FoundPhotoGridPlugin.show()`).
 - Held for later if still needed: speed-carrying settle (0.45s, softer), quicker blend.
+- Shawn (Dec 14): build 122 stays as is for now; pinch cleanup parked in TASKS for later.
 - Needs a new app build. Swift not compiled here. Not viewed on an iPhone.
 - Shawn's test: pinch slowly and fast through every size (no sideways snap); open a photo, heart it, photo stays on top.
 
