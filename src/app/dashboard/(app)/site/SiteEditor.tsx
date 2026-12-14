@@ -602,7 +602,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         setSaved(null)
         flashSaveError()
       } else {
-        flashSaveNotice("Featured update button was saved.", publicSiteOrigin)
+        flashSaveNotice("Special or news button was saved.", publicSiteOrigin)
       }
     })
   }
@@ -1064,13 +1064,13 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       case "contact_form_subtitle":
         return { message: "Contact form supporting line was saved.", url: contactUrl }
       case "announcement_title":
-        return { message: "Featured update headline was saved.", url: homeUrl }
+        return { message: "Special or news headline was saved.", url: homeUrl }
       case "announcement_body":
-        return { message: "Featured update copy was saved.", url: homeUrl }
+        return { message: "Special or news message was saved.", url: homeUrl }
       case "announcement_cta_label":
-        return { message: "Featured update button was saved.", url: homeUrl }
+        return { message: "Special or news button was saved.", url: homeUrl }
       case "announcement_cta_href":
-        return { message: "Featured update link was saved.", url: homeUrl }
+        return { message: "Special or news link was saved.", url: homeUrl }
       default:
         return null
     }
@@ -1092,7 +1092,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       case "gallery":
         return "Gallery photos"
       case "announcement":
-        return "Featured update photo"
+        return "Special or news photo"
       case "contact":
         return "Contact page photo"
       case "services":
@@ -1196,9 +1196,9 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           <div style={{ padding: "26px 20px 0" }}>
             <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 12 }}>Pages</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <HubTile label="Home" sub="First Impression, button, Featured Update" onClick={() => setView("home")} />
+              <HubTile label="Home" sub="Main photo, words, button" onClick={() => setView("home")} />
               <HubTile label="About" sub="Your story, what you offer" onClick={() => setView("about")} />
-              <HubTile label="Contact" sub="How customers reach you" onClick={() => setView("contact")} />
+              <HubTile label="Contact" sub="Words on your contact page" onClick={() => setView("contact")} />
               {showCatalog && <HubTile label={catalogTileLabel} sub={catalogTileSub} onClick={() => setView("catalog")} />}
               {!isFoodCatalog && <HubTile label={servicesPageLabel} sub="What you offer, priced" onClick={() => setView("services")} />}
               <HubTile label="Gallery" sub="Photos customers see" flag={galleryPhotos.length === 0 ? "Add photos" : undefined} onClick={() => setView("photos")} />
@@ -1208,18 +1208,16 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           <div style={{ padding: "26px 20px 0" }}>
             <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 12 }}>Business info</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <HubTile label="Logo" sub={logoUrl ? "Replace your logo" : "Upload your logo"} flag={!logoUrl ? "Add logo" : undefined} onClick={() => setView("businessInfo")} />
-              <HubTile label="Contact Info" sub="Name, phone, email, address" onClick={() => setView("businessInfo")} />
+              <HubTile label="Logo & contact" sub="Logo, name, phone, email, address" flag={!logoUrl ? "Add logo" : undefined} onClick={() => setView("businessInfo")} />
             </div>
           </div>
 
           <div style={{ padding: "26px 20px 0" }}>
-            <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 12 }}>Site-wide</div>
+            <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 12 }}>Whole site</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <HubTile label="Design" sub="Color, style, theme" onClick={() => setView("design")} />
-              <HubTile label="Photo library" sub="All your photos" href="/photos" />
-              <HubTile label="Domain" sub={publicSiteHost} onClick={() => setView("domain")} />
-              {featureRows.length > 0 && <HubTile label="Features" sub="What shows on your site" onClick={() => setView("features")} />}
+              <HubTile label="Look" sub="Colors and style" onClick={() => setView("design")} />
+              <HubTile label="Web address" sub={publicSiteHost} onClick={() => setView("domain")} />
+              {featureRows.length > 0 && <HubTile label="Tools on your site" sub="Turn them on or off" onClick={() => setView("features")} />}
             </div>
           </div>
         </>
@@ -1334,7 +1332,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
             <div style={{ padding: "0 20px" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
                 <div>
-                  <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>Main Website Button</div>
+                  <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>Main button</div>
                   <h2 style={{ margin: 0, ...TYPE.title, color: "white" }}>Choose what customers do next.</h2>
                   <p style={{ margin: "4px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
                     This controls the main button customers see at the top of your site and on the mobile bar.
@@ -1389,7 +1387,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       <div id="featured-update" style={{ padding: "0 20px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 14, alignItems: "flex-start", marginBottom: 14 }}>
           <div>
-            <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>Featured Update</div>
+            <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>Special or news</div>
             <h2 style={{ margin: 0, ...TYPE.title, color: "white" }}>Show what matters right now.</h2>
             <p style={{ margin: "6px 0 0", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.45 }}>
               Put one sale, product drop, event, or booking push below the first screen customers see.
@@ -1504,8 +1502,8 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           </div>
 
           <div style={{ margin: "0 14px", padding: 14, borderRadius: 18, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.045)" }}>
-            <div style={{ ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 4 }}>Banner style</div>
-            <div style={{ fontSize: 12, lineHeight: 1.35, color: "rgba(255,255,255,0.48)", marginBottom: 10 }}>Choose how this update banner looks on your homepage.</div>
+            <div style={{ ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 4 }}>Look</div>
+            <div style={{ fontSize: 12, lineHeight: 1.35, color: "rgba(255,255,255,0.48)", marginBottom: 10 }}>Choose how it looks on your homepage.</div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {announcementLookOptions.map(style => (
                 <button key={style.value} disabled={highlightBusy || isPending || (style.value === "image" && (announcementDestination === "photo" || isHighlightPhotoHref(config.announcement_cta_href)))} onClick={() => saveConfigField("announcement_style", style.value)} style={{ padding: "9px 12px", borderRadius: 999, border: `1px solid ${announcementSelectedStyle === style.value ? GREEN + "66" : "rgba(255,255,255,0.12)"}`, backgroundColor: announcementSelectedStyle === style.value ? `${GREEN}1f` : "rgba(255,255,255,0.04)", color: announcementSelectedStyle === style.value ? GREEN : "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 900, cursor: "pointer" }}>
@@ -1556,8 +1554,8 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       <div style={{ height: 1, backgroundColor: "rgba(255,255,255,0.05)", margin: "28px 0" }}/>
       <div style={{ padding: "0 20px" }}>
-        <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>Footer Call to Action</div>
-        <h2 style={{ margin: 0, ...TYPE.title, color: "white" }}>Final section before the footer.</h2>
+        <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>Bottom of your homepage</div>
+        <h2 style={{ margin: 0, ...TYPE.title, color: "white" }}>The last thing customers see before they leave.</h2>
         <p style={{ margin: "6px 0 14px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.45 }}>
           This is the last callout near the bottom of your homepage, right above the footer. Current headline: {ctaSection.title}
         </p>
@@ -2218,7 +2216,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
               ) : (
                 <div style={{ padding: 20, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}>
                   <p style={{ margin: "0 0 6px", ...TYPE.headline, color: "white" }}>No website photos yet.</p>
-                  <p style={{ margin: 0, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Add photos from the Photos tab, then heart the ones you want available for your site.</p>
+                  <p style={{ margin: 0, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Take or upload photos in Photos, then pick one here.</p>
                 </div>
               )}
 
@@ -2268,7 +2266,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
             <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>Other page</div>
             <h3 style={{ margin: "0 0 6px", fontSize: 22, lineHeight: 1.15, fontWeight: 900, color: "white" }}>Choose a page.</h3>
             <p style={{ margin: "0 0 18px", fontSize: 14, lineHeight: 1.45, color: "rgba(255,255,255,0.62)" }}>
-              Pick where this Featured Update button should send customers.
+              Pick where this button should send customers.
             </p>
             <div style={{ display: "flex", flexDirection: "column" as const, gap: 9 }}>
               {announcementPageTargets.map(target => (
@@ -2306,10 +2304,10 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
                   contact_subtitle: "Contact Supporting Line",
                   contact_form_title: "Form Headline",
                   contact_form_subtitle: "Form Supporting Line",
-                  announcement_title: "Featured Update Headline",
-                  announcement_body: "Featured Update Copy",
-                  announcement_cta_label: "Featured Update Button Words",
-                  announcement_cta_href: "Featured Update Link",
+                  announcement_title: "Special or news headline",
+                  announcement_body: "Special or news message",
+                  announcement_cta_label: "Special or news button words",
+                  announcement_cta_href: "Special or news link",
                 }[editing] ?? editing}
               </div>
               <button onClick={() => saveEdit(editing)} style={{ justifySelf: "end", padding: "10px 0", border: "none", background: "transparent", color: GREEN, fontSize: 15, fontWeight: 900, cursor: "pointer" }}>Save</button>
@@ -2349,7 +2347,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "domain" && (
       <>
-      <BackHeader label="Domain" onBack={() => setView("hub")} />
+      <BackHeader label="Web address" onBack={() => setView("hub")} />
       <div id="launch-trust" style={{ padding: "10px 20px 0" }}>
         <div style={{ marginBottom: 16 }}>
           <SectionIntro title="Connect a business domain." body="Keep the foundco.app URL while testing, or connect a domain so customers see the business name in the address bar." />
@@ -2368,7 +2366,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "features" && (
       <>
-      <BackHeader label="Features" onBack={() => setView("hub")} />
+      <BackHeader label="Tools on your site" onBack={() => setView("hub")} />
       <div style={{ padding: "10px 20px 0" }}>
         <SectionIntro title="Choose what customers can do on your site." body="This is about what shows, not what you're paying for - see Billing to change your plan or cancel a paid add-on." />
       </div>
@@ -2382,7 +2380,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "design" && (
       <>
-      <BackHeader label="Design" onBack={() => setView("hub")} />
+      <BackHeader label="Look" onBack={() => setView("hub")} />
       <div style={{ padding: "10px 20px 0" }}>
         <SectionIntro title="Change how your whole site looks." body="Color, style, and theme apply everywhere - every page, not just Home." />
       </div>
@@ -2467,7 +2465,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
           <span style={{ width: 28, height: 28, borderRadius: "50%", backgroundColor: /^#[0-9a-fA-F]{6}$/.test(customHex) ? customHex : "#333", flexShrink: 0, border: "1px solid rgba(255,255,255,0.15)" }} />
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 11, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 2 }}>Custom hex</span>
+            <span style={{ display: "block", fontSize: 11, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 2 }}>Your own color</span>
             <input
               value={customHex}
               onChange={e => setCustomHex(e.target.value)}
@@ -2489,7 +2487,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           { key: "impact",    label: "Impact",    desc: "Bold and high-contrast. Big type, fast first impression." },
           { key: "editorial", label: "Editorial",  desc: "Clean, magazine-style. Calm and polished." },
           { key: "portrait",  label: "Portrait",   desc: "Photo-forward and warm." },
-          { key: "cinematic", label: "Cinematic",  desc: "Wide, dramatic imagery with a transparent nav bar." },
+          { key: "cinematic", label: "Cinematic",  desc: "Wide, dramatic photos that fill the screen." },
           { key: "wellness_luxe", label: "Wellness Luxe", desc: "Bright, polished, and serene. Best for spa, salon, and wellness brands." },
           { key: "wellness_cinematic", label: "Wellness Cinematic", desc: "Dramatic, premium, and booking-focused for beauty and appointment brands." },
         ]
@@ -2618,16 +2616,16 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       <div style={{ padding: "26px 20px 0" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
           <div>
-            <h2 style={{ margin: 0, ...TYPE.title, color: "white" }}>Theme</h2>
+            <h2 style={{ margin: 0, ...TYPE.title, color: "white" }}>Top bar</h2>
             <p style={{ margin: "4px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-              Your navigation bar - light works with dark logos, dark works with light ones.
+              The bar across the top of your site. Light suits dark logos, dark suits light logos.
             </p>
           </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           {([
-            { dark: false, label: "Light", desc: "White navigation bar" },
-            { dark: true,  label: "Dark",  desc: "Dark nav - great for light logos" },
+            { dark: false, label: "Light", desc: "White top bar" },
+            { dark: true,  label: "Dark",  desc: "Dark top bar, great for light logos" },
           ] as const).map(o => {
             const active = activeNavbarDark === o.dark
             return (

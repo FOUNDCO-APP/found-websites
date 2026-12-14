@@ -16,7 +16,7 @@ export class PhotoInUseError extends Error {
 
 const pageLabels: Record<string, string> = {
   hero: "Home", about: "About", services: "Services", contact: "Contact", cta: "Home bottom and shared page backgrounds",
-  gallery: "Gallery", gallery_hero: "Gallery header", announcement: "Featured update", shop: "Products", order: "Online ordering",
+  gallery: "Gallery", gallery_hero: "Gallery header", announcement: "Special or news", shop: "Products", order: "Online ordering",
   book: "Booking", estimate: "Estimate", menu: "Menu",
 }
 
