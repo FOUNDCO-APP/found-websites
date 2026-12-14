@@ -108,6 +108,15 @@ Owns the mobile experience. Thinks about the app on a job site — offline, dirt
 
 ---
 
+### iOS Specialists (added December 14, 2026)
+Three AI specialist engineers, each defined as its own agent in `.claude/agents/`, called on for native iPhone work. Each reviews independently from the code and Shawn's recordings, not from another agent's conclusions, and reports options to Shawn; nothing is built until Shawn picks. They are AI roles, not real people.
+
+- **UIKit Motion Engineer** (`uikit-motion-engineer`): collection views, layouts, interactive transitions, gesture-driven motion.
+- **Core Animation & Rendering Engineer** (`core-animation-engineer`): frame rate, 120Hz smoothness, layers, custom animation and Metal when UIKit's tools fall short.
+- **iOS Interaction Designer** (`ios-interaction-designer`): judges feel against Apple's own apps frame by frame and defines the target behavior.
+
+---
+
 ## Rules of Engagement
 
 **Team identity and authority (October 26, 2026):** Shawn is the only human on
