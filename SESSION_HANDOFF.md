@@ -1,4 +1,13 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Edit My Site: team audit, quick fixes, redesign mockup (approved by Shawn)
+
+- Shawn asked the team to audit Edit My Site: owners should be able to update their site from the driver's seat without feeling like they're editing a website.
+- Findings (role views by one assistant): the hub is a 12-tile map of the site's pages, lots of builder words (Featured Update, Footer Call to Action, Domain, Theme, Custom hex), the Home screen is one long scroll of ~15 controls, duplicate doors (Logo and Contact Info open the same screen; Gallery and Photo library), a wrong line about hearting photos for the site (heart = Favorites since Aug 8), and nothing says what's missing.
+- Quick fixes built (`SiteEditor.tsx`, plus labels in `siteSectionRegistry.ts`, `deletePhotoPlacement.ts`): Logo and Contact Info merged into "Logo & contact"; Photo library tile removed (Photos is in the dock); plain words: Look, Web address, Tools on your site, Whole site, Main button, Special or news, Bottom of your homepage, Your own color, Top bar; Cinematic style described without "nav bar"; empty-photo line fixed.
+- Redesign mockup (not built): https://claude.ai/artifact/6GktXazxhmhRq83uvqz1PV — "Your site" preview, a "Finish your site" strip only when something's missing, then 7 jobs (main photo, special or news, phone/hours/address, services, words, gallery, colors & look), with "Edit page by page" kept underneath. Second screen: posting a special in one short page with one Save.
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test after merge: Edit My Site shows the new labels and one "Logo & contact" tile.
+
 ## December 14 — Use on Page redesigned: pick as many spots as you like (approved by Shawn)
 
 - Shawn: the Use on Page screen had a big photo at the top so the spots didn't fit, and "tap a spot" didn't say a photo can go in more than one place. Mockup approved: https://claude.ai/artifact/HQcWDCSaihgurj1sU2Kjsv

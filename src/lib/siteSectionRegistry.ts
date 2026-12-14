@@ -118,10 +118,10 @@ export function getSitePhotoSections({ config, industryCategory, subIndustry, bu
     },
     announcement: {
       slot: "announcement",
-      title: clean(config?.announcement_title) ?? "Featured Update",
-      helper: "Home page Featured Update section when it is turned on.",
+      title: clean(config?.announcement_title) ?? "Special or news",
+      helper: "The special or news section on your homepage, when it is turned on.",
       page: "Home",
-      position: "Featured Update section",
+      position: "Special or news section",
       photoRole: "Feature image",
     },
     contact: {

@@ -1,3 +1,7 @@
+## December 14, 2026 — Edit My Site quick fixes
+
+- Merged Logo/Contact Info tiles, removed duplicate Photo library tile, plain-word labels throughout, fixed stale heart-to-site copy.
+
 ## December 14, 2026 — Use on Page redesign
 
 - Use on Page: grouped spots with current photo per spot, stays open (Done closes), tap again to remove (`unplacePhotos`), centered replace pop-up, gallery switch restored.
