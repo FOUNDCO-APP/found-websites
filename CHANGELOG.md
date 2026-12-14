@@ -2,6 +2,10 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 14, 2026 — Edit My Site step 2: page screens
+
+- About, Contact, Services and Menu/Products screens rebuilt to match "Your site": an edge-to-edge page preview (new `PagePreview`), then "What do you want to change on ...?" rows (reusing `renderJobList`) that open the existing full-screen editors. The team kept the special as the first row on "Your site", not a hero block.
+
 ## December 14, 2026 - Edit My Site: Pages button, no-logo choice, starter special hidden
 
 - Shared PagesPanel switcher, Pages button on Your site, logo_name_only column (applied live), last-resort special hidden publicly, starter detection fixed.

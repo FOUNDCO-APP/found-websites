@@ -1812,46 +1812,17 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       {view === "about" && (
       <>
       <BackHeader label="About" onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
-      <div style={{ padding: "10px 20px 0" }}>
-        <SectionIntro title="Tell customers why to trust you." body="Write the short story customers read before they call, book, or buy." />
-        <div style={{ marginTop: 18 }}>
-          <PageTab label="About" href={`${publicSiteOrigin}/about`} />
+      <PagePreview photoUrl={aboutPhotos[0]?.url} posterUrl={aboutPhotos[0]?.poster_url} photoId={aboutPhotos[0]?.id} title={`About ${company.name}`} sub={String(config.about_hero_subtitle || aboutHeroSubtitleDefault)} href={`${publicSiteOrigin}/about`} onPhoto={() => setPhotoPickerSlot("about")} />
+      <div style={{ padding: "18px 20px 0" }}>
+        <PageSectionLabel>What do you want to change on About?</PageSectionLabel>
+        {renderJobList([
+          { icon: "pencil", label: "Our story", sub: String(config.about_text || "").trim() || "Tell customers who you are", onClick: () => startEdit("about_text", String(config.about_text ?? "")) },
+          { icon: "megaphone", label: "Line under the page title", sub: String(config.about_hero_subtitle || aboutHeroSubtitleDefault), onClick: () => startEdit("about_hero_subtitle", String(config.about_hero_subtitle || aboutHeroSubtitleDefault)) },
+          { icon: "photo", label: "About photo", sub: aboutPhotos[0] ? "Change the photo at the top" : "Add a photo", onClick: () => setPhotoPickerSlot("about") },
+        ])}
+        <div style={{ marginTop: 14 }}>
+          <AIBar label="Let AI rewrite my story" isLoading={regenerating === "about"} color={GREEN} onTap={() => handleRegenerate("about")} />
         </div>
-      </div>
-
-      <div style={{ margin: "16px 20px 0", padding: 20, borderRadius: 24, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.03)", display: "flex", flexDirection: "column" as const, gap: 10 }}>
-        <div style={{ position: "relative", height: 230, borderRadius: 20, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)" }}>
-          {aboutPhotos[0]?.url ? (
-            isVideoMedia(aboutPhotos[0].url) ? <VideoPreviewTile src={aboutPhotos[0].url} poster={aboutPhotos[0].poster_url} photoId={aboutPhotos[0].id} /> : <img src={aboutPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          ) : (
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
-          )}
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8,10,9,0.1) 0%, rgba(8,10,9,0.78) 100%)" }}/>
-          <PhotoEditBadge onClick={() => setPhotoPickerSlot("about")} />
-          <div style={{ position: "absolute", left: 18, right: 18, bottom: 18 }}>
-            <h3 style={{ margin: "0 0 8px", fontSize: 24, lineHeight: 1.1, fontWeight: 900, color: "white" }}>About {company.name}</h3>
-            <button
-              onClick={() => startEdit("about_hero_subtitle", String(config.about_hero_subtitle || aboutHeroSubtitleDefault))}
-              style={{ display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}
-            >
-              <span style={{ fontSize: 15, lineHeight: 1.4, color: "rgba(255,255,255,0.88)" }}>
-                {String(config.about_hero_subtitle || aboutHeroSubtitleDefault)}
-              </span>
-              <span style={{ color: GREEN, fontSize: 12, fontWeight: 900, flexShrink: 0, textDecoration: "underline" }}>Edit</span>
-            </button>
-          </div>
-        </div>
-        <p style={{ margin: "8px 2px 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-          {photoSections.about.helper}
-        </p>
-        <EditRow
-          label="Story"
-          value={String(config.about_text ?? "")}
-          placeholder="Tap to write your story"
-          onClick={() => startEdit("about_text", String(config.about_text ?? ""))}
-          isSaved={saved === "about_text"}
-        />
-        <AIBar label="Let AI write your story" isLoading={regenerating === "about"} color={GREEN} onTap={() => handleRegenerate("about")} />
       </div>
       </>
       )}
@@ -1859,36 +1830,22 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       {view === "contact" && (
       <>
       <BackHeader label="Contact" onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
-      <div style={{ padding: "10px 20px 0" }}>
-        <SectionIntro title={photoSections.contact.title} body="Set the words customers see before they send a message." />
-        <div style={{ marginTop: 18 }}>
-          <PageTab label="Contact" href={`${publicSiteOrigin}/contact`} />
-        </div>
-      </div>
-
-      <div style={{ margin: "16px 20px 0", padding: 20, borderRadius: 24, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.03)", display: "flex", flexDirection: "column" as const, gap: 10 }}>
-        <div style={{ position: "relative", height: 200, borderRadius: 20, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)" }}>
-          {contactPhotos[0]?.url ? (
-            isVideoMedia(contactPhotos[0].url) ? <VideoPreviewTile src={contactPhotos[0].url} poster={contactPhotos[0].poster_url} photoId={contactPhotos[0].id} /> : <img src={contactPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          ) : (
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
-          )}
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8,10,9,0.1) 0%, rgba(8,10,9,0.72) 100%)" }}/>
-          <PhotoEditBadge onClick={() => setPhotoPickerSlot("contact")} />
-          <div style={{ position: "absolute", left: 18, right: 18, bottom: 18 }}>
-            <div style={{ ...TYPE.caption, color: "rgba(255,255,255,0.76)", marginBottom: 6 }}>{String(config.contact_eyebrow || "Get in touch")}</div>
-            <h3 style={{ margin: 0, fontSize: 24, lineHeight: 1.1, fontWeight: 900, color: "white" }}>{String(config.contact_title || "Contact Us")}</h3>
-          </div>
-        </div>
-        <p style={{ margin: "8px 2px 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{photoSections.contact.helper}</p>
-        <EditRowGroup>
-          <EditRow label="Page label" value={String(config.contact_eyebrow ?? "")} placeholder="Get in touch" onClick={() => startEdit("contact_eyebrow", String(config.contact_eyebrow ?? ""))} isSaved={saved === "contact_eyebrow"} bordered={false} divider />
-          <EditRow label="Headline" value={String(config.contact_title ?? "")} placeholder="Contact Us" big onClick={() => startEdit("contact_title", String(config.contact_title ?? ""))} isSaved={saved === "contact_title"} bordered={false} divider />
-          <EditRow label="Supporting line" value={String(config.contact_subtitle ?? "")} placeholder="We'd love to hear from you." onClick={() => startEdit("contact_subtitle", String(config.contact_subtitle ?? ""))} isSaved={saved === "contact_subtitle"} bordered={false} />
-        </EditRowGroup>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-          <TapToEdit label="Form title" value={String(config.contact_form_title ?? "")} placeholder="Send us a message" onClick={() => startEdit("contact_form_title", String(config.contact_form_title ?? ""))} isSaved={saved === "contact_form_title"} />
-          <TapToEdit label="Form note" value={String(config.contact_form_subtitle ?? "")} placeholder="We will reply soon" onClick={() => startEdit("contact_form_subtitle", String(config.contact_form_subtitle ?? ""))} isSaved={saved === "contact_form_subtitle"} />
+      <PagePreview photoUrl={contactPhotos[0]?.url} posterUrl={contactPhotos[0]?.poster_url} photoId={contactPhotos[0]?.id} title={String(config.contact_title || "Contact Us")} sub={String(config.contact_subtitle || "We'd love to hear from you.")} href={`${publicSiteOrigin}/contact`} onPhoto={() => setPhotoPickerSlot("contact")} />
+      <div style={{ padding: "18px 20px 0" }}>
+        <PageSectionLabel>What do you want to change on Contact?</PageSectionLabel>
+        {renderJobList([
+          { icon: "phone", label: "Phone, email & address", sub: contactSummary || "How customers reach you", onClick: () => setView("businessInfo") },
+          { icon: "pencil", label: "Page title", sub: String(config.contact_title || "Contact Us"), onClick: () => startEdit("contact_title", String(config.contact_title ?? "")) },
+          { icon: "megaphone", label: "Welcome line", sub: String(config.contact_subtitle || "We'd love to hear from you."), onClick: () => startEdit("contact_subtitle", String(config.contact_subtitle ?? "")) },
+          { icon: "photo", label: "Contact photo", sub: contactPhotos[0] ? "Change the photo at the top" : "Add a photo", onClick: () => setPhotoPickerSlot("contact") },
+        ])}
+        <div style={{ marginTop: 22 }}>
+          <PageSectionLabel>Message form</PageSectionLabel>
+          {renderJobList([
+            { icon: "pencil", label: "Form title", sub: String(config.contact_form_title || "Send us a message"), onClick: () => startEdit("contact_form_title", String(config.contact_form_title ?? "")) },
+            { icon: "pencil", label: "Form note", sub: String(config.contact_form_subtitle || "We will reply soon"), onClick: () => startEdit("contact_form_subtitle", String(config.contact_form_subtitle ?? "")) },
+            { icon: "pencil", label: "Small label above the title", sub: String(config.contact_eyebrow || "Get in touch"), onClick: () => startEdit("contact_eyebrow", String(config.contact_eyebrow ?? "")) },
+          ])}
         </div>
       </div>
       </>
@@ -1897,30 +1854,12 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       {view === "catalog" && showCatalog && (
       <>
       <BackHeader label={catalogTileLabel} onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
-      <div style={{ padding: "10px 20px 0" }}>
-        <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.45 }}>
-          {isFoodCatalog ? "Keep every item easy to scan, price, and order from a phone." : "Set names, photos, prices, options, and inventory."}
-        </p>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 18 }}>
-          <PageTab label={catalogCopy.pageLabel} href={catalogCopy.href} />
-          {menuSaved && <div style={{ fontSize: 11, color: GREEN, fontWeight: 700, backgroundColor: `${GREEN}15`, padding: "4px 12px", borderRadius: 100 }}>{catalogCopy.savedLabel}</div>}
+      <PagePreview photoUrl={catalogPhotos[0]?.url} posterUrl={catalogPhotos[0]?.poster_url} photoId={catalogPhotos[0]?.id} title={catalogCopy.pageLabel} sub={isFoodCatalog ? "Easy to scan, price, and order from a phone" : "Names, photos, prices, and stock"} href={catalogCopy.href} onPhoto={() => setPhotoPickerSlot(isFoodCatalog ? "order" : "shop")} />
+      <div style={{ padding: "18px 20px 0" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <PageSectionLabel>What do you want to change on {catalogCopy.pageLabel}?</PageSectionLabel>
+          {menuSaved && <div style={{ fontSize: 11, color: GREEN, fontWeight: 700, backgroundColor: `${GREEN}15`, padding: "4px 12px", borderRadius: 100, marginBottom: 10 }}>{catalogCopy.savedLabel}</div>}
         </div>
-
-        {/* No overlaid caption/heading here on purpose - BackHeader above
-            already establishes "you're on Menu/Shop"; repeating it a
-            second and third time on the photo itself was the redundancy
-            Shawn flagged. Just the photo and its edit control now. */}
-        <div style={{ position: "relative", height: 160, marginTop: 16, borderRadius: 20, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)" }}>
-          {catalogPhotos[0]?.url ? (
-            isVideoMedia(catalogPhotos[0].url) ? <VideoPreviewTile src={catalogPhotos[0].url} poster={catalogPhotos[0].poster_url} photoId={catalogPhotos[0].id} /> : <img src={catalogPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          ) : (
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
-          )}
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8,10,9,0.1) 0%, rgba(8,10,9,0.72) 100%)" }}/>
-          <PhotoEditBadge onClick={() => setPhotoPickerSlot(isFoodCatalog ? "order" : "shop")} />
-        </div>
-
-        <p style={{ margin: "8px 2px 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{catalogSection.helper}</p>
 
         <CatalogManager
           mode={isFoodCatalog ? "menu" : "products"}
@@ -1937,29 +1876,10 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       {view === "services" && !isFoodCatalog && (
       <>
       <BackHeader label={servicesPageLabel} onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
-      <div style={{ padding: "10px 20px 0" }}>
-        <SectionIntro title={photoSections.services.title} body="Keep the service list short, plain, and easy to understand." />
-        <div style={{ marginTop: 18 }}>
-          <PageTab label={servicesPageLabel} href={`${publicSiteOrigin}/services`} />
-        </div>
-
-        <div style={{ marginTop: 16, padding: 20, borderRadius: 24, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.03)", display: "flex", flexDirection: "column" as const, gap: 10 }}>
-        <div style={{ position: "relative", height: 180, borderRadius: 20, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)" }}>
-          {servicesPhotos[0]?.url ? (
-            isVideoMedia(servicesPhotos[0].url) ? <VideoPreviewTile src={servicesPhotos[0].url} poster={servicesPhotos[0].poster_url} photoId={servicesPhotos[0].id} /> : <img src={servicesPhotos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          ) : (
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
-          )}
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8,10,9,0.1) 0%, rgba(8,10,9,0.78) 100%)" }}/>
-          <PhotoEditBadge onClick={() => setPhotoPickerSlot("services")} />
-          <div style={{ position: "absolute", left: 18, right: 18, bottom: 18 }}>
-            <h3 style={{ margin: "0 0 8px", fontSize: 22, lineHeight: 1.1, fontWeight: 900, color: "white" }}>{vocabServicesLabel}</h3>
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.4, color: "rgba(255,255,255,0.85)" }}>{servicesIntro}</p>
-          </div>
-        </div>
-        <p style={{ margin: "8px 2px 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-          {photoSections.services.helper} That line comes from your homepage's Supporting Line - change it from the Home tab.
-        </p>
+      <PagePreview photoUrl={servicesPhotos[0]?.url} posterUrl={servicesPhotos[0]?.poster_url} photoId={servicesPhotos[0]?.id} title={vocabServicesLabel} sub={servicesIntro} href={`${publicSiteOrigin}/services`} onPhoto={() => setPhotoPickerSlot("services")} />
+      <div style={{ padding: "18px 20px 0" }}>
+        <div>
+        <PageSectionLabel>{services.length ? `Your ${servicesPageLabel.toLowerCase()} · ${services.length}` : `Your ${servicesPageLabel.toLowerCase()}`}</PageSectionLabel>
 
         {services.length > 6 && (
           <div style={{ marginTop: 16, position: "relative" }}>
@@ -2028,6 +1948,13 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
           <AIBar label="AI rewrites all service descriptions" isLoading={regenerating === "services"} color={GREEN} onTap={() => handleRegenerate("services")} />
         </div>
+        </div>
+        <div style={{ marginTop: 26 }}>
+          <PageSectionLabel>This page</PageSectionLabel>
+          {renderJobList([
+            { icon: "pencil", label: "Intro line", sub: "Shared with your homepage's supporting line", onClick: () => startEdit("hero_subtitle", String(config.hero_subtitle ?? "")) },
+            { icon: "photo", label: `${servicesPageLabel} photo`, sub: servicesPhotos[0] ? "Change the photo at the top" : "Add a photo", onClick: () => setPhotoPickerSlot("services") },
+          ])}
         </div>
       </div>
       </>
@@ -2989,6 +2916,42 @@ function TapChevronBadge() {
 // directly on the live preview image, same idea as a social profile/cover
 // photo edit button, so owners are editing the actual thing they're
 // looking at instead of hunting for a separate row in a list.
+// Edge-to-edge page preview used at the top of every page screen (same
+// treatment as the "Your site" preview): the page's photo, its title and a
+// line, a camera button, and a link to the live page. No wrapper card.
+function PagePreview({ photoUrl, posterUrl, photoId, title, sub, href, onPhoto }: {
+  photoUrl?: string | null; posterUrl?: string | null; photoId?: string; title: string; sub?: string; href: string; onPhoto: () => void
+}) {
+  return (
+    <div style={{ position: "relative", height: "clamp(150px, 24dvh, 220px)", overflow: "hidden", backgroundColor: "#1D2A24" }}>
+      {photoUrl ? (
+        isVideoMedia(photoUrl) ? <VideoPreviewTile src={photoUrl} poster={posterUrl} photoId={photoId} /> : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photoUrl} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+        )
+      ) : (
+        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 60%, #080A09 100%)" }} />
+      )}
+      <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, rgba(8,10,9,0) 25%, rgba(8,10,9,0.72) 72%, ${BLACK} 100%)`, pointerEvents: "none" }} />
+      <PhotoEditBadge onClick={onPhoto} />
+      <div style={{ position: "absolute", left: 20, right: 20, bottom: 12, display: "flex", alignItems: "flex-end", gap: 10 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 22, lineHeight: 1.15, fontWeight: 800, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
+          {sub && <div style={{ marginTop: 3, fontSize: 13, color: "rgba(255,255,255,0.78)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>}
+        </div>
+        <a href={href} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "7px 12px", borderRadius: 999, backgroundColor: "rgba(0,0,0,0.45)", color: GREEN, fontSize: 13, fontWeight: 700, flexShrink: 0, textDecoration: "none" }}>
+          View page
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+        </a>
+      </div>
+    </div>
+  )
+}
+
+function PageSectionLabel({ children }: { children: React.ReactNode }) {
+  return <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 10 }}>{children}</div>
+}
+
 function PhotoEditBadge({ onClick }: { onClick: () => void }) {
   return (
     <button

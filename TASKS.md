@@ -17,7 +17,7 @@
 - [x] Edit My Site redesign: "What do you want to update?" hub built Dec 14. Shawn to test on iPhone.
 - [x] Edit My Site: rows ordered by use, Business details full-screen page, edge-to-edge preview, slim Finish line (Dec 14). Shawn to test on iPhone.
 - [x] Edit My Site step 1: Pages button, no-logo choice, filler special hidden (Dec 14). Shawn to test on iPhone.
-- [ ] Edit My Site step 2: About, Contact, Services, Menu/Products in the "What do you want to change?" style (mockups first, approved Dec 14).
+- [ ] Edit My Site step 2: About, Contact, Services, Menu/Products in the "What do you want to change?" style (mockups first, approved Dec 14). Built Dec 14 (page preview + row lists); awaiting Shawn's iPhone check.
 - [x] Use on Page redesign (Dec 14, approved): many spots, tap again to remove, Done. Shawn to test on iPhone.
 - [ ] Native grid, second pass: Select mode, Projects/job photos, pull to refresh (after Shawn confirms the first pass).
 - [ ] Remaining slide-ups on Photos (web viewer's Move sheet, Upgrade sheet) to full-screen pages per the Dec 11 rule.
