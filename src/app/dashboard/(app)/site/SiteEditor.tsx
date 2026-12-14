@@ -33,7 +33,7 @@ type Photo = { id: string; url: string; website_section: string | null; in_galle
 type Section = "hero" | "about" | "services" | "tagline"
 type PhotoSlot = SitePhotoSlot
 type AnnouncementStyle = "default" | "light" | "dark" | "accent" | "image" | "artwork"
-type View = "hub" | "home" | "about" | "contact" | "catalog" | "services" | "photos" | "businessInfo" | "domain" | "design" | "features"
+type View = "hub" | "pages" | "special" | "words" | "home" | "about" | "contact" | "catalog" | "services" | "photos" | "businessInfo" | "domain" | "design" | "features"
 
 function siteIconInitials(name: string) {
   const words = name
@@ -169,6 +169,14 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
   // Edit My Site is a hub: pick a page/section, edit just that, come back.
   // Not one long scrolling page. See DESIGN_DECISIONS.md [2026-07-27].
   const [view, setView] = useState<View>("hub")
+  // Back from a page returns to wherever the owner came from: the
+  // "What do you want to update?" hub, or "Edit page by page".
+  const [cameFromPages, setCameFromPages] = useState(false)
+  useEffect(() => {
+    if (view === "pages") setCameFromPages(true)
+    else if (view === "hub") setCameFromPages(false)
+  }, [view])
+  const goBack = () => setView(cameFromPages ? "pages" : "hub")
 
   // The Design change-receipt bar only makes sense while looking at Design -
   // clear it the moment the owner navigates elsewhere, so it doesn't
@@ -1176,6 +1184,166 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
     { view: "photos", label: "Gallery" },
   ]
 
+  // The Special or news editor lives in the Home page view and in its own
+  // "Post a special or news" screen from the hub, so it's built once here.
+  const featuredUpdateBlock = (
+    <>
+      <div id="featured-update" style={{ padding: "0 20px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 14, alignItems: "flex-start", marginBottom: 14 }}>
+          <div>
+            <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>Special or news</div>
+            <h2 style={{ margin: 0, ...TYPE.title, color: "white" }}>Show what matters right now.</h2>
+            <p style={{ margin: "6px 0 0", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.45 }}>
+              Put one sale, product drop, event, or booking push below the first screen customers see.
+            </p>
+          </div>
+          <button disabled={highlightBusy || isPending} onClick={toggleFeaturedUpdate} style={{ padding: "10px 14px", borderRadius: 999, border: `1px solid ${announcementEnabled ? GREEN + "55" : "rgba(255,255,255,0.12)"}`, backgroundColor: announcementEnabled ? `${GREEN}18` : "rgba(255,255,255,0.06)", color: announcementEnabled ? GREEN : "rgba(255,255,255,0.72)", fontWeight: 900, cursor: "pointer", whiteSpace: "nowrap" }}>
+            {announcementEnabled ? "On" : "Off"}
+          </button>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column" as const, gap: 10, borderRadius: 26, overflow: "hidden", border: `1px solid ${announcementEnabled ? GREEN + "33" : "rgba(255,255,255,0.1)"}`, backgroundColor: "rgba(255,255,255,0.035)", paddingBottom: 14, opacity: announcementEnabled ? 1 : 0.62 }}>
+          <div style={{ overflow: "hidden", background: announcementStyle === "light" ? "#f6f7f4" : announcementStyle === "accent" ? `linear-gradient(145deg, ${GREEN}26, rgba(255,255,255,0.05))` : "linear-gradient(145deg, rgba(50,208,116,0.11), rgba(255,255,255,0.045))", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+            {announcementUsesImage ? (
+              <div style={{ minHeight: 250, position: "relative", overflow: "hidden", backgroundColor: "rgba(255,255,255,0.06)" }}>
+                {announcementImage ? (
+                  isVideoMedia(announcementImage) ? <VideoPreviewTile src={announcementImage} poster={localPhotos.find(p => p.url === announcementImage)?.poster_url} photoId={localPhotos.find(p => p.url === announcementImage)?.id} /> : <img src={announcementImage} alt="" style={{ width: "100%", height: "100%", minHeight: 250, objectFit: "cover" }} />
+                ) : (
+                  <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
+                )}
+                <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8,10,9,0.12) 0%, rgba(8,10,9,0.78) 100%)" }}/>
+                {!isHighlightPhotoHref(config.announcement_cta_href) && <PhotoEditBadge onClick={() => setPhotoPickerSlot("announcement")} />}
+                <div style={{ position: "absolute", left: 18, right: 18, bottom: 18 }}>
+                  <div style={{ ...TYPE.caption, color: "rgba(255,255,255,0.78)", marginBottom: 8 }}>Live preview</div>
+                  <h3 style={{ margin: 0, fontSize: 28, lineHeight: 1.05, fontWeight: 900, color: "white", letterSpacing: 0 }}>{announcementTitle}</h3>
+                  <p style={{ margin: "10px 0 0", fontSize: 15, lineHeight: 1.45, color: "rgba(255,255,255,0.78)" }}>{announcementBody}</p>
+                  <div style={{ marginTop: 14, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "10px 14px", borderRadius: 999, backgroundColor: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.18)", color: "white", fontSize: 13, fontWeight: 900 }}>
+                    {announcementLabel}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div style={{ position: "relative", padding: 18 }}>
+                {!isHighlightPhotoHref(config.announcement_cta_href) && <PhotoEditBadge onClick={() => setPhotoPickerSlot("announcement")} />}
+                <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 10 }}>Live preview</div>
+                <h3 style={{ margin: 0, fontSize: 28, lineHeight: 1.05, fontWeight: 900, color: announcementTextColor, letterSpacing: 0 }}>{announcementTitle}</h3>
+                <p style={{ margin: "12px 0 0", fontSize: 16, lineHeight: 1.5, color: announcementMutedColor }}>{announcementBody}</p>
+                <div style={{ marginTop: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "10px 14px", borderRadius: 999, backgroundColor: announcementStyle === "light" ? GREEN : "rgba(255,255,255,0.1)", border: `1px solid ${announcementStyle === "light" ? GREEN : announcementControlBorder}`, color: announcementStyle === "light" ? "#07130d" : announcementTextColor, fontSize: 13, fontWeight: 900 }}>
+                  {announcementLabel}
+                </div>
+                {announcementImage && !isHighlightPhotoHref(config.announcement_cta_href) && (
+                  <p style={{ margin: "12px 44px 0 0", fontSize: 12, lineHeight: 1.35, color: announcementSubtleColor, fontWeight: 700 }}>
+                    Photo is saved for this update, but this look does not show photos. Choose Image below to use it.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column" as const, gap: 10, padding: "4px 14px 0" }}>
+            <button onClick={() => startEdit("announcement_title", announcementTitle)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", padding: 14, borderRadius: 18, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.045)", color: "white", textAlign: "left", cursor: "pointer" }}>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ display: "block", ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 5 }}>Headline</span>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>{announcementTitle}</span>
+              </span>
+              <span style={{ color: GREEN, fontSize: 13, fontWeight: 900, flexShrink: 0 }}>Edit</span>
+            </button>
+            <button onClick={() => startEdit("announcement_body", announcementBody)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", padding: 14, borderRadius: 18, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.045)", color: "white", textAlign: "left", cursor: "pointer" }}>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ display: "block", ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 5 }}>Supporting line</span>
+                <span style={{ display: "block", fontSize: 14, lineHeight: 1.35, color: "rgba(255,255,255,0.72)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>{announcementBody}</span>
+              </span>
+              <span style={{ color: GREEN, fontSize: 13, fontWeight: 900, flexShrink: 0 }}>Edit</span>
+            </button>
+          </div>
+
+          <div style={{ margin: "0 14px", padding: 14, borderRadius: 18, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.045)" }}>
+            <div style={{ ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 5 }}>Button action</div>
+            <div style={{ fontSize: 12, lineHeight: 1.35, color: "rgba(255,255,255,0.48)", marginBottom: 10 }}>Choose what happens when customers tap the button.</div>
+            <div role="group" aria-label="Button destination" className="mb-3 flex gap-2">
+              {(["page", "photo"] as const).map(mode => <button type="button" key={mode} aria-pressed={announcementDestination === mode}
+                disabled={highlightBusy || isPending} onClick={() => setAnnouncementDestination(mode)}
+                className={`min-h-11 rounded-lg border px-4 text-sm ${announcementDestination === mode ? "border-[#32D074] text-[#32D074]" : "border-white/15 text-white/70"}`}>
+                {mode === "page" ? "Page" : "Photo"}
+              </button>)}
+            </div>
+            {announcementDestination === "page" ? <>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 12 }}>
+              {announcementTargets.map(target => (
+                <button key={target.href} onClick={() => saveAnnouncementButtonAction(target)} style={{ minWidth: 0, padding: "10px 12px", borderRadius: 999, border: `1px solid ${announcementResolvedHref === target.href ? GREEN + "66" : "rgba(255,255,255,0.12)"}`, backgroundColor: announcementResolvedHref === target.href ? `${GREEN}1f` : "rgba(255,255,255,0.04)", color: announcementResolvedHref === target.href ? GREEN : "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 900, cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {target.label}
+                </button>
+              ))}
+              <button onClick={() => setAnnouncementPagePickerOpen(true)} style={{ minWidth: 0, padding: "10px 12px", borderRadius: 999, border: `1px solid ${announcementHref.startsWith("http") ? GREEN + "66" : "rgba(255,255,255,0.12)"}`, backgroundColor: announcementHref.startsWith("http") ? `${GREEN}1f` : "rgba(255,255,255,0.04)", color: announcementHref.startsWith("http") ? GREEN : "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 900, cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                Other page
+              </button>
+            </div>
+            </> : <HomepageHighlightEditor
+              companyName={company.name}
+              photos={localPhotos.filter(photo => canPlaceStockPhoto(photo.url, "announcement"))}
+              enabled={announcementEnabled && isHighlightPhotoHref(config.announcement_cta_href)}
+              currentImage={isHighlightPhotoHref(config.announcement_cta_href) ? announcementImage : null}
+              showTurnOff={false}
+              publishPhoto={input => publishAnnouncementPhoto({ ...input, expectedHref: typeof config.announcement_cta_href === "string" ? config.announcement_cta_href : null })}
+              onUploaded={photo => setLocalPhotos(previous => previous.some(item => item.id === photo.id) ? previous : [photo, ...previous])}
+              onBusyChange={setHighlightBusy}
+              onPublished={result => {
+                setLocalPhotos(previous => mergePhotoPlacement(previous, result.photo, result.clearedPhotoIds))
+                setConfig(previous => ({ ...previous, announcement_enabled: true, announcement_cta_href: ANNOUNCEMENT_PHOTO_HREF,
+                  announcement_style: result.style ?? "default" }))
+                flashSaveNotice("Announcement photo published.", publicSiteOrigin)
+              }}
+              onDisabled={() => {}}
+            />}
+            <button onClick={() => startEdit("announcement_cta_label", announcementLabel)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", marginTop: 12, padding: 14, borderRadius: 16, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.045)", color: "white", textAlign: "left", cursor: "pointer" }}>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ display: "block", ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 5 }}>Button words</span>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>{announcementLabel}</span>
+                <span style={{ display: "block", marginTop: 4, fontSize: 12, color: "rgba(255,255,255,0.48)", fontWeight: 800 }}>Change what customers see on the button.</span>
+              </span>
+              <span style={{ color: GREEN, fontSize: 13, fontWeight: 900, flexShrink: 0 }}>Edit</span>
+            </button>
+          </div>
+
+          <div style={{ margin: "0 14px", padding: 14, borderRadius: 18, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.045)" }}>
+            <div style={{ ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 4 }}>Look</div>
+            <div style={{ fontSize: 12, lineHeight: 1.35, color: "rgba(255,255,255,0.48)", marginBottom: 10 }}>Choose how it looks on your homepage.</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {announcementLookOptions.map(style => (
+                <button key={style.value} disabled={highlightBusy || isPending || (style.value === "image" && (announcementDestination === "photo" || isHighlightPhotoHref(config.announcement_cta_href)))} onClick={() => saveConfigField("announcement_style", style.value)} style={{ padding: "9px 12px", borderRadius: 999, border: `1px solid ${announcementSelectedStyle === style.value ? GREEN + "66" : "rgba(255,255,255,0.12)"}`, backgroundColor: announcementSelectedStyle === style.value ? `${GREEN}1f` : "rgba(255,255,255,0.04)", color: announcementSelectedStyle === style.value ? GREEN : "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 900, cursor: "pointer" }}>
+                  {style.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  )
+
+  // Hub: "What do you want to update?" Plain jobs instead of a map of pages.
+  const finishItems: { label: string; onClick: () => void }[] = [
+    ...(!heroImage ? [{ label: "Add a main photo", onClick: () => setPhotoPickerSlot("hero") }] : []),
+    ...(!logoUrl ? [{ label: "Add your logo", onClick: () => setView("businessInfo") }] : []),
+    ...(galleryPhotos.length < 3 ? [{ label: galleryPhotos.length === 0 ? "Add 3 photos" : `Add ${3 - galleryPhotos.length} more photo${3 - galleryPhotos.length === 1 ? "" : "s"}`, onClick: () => setView("photos") }] : []),
+    ...(!isFoodCatalog && services.length === 0 ? [{ label: "Add your services", onClick: () => setView("services") }] : []),
+  ]
+  const contactSummary = [businessInfo.phone, [businessInfo.city, businessInfo.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")
+  const hubJobs: { icon: JobIcon; label: string; sub: string; onClick: () => void }[] = [
+    { icon: "photo", label: "Change my main photo", sub: "The first thing customers see", onClick: () => setPhotoPickerSlot("hero") },
+    { icon: "megaphone", label: "Post a special or news", sub: announcementEnabled ? announcementTitle : "Off right now", onClick: () => setView("special") },
+    { icon: "phone", label: "Phone, email & address", sub: contactSummary || "Add how customers reach you", onClick: () => setView("businessInfo") },
+    ...(isFoodCatalog
+      ? [{ icon: "tag" as JobIcon, label: "My menu", sub: "Add or change items", onClick: () => setView("catalog") }]
+      : [
+          { icon: "wrench" as JobIcon, label: `My ${servicesPageLabel.toLowerCase()}`, sub: services.length ? `${services.length} on your site · add or change` : "Add what you offer", onClick: () => setView("services") },
+          ...(showCatalog ? [{ icon: "tag" as JobIcon, label: "My products", sub: "Add or change what you sell", onClick: () => setView("catalog") }] : []),
+        ]),
+    { icon: "pencil", label: "Change my words", sub: "Or let AI write them for you", onClick: () => setView("words") },
+    { icon: "grid", label: "My gallery", sub: galleryPhotos.length ? `${galleryPhotos.length} photo${galleryPhotos.length === 1 ? "" : "s"} on your site` : "No photos yet", onClick: () => setView("photos") },
+    { icon: "palette", label: "Colors & look", sub: "Colors and style", onClick: () => setView("design") },
+  ]
+
   return (
     // overflowX: clip (not hidden) guards against any descendant - the new
     // Pages pill row, a long unbroken value, etc. - stretching this page
@@ -1185,7 +1353,124 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
     <div style={{ backgroundColor: BLACK, minHeight: "100dvh", paddingBottom: "140px", overflowX: "clip" as const }}>
       {view === "hub" && (
         <>
-          <TabPageHeader gutter={20} title="Edit My Site" />
+          <TabPageHeader gutter={20} title="Your site" />
+
+          <a href={publicSiteOrigin} target="_blank" rel="noopener noreferrer" aria-label="Open your live site" style={{ margin: "14px 20px 0", position: "relative", display: "block", height: 180, borderRadius: 20, overflow: "hidden", backgroundColor: "#1D2A24", textDecoration: "none" }}>
+            {heroImage ? (
+              isVideoMedia(heroImage) ? (
+                <video src={heroImage} autoPlay muted loop playsInline style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={heroImage} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+              )
+            ) : (
+              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 60%, #080A09 100%)" }} />
+            )}
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8,10,9,0.05) 30%, rgba(8,10,9,0.85) 100%)" }} />
+            <div style={{ position: "absolute", left: 16, right: 16, bottom: 14, display: "flex", alignItems: "flex-end", gap: 10 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 20, lineHeight: 1.15, fontWeight: 800, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(config.hero_title || company.name)}</div>
+                <div style={{ marginTop: 3, fontSize: 13, color: "rgba(255,255,255,0.78)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{publicSiteHost}</div>
+              </div>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "7px 12px", borderRadius: 999, backgroundColor: "rgba(0,0,0,0.45)", color: GREEN, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
+                View live
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              </span>
+            </div>
+          </a>
+
+          {finishItems.length > 0 && (
+            <div style={{ margin: "18px 20px 0", borderRadius: 16, backgroundColor: `${GREEN}1A`, border: `1px solid ${GREEN}47`, padding: 14, display: "flex", flexDirection: "column" as const, gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <div style={{ ...TYPE.subhead, fontWeight: 700, color: "white" }}>Finish your site</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: GREEN }}>{finishItems.length} left</div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                {finishItems.map(item => (
+                  <button key={item.label} onClick={item.onClick} style={{ minHeight: 44, padding: "8px 10px", borderRadius: 12, border: "none", backgroundColor: "#161B18", color: "white", fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, cursor: "pointer", textAlign: "center" as const }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M12 5v14M5 12h14"/></svg>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div style={{ padding: "24px 20px 0" }}>
+            <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 10 }}>What do you want to update?</div>
+            <div style={{ borderRadius: 16, backgroundColor: "#161B18", overflow: "hidden" }}>
+              {hubJobs.map((job, i) => (
+                <div key={job.label}>
+                  <button onClick={job.onClick} style={{ width: "100%", minHeight: 62, padding: "10px 14px", border: "none", backgroundColor: "transparent", color: "white", display: "flex", alignItems: "center", gap: 14, textAlign: "left" as const, cursor: "pointer" }}>
+                    <span style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: `${GREEN}24`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><JobGlyph icon={job.icon} /></span>
+                    <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" as const, gap: 2 }}>
+                      <span style={{ fontSize: 16, fontWeight: 600 }}>{job.label}</span>
+                      <span style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job.sub}</span>
+                    </span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="m9 6 6 6-6 6"/></svg>
+                  </button>
+                  {i < hubJobs.length - 1 && <div style={{ height: 1, marginLeft: 64, backgroundColor: "rgba(255,255,255,0.08)" }} />}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <button onClick={() => setView("pages")} style={{ margin: "18px auto 0", minHeight: 44, display: "flex", alignItems: "center", gap: 6, padding: "0 12px", border: "none", backgroundColor: "transparent", color: "rgba(255,255,255,0.7)", fontSize: 15, fontWeight: 600, cursor: "pointer" }}>
+            Edit page by page
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+        </>
+      )}
+
+      {view === "special" && (
+        <>
+          <BackHeader label="Special or news" onBack={() => setView("hub")} />
+          <div style={{ paddingTop: 10 }}>{featuredUpdateBlock}</div>
+        </>
+      )}
+
+      {view === "words" && (
+        <>
+          <BackHeader label="Your words" onBack={() => setView("hub")} />
+          <div style={{ padding: "10px 20px 0", display: "flex", flexDirection: "column" as const, gap: 22 }}>
+            <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.5 }}>
+              Tap any line to change it, or let AI write it for you.
+            </p>
+            <div style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
+              <div style={{ ...TYPE.caption, color: GREEN }}>Top of your homepage</div>
+              <EditRowGroup>
+                <EditRow label="Headline" value={String(config.hero_title ?? "")} placeholder="Add a headline" big onClick={() => startEdit("hero_title", String(config.hero_title ?? ""))} isSaved={saved === "hero_title"} bordered={false} divider />
+                <EditRow label="Supporting line" value={String(config.hero_subtitle ?? "")} placeholder="Add the short line customers read first" onClick={() => startEdit("hero_subtitle", String(config.hero_subtitle ?? ""))} isSaved={saved === "hero_subtitle"} bordered={false} />
+              </EditRowGroup>
+              <AIBar label="Let AI write these" isLoading={regenerating === "hero"} color={GREEN} onTap={() => handleRegenerate("hero")} />
+            </div>
+            <div style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
+              <div style={{ ...TYPE.caption, color: GREEN }}>Your story</div>
+              <EditRowGroup>
+                <EditRow label="About you" value={String(config.about_text ?? "")} placeholder="Tell customers why to trust you" onClick={() => startEdit("about_text", String(config.about_text ?? ""))} isSaved={saved === "about_text"} bordered={false} />
+              </EditRowGroup>
+              <AIBar label="Let AI write your story" isLoading={regenerating === "about"} color={GREEN} onTap={() => handleRegenerate("about")} />
+            </div>
+            <div style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
+              <div style={{ ...TYPE.caption, color: GREEN }}>Contact page</div>
+              <EditRowGroup>
+                <EditRow label="Headline" value={String(config.contact_title ?? "")} placeholder="Contact Us" onClick={() => startEdit("contact_title", String(config.contact_title ?? ""))} isSaved={saved === "contact_title"} bordered={false} divider />
+                <EditRow label="Supporting line" value={String(config.contact_subtitle ?? "")} placeholder="We'd love to hear from you." onClick={() => startEdit("contact_subtitle", String(config.contact_subtitle ?? ""))} isSaved={saved === "contact_subtitle"} bordered={false} />
+              </EditRowGroup>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
+              <div style={{ ...TYPE.caption, color: GREEN }}>Bottom of your homepage</div>
+              <EditRowGroup>
+                <EditRow label="Headline" value={String(config.cta_headline ?? "")} placeholder="Ready when you are" onClick={() => startEdit("cta_headline", String(config.cta_headline ?? ""))} isSaved={saved === "cta_headline"} bordered={false} />
+              </EditRowGroup>
+            </div>
+          </div>
+        </>
+      )}
+
+      {view === "pages" && (
+        <>
+          <BackHeader label="Edit page by page" onBack={() => setView("hub")} />
 
           <a href={publicSiteOrigin} target="_blank" rel="noopener noreferrer" style={{ margin: "14px 20px 0", display: "inline-flex", alignItems: "center", gap: 5, textDecoration: "none" }}>
             <span style={{ ...TYPE.footnote, color: GREEN }}>View live site</span>
@@ -1225,7 +1510,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "home" && (
       <>
-      <BackHeader label="Home" onBack={() => setView("hub")} pages={pagesNavItems} currentView={view} onNavigate={setView} />
+      <BackHeader label="Home" onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
       <div id="homepage" style={{ padding: "10px 20px 0" }}>
         <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>First impression</div>
         <h2 style={{ margin: 0, ...TYPE.title, color: "white" }}>Homepage</h2>
@@ -1384,136 +1669,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         )
       })()}
       <div style={{ height: 1, backgroundColor: "rgba(255,255,255,0.05)", margin: "28px 0" }}/>
-      <div id="featured-update" style={{ padding: "0 20px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 14, alignItems: "flex-start", marginBottom: 14 }}>
-          <div>
-            <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>Special or news</div>
-            <h2 style={{ margin: 0, ...TYPE.title, color: "white" }}>Show what matters right now.</h2>
-            <p style={{ margin: "6px 0 0", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.45 }}>
-              Put one sale, product drop, event, or booking push below the first screen customers see.
-            </p>
-          </div>
-          <button disabled={highlightBusy || isPending} onClick={toggleFeaturedUpdate} style={{ padding: "10px 14px", borderRadius: 999, border: `1px solid ${announcementEnabled ? GREEN + "55" : "rgba(255,255,255,0.12)"}`, backgroundColor: announcementEnabled ? `${GREEN}18` : "rgba(255,255,255,0.06)", color: announcementEnabled ? GREEN : "rgba(255,255,255,0.72)", fontWeight: 900, cursor: "pointer", whiteSpace: "nowrap" }}>
-            {announcementEnabled ? "On" : "Off"}
-          </button>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column" as const, gap: 10, borderRadius: 26, overflow: "hidden", border: `1px solid ${announcementEnabled ? GREEN + "33" : "rgba(255,255,255,0.1)"}`, backgroundColor: "rgba(255,255,255,0.035)", paddingBottom: 14, opacity: announcementEnabled ? 1 : 0.62 }}>
-          <div style={{ overflow: "hidden", background: announcementStyle === "light" ? "#f6f7f4" : announcementStyle === "accent" ? `linear-gradient(145deg, ${GREEN}26, rgba(255,255,255,0.05))` : "linear-gradient(145deg, rgba(50,208,116,0.11), rgba(255,255,255,0.045))", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
-            {announcementUsesImage ? (
-              <div style={{ minHeight: 250, position: "relative", overflow: "hidden", backgroundColor: "rgba(255,255,255,0.06)" }}>
-                {announcementImage ? (
-                  isVideoMedia(announcementImage) ? <VideoPreviewTile src={announcementImage} poster={localPhotos.find(p => p.url === announcementImage)?.poster_url} photoId={localPhotos.find(p => p.url === announcementImage)?.id} /> : <img src={announcementImage} alt="" style={{ width: "100%", height: "100%", minHeight: 250, objectFit: "cover" }} />
-                ) : (
-                  <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 50%, #080A09 100%)" }}/>
-                )}
-                <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8,10,9,0.12) 0%, rgba(8,10,9,0.78) 100%)" }}/>
-                {!isHighlightPhotoHref(config.announcement_cta_href) && <PhotoEditBadge onClick={() => setPhotoPickerSlot("announcement")} />}
-                <div style={{ position: "absolute", left: 18, right: 18, bottom: 18 }}>
-                  <div style={{ ...TYPE.caption, color: "rgba(255,255,255,0.78)", marginBottom: 8 }}>Live preview</div>
-                  <h3 style={{ margin: 0, fontSize: 28, lineHeight: 1.05, fontWeight: 900, color: "white", letterSpacing: 0 }}>{announcementTitle}</h3>
-                  <p style={{ margin: "10px 0 0", fontSize: 15, lineHeight: 1.45, color: "rgba(255,255,255,0.78)" }}>{announcementBody}</p>
-                  <div style={{ marginTop: 14, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "10px 14px", borderRadius: 999, backgroundColor: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.18)", color: "white", fontSize: 13, fontWeight: 900 }}>
-                    {announcementLabel}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div style={{ position: "relative", padding: 18 }}>
-                {!isHighlightPhotoHref(config.announcement_cta_href) && <PhotoEditBadge onClick={() => setPhotoPickerSlot("announcement")} />}
-                <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 10 }}>Live preview</div>
-                <h3 style={{ margin: 0, fontSize: 28, lineHeight: 1.05, fontWeight: 900, color: announcementTextColor, letterSpacing: 0 }}>{announcementTitle}</h3>
-                <p style={{ margin: "12px 0 0", fontSize: 16, lineHeight: 1.5, color: announcementMutedColor }}>{announcementBody}</p>
-                <div style={{ marginTop: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "10px 14px", borderRadius: 999, backgroundColor: announcementStyle === "light" ? GREEN : "rgba(255,255,255,0.1)", border: `1px solid ${announcementStyle === "light" ? GREEN : announcementControlBorder}`, color: announcementStyle === "light" ? "#07130d" : announcementTextColor, fontSize: 13, fontWeight: 900 }}>
-                  {announcementLabel}
-                </div>
-                {announcementImage && !isHighlightPhotoHref(config.announcement_cta_href) && (
-                  <p style={{ margin: "12px 44px 0 0", fontSize: 12, lineHeight: 1.35, color: announcementSubtleColor, fontWeight: 700 }}>
-                    Photo is saved for this update, but this look does not show photos. Choose Image below to use it.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column" as const, gap: 10, padding: "4px 14px 0" }}>
-            <button onClick={() => startEdit("announcement_title", announcementTitle)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", padding: 14, borderRadius: 18, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.045)", color: "white", textAlign: "left", cursor: "pointer" }}>
-              <span style={{ minWidth: 0 }}>
-                <span style={{ display: "block", ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 5 }}>Headline</span>
-                <span style={{ display: "block", fontSize: 16, fontWeight: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>{announcementTitle}</span>
-              </span>
-              <span style={{ color: GREEN, fontSize: 13, fontWeight: 900, flexShrink: 0 }}>Edit</span>
-            </button>
-            <button onClick={() => startEdit("announcement_body", announcementBody)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", padding: 14, borderRadius: 18, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.045)", color: "white", textAlign: "left", cursor: "pointer" }}>
-              <span style={{ minWidth: 0 }}>
-                <span style={{ display: "block", ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 5 }}>Supporting line</span>
-                <span style={{ display: "block", fontSize: 14, lineHeight: 1.35, color: "rgba(255,255,255,0.72)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>{announcementBody}</span>
-              </span>
-              <span style={{ color: GREEN, fontSize: 13, fontWeight: 900, flexShrink: 0 }}>Edit</span>
-            </button>
-          </div>
-
-          <div style={{ margin: "0 14px", padding: 14, borderRadius: 18, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.045)" }}>
-            <div style={{ ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 5 }}>Button action</div>
-            <div style={{ fontSize: 12, lineHeight: 1.35, color: "rgba(255,255,255,0.48)", marginBottom: 10 }}>Choose what happens when customers tap the button.</div>
-            <div role="group" aria-label="Button destination" className="mb-3 flex gap-2">
-              {(["page", "photo"] as const).map(mode => <button type="button" key={mode} aria-pressed={announcementDestination === mode}
-                disabled={highlightBusy || isPending} onClick={() => setAnnouncementDestination(mode)}
-                className={`min-h-11 rounded-lg border px-4 text-sm ${announcementDestination === mode ? "border-[#32D074] text-[#32D074]" : "border-white/15 text-white/70"}`}>
-                {mode === "page" ? "Page" : "Photo"}
-              </button>)}
-            </div>
-            {announcementDestination === "page" ? <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 12 }}>
-              {announcementTargets.map(target => (
-                <button key={target.href} onClick={() => saveAnnouncementButtonAction(target)} style={{ minWidth: 0, padding: "10px 12px", borderRadius: 999, border: `1px solid ${announcementResolvedHref === target.href ? GREEN + "66" : "rgba(255,255,255,0.12)"}`, backgroundColor: announcementResolvedHref === target.href ? `${GREEN}1f` : "rgba(255,255,255,0.04)", color: announcementResolvedHref === target.href ? GREEN : "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 900, cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {target.label}
-                </button>
-              ))}
-              <button onClick={() => setAnnouncementPagePickerOpen(true)} style={{ minWidth: 0, padding: "10px 12px", borderRadius: 999, border: `1px solid ${announcementHref.startsWith("http") ? GREEN + "66" : "rgba(255,255,255,0.12)"}`, backgroundColor: announcementHref.startsWith("http") ? `${GREEN}1f` : "rgba(255,255,255,0.04)", color: announcementHref.startsWith("http") ? GREEN : "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 900, cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                Other page
-              </button>
-            </div>
-            </> : <HomepageHighlightEditor
-              companyName={company.name}
-              photos={localPhotos.filter(photo => canPlaceStockPhoto(photo.url, "announcement"))}
-              enabled={announcementEnabled && isHighlightPhotoHref(config.announcement_cta_href)}
-              currentImage={isHighlightPhotoHref(config.announcement_cta_href) ? announcementImage : null}
-              showTurnOff={false}
-              publishPhoto={input => publishAnnouncementPhoto({ ...input, expectedHref: typeof config.announcement_cta_href === "string" ? config.announcement_cta_href : null })}
-              onUploaded={photo => setLocalPhotos(previous => previous.some(item => item.id === photo.id) ? previous : [photo, ...previous])}
-              onBusyChange={setHighlightBusy}
-              onPublished={result => {
-                setLocalPhotos(previous => mergePhotoPlacement(previous, result.photo, result.clearedPhotoIds))
-                setConfig(previous => ({ ...previous, announcement_enabled: true, announcement_cta_href: ANNOUNCEMENT_PHOTO_HREF,
-                  announcement_style: result.style ?? "default" }))
-                flashSaveNotice("Announcement photo published.", publicSiteOrigin)
-              }}
-              onDisabled={() => {}}
-            />}
-            <button onClick={() => startEdit("announcement_cta_label", announcementLabel)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", marginTop: 12, padding: 14, borderRadius: 16, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.045)", color: "white", textAlign: "left", cursor: "pointer" }}>
-              <span style={{ minWidth: 0 }}>
-                <span style={{ display: "block", ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 5 }}>Button words</span>
-                <span style={{ display: "block", fontSize: 16, fontWeight: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>{announcementLabel}</span>
-                <span style={{ display: "block", marginTop: 4, fontSize: 12, color: "rgba(255,255,255,0.48)", fontWeight: 800 }}>Change what customers see on the button.</span>
-              </span>
-              <span style={{ color: GREEN, fontSize: 13, fontWeight: 900, flexShrink: 0 }}>Edit</span>
-            </button>
-          </div>
-
-          <div style={{ margin: "0 14px", padding: 14, borderRadius: 18, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.045)" }}>
-            <div style={{ ...TYPE.caption, color: "rgba(255,255,255,0.48)", marginBottom: 4 }}>Look</div>
-            <div style={{ fontSize: 12, lineHeight: 1.35, color: "rgba(255,255,255,0.48)", marginBottom: 10 }}>Choose how it looks on your homepage.</div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {announcementLookOptions.map(style => (
-                <button key={style.value} disabled={highlightBusy || isPending || (style.value === "image" && (announcementDestination === "photo" || isHighlightPhotoHref(config.announcement_cta_href)))} onClick={() => saveConfigField("announcement_style", style.value)} style={{ padding: "9px 12px", borderRadius: 999, border: `1px solid ${announcementSelectedStyle === style.value ? GREEN + "66" : "rgba(255,255,255,0.12)"}`, backgroundColor: announcementSelectedStyle === style.value ? `${GREEN}1f` : "rgba(255,255,255,0.04)", color: announcementSelectedStyle === style.value ? GREEN : "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 900, cursor: "pointer" }}>
-                  {style.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
+      {featuredUpdateBlock}
       {!isFoodCatalog && (
       <>
       <div style={{ height: 1, backgroundColor: "rgba(255,255,255,0.05)", margin: "28px 0" }}/>
@@ -1592,7 +1748,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "about" && (
       <>
-      <BackHeader label="About" onBack={() => setView("hub")} pages={pagesNavItems} currentView={view} onNavigate={setView} />
+      <BackHeader label="About" onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
       <div style={{ padding: "10px 20px 0" }}>
         <SectionIntro title="Tell customers why to trust you." body="Write the short story customers read before they call, book, or buy." />
         <div style={{ marginTop: 18 }}>
@@ -1639,7 +1795,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "contact" && (
       <>
-      <BackHeader label="Contact" onBack={() => setView("hub")} pages={pagesNavItems} currentView={view} onNavigate={setView} />
+      <BackHeader label="Contact" onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
       <div style={{ padding: "10px 20px 0" }}>
         <SectionIntro title={photoSections.contact.title} body="Set the words customers see before they send a message." />
         <div style={{ marginTop: 18 }}>
@@ -1677,7 +1833,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "catalog" && showCatalog && (
       <>
-      <BackHeader label={catalogTileLabel} onBack={() => setView("hub")} pages={pagesNavItems} currentView={view} onNavigate={setView} />
+      <BackHeader label={catalogTileLabel} onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
       <div style={{ padding: "10px 20px 0" }}>
         <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.45 }}>
           {isFoodCatalog ? "Keep every item easy to scan, price, and order from a phone." : "Set names, photos, prices, options, and inventory."}
@@ -1717,7 +1873,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "services" && !isFoodCatalog && (
       <>
-      <BackHeader label={servicesPageLabel} onBack={() => setView("hub")} pages={pagesNavItems} currentView={view} onNavigate={setView} />
+      <BackHeader label={servicesPageLabel} onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
       <div style={{ padding: "10px 20px 0" }}>
         <SectionIntro title={photoSections.services.title} body="Keep the service list short, plain, and easy to understand." />
         <div style={{ marginTop: 18 }}>
@@ -1816,7 +1972,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "photos" && (
       <>
-      <BackHeader label="Gallery" onBack={() => setView("hub")} pages={pagesNavItems} currentView={view} onNavigate={setView} />
+      <BackHeader label="Gallery" onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
       <div id="site-photos" style={{ padding: "10px 20px 0" }}>
         <SectionIntro eyebrow="Photos" title={photoSections.gallery.title} body={galleryIntroBody} />
         <div style={{ marginTop: 18 }}>
@@ -1947,7 +2103,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "businessInfo" && (
       <>
-      <BackHeader label="Business Info" onBack={() => setView("hub")} />
+      <BackHeader label="Business Info" onBack={goBack} />
       <div style={{ padding: "10px 20px 0" }}>
         <SectionIntro title="Used everywhere on your site." body="Your logo, name, phone, email, and address show up in the footer, contact page, and nav - not just one place." />
         <div style={{ marginTop: 18, display: "flex", flexDirection: "column" as const, gap: 10 }}>
@@ -2347,7 +2503,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "domain" && (
       <>
-      <BackHeader label="Web address" onBack={() => setView("hub")} />
+      <BackHeader label="Web address" onBack={goBack} />
       <div id="launch-trust" style={{ padding: "10px 20px 0" }}>
         <div style={{ marginBottom: 16 }}>
           <SectionIntro title="Connect a business domain." body="Keep the foundco.app URL while testing, or connect a domain so customers see the business name in the address bar." />
@@ -2366,7 +2522,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "features" && (
       <>
-      <BackHeader label="Tools on your site" onBack={() => setView("hub")} />
+      <BackHeader label="Tools on your site" onBack={goBack} />
       <div style={{ padding: "10px 20px 0" }}>
         <SectionIntro title="Choose what customers can do on your site." body="This is about what shows, not what you're paying for - see Billing to change your plan or cancel a paid add-on." />
       </div>
@@ -2380,7 +2536,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "design" && (
       <>
-      <BackHeader label="Look" onBack={() => setView("hub")} />
+      <BackHeader label="Look" onBack={goBack} />
       <div style={{ padding: "10px 20px 0" }}>
         <SectionIntro title="Change how your whole site looks." body="Color, style, and theme apply everywhere - every page, not just Home." />
       </div>
@@ -2788,6 +2944,22 @@ function PhotoEditBadge({ onClick }: { onClick: () => void }) {
       </svg>
     </button>
   )
+}
+
+type JobIcon = "photo" | "megaphone" | "phone" | "wrench" | "tag" | "pencil" | "grid" | "palette"
+
+function JobGlyph({ icon }: { icon: JobIcon }) {
+  const p = { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: GREEN, strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true }
+  switch (icon) {
+    case "photo": return <svg {...p}><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 8"/></svg>
+    case "megaphone": return <svg {...p}><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></svg>
+    case "phone": return <svg {...p}><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+    case "wrench": return <svg {...p}><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.8-.7-.7-2.8z"/></svg>
+    case "tag": return <svg {...p}><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
+    case "pencil": return <svg {...p}><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+    case "grid": return <svg {...p}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+    case "palette": return <svg {...p}><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21a3 3 0 0 1 0-6h2"/></svg>
+  }
 }
 
 function HubTile({ label, sub, flag, onClick, href }: { label: string; sub: string; flag?: string; onClick?: () => void; href?: string }) {
