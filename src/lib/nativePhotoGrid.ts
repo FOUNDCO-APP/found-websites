@@ -16,7 +16,7 @@ export type NativeGridSection = { title: string; items: NativeGridItem[] }
 type Rect = { x: number; y: number; width: number; height: number }
 
 type FoundPhotoGridPlugin = {
-  show(options: { frame: Rect; sections: NativeGridSection[]; columns?: number }): Promise<void>
+  show(options: { frame: Rect; sections: NativeGridSection[]; columns?: number }): Promise<{ items?: number }>
   setInteractive(options: { enabled: boolean }): Promise<void>
   hide(): Promise<void>
   reveal(options: { id: string }): Promise<Partial<Rect>>
@@ -63,10 +63,15 @@ export function rememberNativeGridRect(id: string, rect: Rect) {
   rects.set(id, rect)
 }
 
+/** Shows the grid; throws if the app's grid couldn't take the photos (the page then falls back). */
 export async function showNativeGrid(frame: Rect, sections: NativeGridSection[], columns?: number) {
   active = true
   const { g } = await grid()
-  await g.show({ frame, sections, columns })
+  const result = await g.show({ frame, sections, columns })
+  const sent = sections.reduce((total, section) => total + section.items.length, 0)
+  if (sent > 0 && typeof result?.items === "number" && result.items === 0) {
+    throw new Error("The photo grid received no photos.")
+  }
 }
 
 export async function hideNativeGrid() {

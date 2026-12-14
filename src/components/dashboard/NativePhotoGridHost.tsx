@@ -12,12 +12,14 @@ import {
 } from "@/lib/nativePhotoGrid"
 
 // Leaves the space under the Photos tabs open and shows Apple's own photo grid there
-// (FoundCo iPhone app only). The header, tabs and bottom bar stay part of the page; anything
-// the page opens on top (the full-screen viewer, sheets, menus) still covers the grid.
-export default function NativePhotoGridHost({ sections, onTap, onLongPress }: {
+// (FoundCo iPhone app only). The header, tabs and bottom bar stay part of the page. When the
+// page opens something over that space (the full-screen viewer, sheets, menus) the grid
+// steps aside. If the grid can't start, onUnavailable switches back to the web grid.
+export default function NativePhotoGridHost({ sections, onTap, onLongPress, onUnavailable }: {
   sections: NativeGridSection[]
   onTap: (id: string) => void
   onLongPress?: (id: string) => void
+  onUnavailable?: () => void
 }) {
   const holeRef = useRef<HTMLDivElement | null>(null)
   const sectionsRef = useRef(sections)
@@ -26,6 +28,8 @@ export default function NativePhotoGridHost({ sections, onTap, onLongPress }: {
   onTapRef.current = onTap
   const onLongPressRef = useRef(onLongPress)
   onLongPressRef.current = onLongPress
+  const onUnavailableRef = useRef(onUnavailable)
+  onUnavailableRef.current = onUnavailable
   const frameRef = useRef<{ x: number; y: number; width: number; height: number } | null>(null)
 
   // Mount: open the page up, measure the space, listen for taps.
@@ -42,18 +46,6 @@ export default function NativePhotoGridHost({ sections, onTap, onLongPress }: {
       node.style.overflow = "hidden"
       restore.push(() => { node.style.overflow = previous })
     }
-    // Everything behind the open space becomes see-through, so the grid shows.
-    for (let node: HTMLElement | null = hole; node; node = node.parentElement) {
-      const target = node
-      const computed = getComputedStyle(target)
-      if (computed.backgroundColor !== "rgba(0, 0, 0, 0)" || computed.backgroundImage !== "none") {
-        const color = target.style.backgroundColor, image = target.style.backgroundImage
-        target.style.backgroundColor = "transparent"
-        target.style.backgroundImage = "none"
-        restore.push(() => { target.style.backgroundColor = color; target.style.backgroundImage = image })
-      }
-    }
-
     const dockHeight = () => {
       const probe = document.createElement("div")
       probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;height:var(--found-dock-h, 0px)"
@@ -110,14 +102,22 @@ export default function NativePhotoGridHost({ sections, onTap, onLongPress }: {
     const first = requestAnimationFrame(() => {
       if (disposed) return
       frameRef.current = measure()
-      void showNativeGrid(frameRef.current, sectionsRef.current).catch(() => {})
-      scheduleCheck()
+      void showNativeGrid(frameRef.current, sectionsRef.current)
+        .then(() => scheduleCheck())
+        .catch(() => { if (!disposed) onUnavailableRef.current?.() })
     })
+    let tapTimer: ReturnType<typeof setTimeout> | null = null
 
     const handles: Array<Promise<{ remove: () => Promise<void> }>> = [
       onNativeGridTap(data => {
         rememberNativeGridRect(data.id, data)
+        // The viewer opens over the grid; step the grid aside right away so it never
+        // covers the photo growing out of its square. Re-check shortly in case nothing opened.
+        interactive = false
+        void setNativeGridInteractive(false).catch(() => {})
         onTapRef.current(data.id)
+        if (tapTimer) clearTimeout(tapTimer)
+        tapTimer = setTimeout(scheduleCheck, 450)
       }),
       onNativeGridLongPress(data => onLongPressRef.current?.(data.id)),
     ]
@@ -125,6 +125,7 @@ export default function NativePhotoGridHost({ sections, onTap, onLongPress }: {
     return () => {
       disposed = true
       cancelAnimationFrame(first)
+      if (tapTimer) clearTimeout(tapTimer)
       if (pending) cancelAnimationFrame(pending)
       observer.disconnect()
       document.removeEventListener("transitionend", scheduleCheck, true)

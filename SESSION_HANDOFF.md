@@ -1,4 +1,11 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Native photo grid: blank screen fix
+
+- Shawn's first test of build 114: Photos showed an empty black area. The grid was placed under a see-through page, and the page stayed solid (or the grid never appeared).
+- Fix: the native grid now sits on top of the page, exactly in the space under the tabs, and steps aside (hides) whenever the page opens something over that space (the viewer, sheets, menus). The see-through page and the touch pass-through web view are removed.
+- Safety net: if the grid can't start or receives no photos, the page switches back to the web grid instead of showing a blank screen.
+- Needs another app build after merge. Not viewed on an iPhone.
+
 ## December 14 — Apple's native photo grid in the FoundCo app (approved by Shawn)
 
 - Shawn's second screen recording: better, but the web pinch still blended two layers and clipped section names. He asked whether Apple gives a free tool for this. It does: UICollectionView, the grid iPhone Photos is built on.

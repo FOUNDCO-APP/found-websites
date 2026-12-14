@@ -7,33 +7,16 @@ import WebKit
 
 // Apple's own photo grid (UICollectionView) for the Photos screen in the FoundCo app,
 // approved by Shawn on Dec 14. The page keeps its header, tabs and bottom bar; this grid
-// sits right under the page, inside the space the page leaves open, so pinch, scroll and
-// the photo squares are all native. Tapping a photo hands it back to the page, which opens
-// the full-screen viewer on top. The website and PWA keep their own grid.
-
-// MARK: - Web view that lets touches through to the grid
-
-/// The app's web view. Where the page leaves the grid's space open (and nothing of the page,
-/// such as a sheet or the full-screen viewer, covers it), touches go to the native grid.
-final class FoundWebView: WKWebView {
-    weak var passthroughView: UIView?
-    var passthroughRect: CGRect = .zero
-    var passthroughEnabled = false
-
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        if passthroughEnabled, let grid = passthroughView, !grid.isHidden, grid.superview === self,
-           passthroughRect.contains(point) {
-            return grid.hitTest(convert(point, to: grid), with: event) ?? grid
-        }
-        return super.hitTest(point, with: event)
-    }
-}
+// sits on top of the page, exactly in the space the page leaves open under the tabs, so
+// pinch, scroll and the photo squares are all native. When the page opens something over
+// that space (the full-screen viewer, a sheet, a menu) the grid steps aside. Tapping a photo
+// hands it back to the page, which opens the viewer. The website and PWA keep their own grid.
 
 // MARK: - Plugin
 
 /// show({ frame, sections, columns })  shows (or updates) the grid in frame (page points).
 ///   sections: [{ title, items: [{ id, thumb, full, video, favorite, localPath, pending }] }]
-/// setInteractive({ enabled })  whether touches inside the frame go to the grid.
+/// setInteractive({ enabled })  false hides the grid while the page covers its space.
 /// hide()  removes the grid and gives the page back its normal look.
 /// reveal({ id })  scrolls the photo into view if needed; resolves { x, y, width, height }.
 /// setHidden({ id })  hides one square (while the viewer flies the photo out of it); null shows all.
@@ -51,37 +34,59 @@ public class FoundPhotoGridPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     private var grid: FoundPhotoGridView?
-    private var savedWebLook: (opaque: Bool, background: UIColor?, scrollBackground: UIColor?, underPage: UIColor?, scrollsToTop: Bool)?
+    /// Shown by the page (Photos screen open).
+    private var active = false
+    /// Something of the page (the viewer, a sheet, a menu) sits over the grid's space.
+    private var covered = false
+    private var savedScrollsToTop = true
 
-    private var foundWebView: FoundWebView? { bridge?.webView as? FoundWebView }
+    private var webView: WKWebView? { bridge?.webView }
 
     @objc func show(_ call: CAPPluginCall) {
         let frame = Self.rect(from: call.options["frame"] as? [String: Any])
         let sections = (call.options["sections"] as? [[String: Any]] ?? []).map(GridSection.init(json:))
         let columns = call.getInt("columns")
         DispatchQueue.main.async { [weak self] in
-            guard let self = self, let web = self.foundWebView else {
+            guard let self = self, let web = self.webView else {
                 call.reject("The photo grid isn't available.", "UNAVAILABLE")
                 return
             }
             let grid = self.grid ?? self.makeGrid(in: web, columns: columns)
-            self.applyTransparentLook(to: web)
-            grid.isHidden = false
-            let bottom = web.bounds.height
-            grid.frame = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: max(0, bottom - frame.minY))
-            grid.bottomInset = max(0, bottom - frame.maxY) + 8
+            if grid.superview !== web { web.addSubview(grid) }
+            // On top of the page, exactly in the space the page leaves open under the tabs.
+            web.bringSubviewToFront(grid)
+            grid.frame = frame
+            grid.bottomInset = 8
             grid.update(sections: sections)
-            web.passthroughView = grid
-            web.passthroughRect = frame
-            web.passthroughEnabled = true
-            call.resolve()
+            if !self.active {
+                self.active = true
+                self.covered = false
+                // Tapping the clock scrolls the grid to the top, like Photos.
+                self.savedScrollsToTop = web.scrollView.scrollsToTop
+                web.scrollView.scrollsToTop = false
+            }
+            grid.isHidden = self.covered
+            // Tells the page how many photos arrived, so it can fall back if none did.
+            call.resolve(["items": sections.reduce(0) { $0 + $1.items.count }])
         }
     }
 
+    /// enabled false: the page opened something over the grid's space, so the grid steps aside.
     @objc func setInteractive(_ call: CAPPluginCall) {
         let enabled = call.getBool("enabled") ?? true
         DispatchQueue.main.async { [weak self] in
-            self?.foundWebView?.passthroughEnabled = enabled && self?.grid?.isHidden == false
+            guard let self = self else { return }
+            self.covered = !enabled
+            if let grid = self.grid, self.active {
+                if enabled, grid.isHidden {
+                    grid.alpha = 0
+                    grid.isHidden = false
+                    UIView.animate(withDuration: 0.18) { grid.alpha = 1 }
+                } else if !enabled {
+                    grid.isHidden = true
+                    grid.alpha = 1
+                }
+            }
             call.resolve()
         }
     }
@@ -96,7 +101,7 @@ public class FoundPhotoGridPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func reveal(_ call: CAPPluginCall) {
         let id = call.getString("id") ?? ""
         DispatchQueue.main.async { [weak self] in
-            guard let self = self, let grid = self.grid, let web = self.foundWebView, !grid.isHidden,
+            guard let self = self, let grid = self.grid, let web = self.webView, self.active,
                   let rect = grid.reveal(id: id) else {
                 call.resolve([:])
                 return
@@ -113,20 +118,19 @@ public class FoundPhotoGridPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Called when the page reloads or navigates, so the grid never stays behind another page.
+    /// Called when the page leaves Photos, reloads or navigates.
     func hideGrid() {
-        guard let grid = grid, !grid.isHidden else { return }
-        grid.isHidden = true
-        if let web = foundWebView {
-            web.passthroughEnabled = false
-            restoreLook(of: web)
-        }
+        guard active else { return }
+        active = false
+        covered = false
+        grid?.isHidden = true
+        webView?.scrollView.scrollsToTop = savedScrollsToTop
     }
 
-    private func makeGrid(in web: FoundWebView, columns: Int?) -> FoundPhotoGridView {
+    private func makeGrid(in web: WKWebView, columns: Int?) -> FoundPhotoGridView {
         let grid = FoundPhotoGridView(frame: .zero, columns: columns)
-        grid.onTap = { [weak self, weak web] id, rect in
-            guard let self = self, let web = web, let grid = self.grid else { return }
+        grid.onTap = { [weak self] id, rect in
+            guard let self = self, let web = self.webView, let grid = self.grid else { return }
             var data: [String: Any] = Self.json(grid.convert(rect, to: web))
             data["id"] = id
             self.notifyListeners("photoTapped", data: data)
@@ -134,34 +138,9 @@ public class FoundPhotoGridPlugin: CAPPlugin, CAPBridgedPlugin {
         grid.onLongPress = { [weak self] id in
             self?.notifyListeners("photoLongPressed", data: ["id": id])
         }
-        // Under the page: the page draws on top (header, tabs, bottom bar, the viewer).
-        web.insertSubview(grid, at: 0)
+        web.addSubview(grid)
         self.grid = grid
         return grid
-    }
-
-    private func applyTransparentLook(to web: FoundWebView) {
-        if savedWebLook == nil {
-            var underPage: UIColor?
-            if #available(iOS 15.0, *) { underPage = web.underPageBackgroundColor }
-            savedWebLook = (web.isOpaque, web.backgroundColor, web.scrollView.backgroundColor, underPage, web.scrollView.scrollsToTop)
-        }
-        web.isOpaque = false
-        web.backgroundColor = UIColor(red: 8.0 / 255, green: 10.0 / 255, blue: 9.0 / 255, alpha: 1)
-        web.scrollView.backgroundColor = .clear
-        if #available(iOS 15.0, *) { web.underPageBackgroundColor = .clear }
-        // Tapping the clock scrolls the grid to the top, like Photos.
-        web.scrollView.scrollsToTop = false
-    }
-
-    private func restoreLook(of web: FoundWebView) {
-        guard let saved = savedWebLook else { return }
-        savedWebLook = nil
-        web.isOpaque = saved.opaque
-        web.backgroundColor = saved.background
-        web.scrollView.backgroundColor = saved.scrollBackground
-        if #available(iOS 15.0, *), let underPage = saved.underPage { web.underPageBackgroundColor = underPage }
-        web.scrollView.scrollsToTop = saved.scrollsToTop
     }
 
     private static func rect(from json: [String: Any]?) -> CGRect {

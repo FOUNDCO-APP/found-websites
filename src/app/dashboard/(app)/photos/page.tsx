@@ -1401,6 +1401,7 @@ function PhotosPageInner() {
           {useNativeGrid ? (
             <NativePhotoGridHost
               sections={nativeSections}
+              onUnavailable={() => setNativeGrid(false)}
               onTap={id => {
                 const photo = currentPhotos.find(p => p.id === id)
                 if (photo) openLightroom(photo, currentPhotos)
