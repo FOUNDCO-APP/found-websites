@@ -25,6 +25,20 @@ const GENERIC_PUBLIC_COPY = new Set([
   "share a current update offer event or next step for customers",
 ])
 
+// The last-resort draft for industries without their own starter. It says
+// nothing about the business, so it never shows on a live site.
+const LAST_RESORT_TITLE = "A clear next step is ready."
+
+export function isLastResortFeaturedTitle(value: unknown) {
+  return normalizeFeaturedText(value) === normalizeFeaturedText(LAST_RESORT_TITLE)
+}
+
+/** True when the saved special is a starter Found filled in, not the owner's own words. */
+export function isStarterFeaturedTitle(value: unknown, starterTitle?: string | null) {
+  if (isGenericFeaturedCopy(value) || isLastResortFeaturedTitle(value)) return true
+  return Boolean(starterTitle) && normalizeFeaturedText(value) === normalizeFeaturedText(starterTitle)
+}
+
 export function normalizeFeaturedText(value: unknown) {
   return String(value ?? "")
     .toLowerCase()
@@ -137,7 +151,7 @@ function defaultDraft(company: DraftCompany, activeAddons: string[] = []): Featu
 
   return {
     eyebrow: "Featured update",
-    title: "A clear next step is ready.",
+    title: LAST_RESORT_TITLE,
     body: "Visitors can see what matters now and move straight to the right action.",
     label: "Learn more",
     href: "/contact",
@@ -215,6 +229,7 @@ export function getFeaturedUpdatePublicCopy(company: DraftCompany, nearbyCopy: u
   const href = safeFeaturedHref(company, String(config?.announcement_cta_href ?? "").trim(), activeAddons, draft.href)
 
   if (overlapsNearby(title, nearbyCopy) || overlapsNearby(body, nearbyCopy)) return null
+  if (isLastResortFeaturedTitle(title)) return null
 
   return { eyebrow: draft.eyebrow, title, body, label, href }
 }

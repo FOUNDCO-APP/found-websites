@@ -81,6 +81,8 @@ export type WebsiteConfig = {
   custom_domain: string | null
   site_icon_url?: string | null
   site_icon_source?: "custom" | "logo" | "initials" | null
+  /** Owner chose to show the business name instead of a logo; hides "Add your logo". */
+  logo_name_only?: boolean | null
   site_icon_source_url?: string | null
   site_icon_generated_at?: string | null
   favicon_ico_url?: string | null

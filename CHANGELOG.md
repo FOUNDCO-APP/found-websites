@@ -2,6 +2,10 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 14, 2026 - Edit My Site: Pages button, no-logo choice, starter special hidden
+
+- Shared PagesPanel switcher, Pages button on Your site, logo_name_only column (applied live), last-resort special hidden publicly, starter detection fixed.
+
 ## December 14, 2026 - Edit My Site rows ordered by use, Business details page
 
 - Reordered hub jobs by frequency; grouped logo, contact and colors into a full-screen Business details page; edge-to-edge preview; slim one-item Finish line; truthful special status; formatted phone.
