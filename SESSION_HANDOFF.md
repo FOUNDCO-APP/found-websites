@@ -1,10 +1,20 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Use on Page redesigned: pick as many spots as you like (approved by Shawn)
+
+- Shawn: the Use on Page screen had a big photo at the top so the spots didn't fit, and "tap a spot" didn't say a photo can go in more than one place. Mockup approved: https://claude.ai/artifact/HQcWDCSaihgurj1sU2Kjsv
+- Built (`photos/page.tsx`, `placementActions.ts`): small photo at the top, "Show it on your site / Choose as many spots as you like." Spots in grouped lists (Home page: Top photo, Bottom photo; Other pages; Gallery switch). Each row shows "This photo" with a check, the photo now there, or "Empty".
+- The page stays open after each pick; green Done closes it. Tapping a spot that already shows this photo takes it off (same removal as Edit My Site). Replacing another photo asks in a centered Found pop-up showing Now → This photo.
+- Gallery is back on this page as a switch (it was taken off on Aug 8; the approved mockup brings it back).
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test: long press a photo > Use on Page: put it in two spots, tap one again to remove it, replace a spot that has another photo, flip the gallery switch, tap Done.
+
 ## December 14 — Pinch sideways snap removed + heart no longer covers the photo (approved by Shawn)
 
 - Shawn's recording of the stacked-grid build: best so far; a small lag when zooming in/out, and after a heart the grid covered the open photo.
 - Core Animation specialist measured it frame by frame: 16 one-frame sideways jumps (up to a column) in ours, 0 in Apple's. Cause: in `place()` the sideways limit switched on suddenly when a grid reached full size. Fix: the same gradual limit on both sides of full size (`FoundPhotoGrid.swift`). A shrunk grid may drift slightly sideways under the fingers, like Photos.
 - Heart fix: refreshing the grid after a heart/note kept bringing it in front of the native photo; the open photo now stays on top (`FoundPhotoGridPlugin.show()`).
 - Held for later if still needed: speed-carrying settle (0.45s, softer), quicker blend.
+- Shawn (Dec 14): build 122 stays as is for now; pinch cleanup parked in TASKS for later.
 - Needs a new app build. Swift not compiled here. Not viewed on an iPhone.
 - Shawn's test: pinch slowly and fast through every size (no sideways snap); open a photo, heart it, photo stays on top.
 

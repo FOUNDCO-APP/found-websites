@@ -16,7 +16,7 @@ import { usePhotoGridColumns, usePinchToResizeGrid, recentlyPinched } from "@/li
 import { uploadDashboardMedia, ensureFreshSession } from "@/lib/uploadDashboardMedia"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
 import { normalizeAddressText } from "@/lib/addressNormalization"
-import { getPhotoDestinationOptions, placePhoto, removeFromGallery, type PhotoDestination } from "./placementActions"
+import { getPhotoDestinationOptions, placePhoto, removeFromGallery, unplacePhotos, type PhotoDestination } from "./placementActions"
 import Spinner from "@/components/Spinner"
 import { mergePhotoPlacement, isPhotoPlacementResult } from "@/lib/photoPlacement"
 import { deletePhotosConfirmed, photoDeleteErrorText } from "@/lib/photoDeletionClient"
@@ -807,7 +807,22 @@ function PhotosPageInner() {
   async function handlePlace(destination: PhotoDestination, force = false) {
     if (!placingPhoto) return
     const isGalleryToggle = Boolean(destination.toggle)
-    const removingFromGallery = isGalleryToggle && placingPhoto.in_gallery
+    const current = photos.find(p => p.id === placingPhoto.id) ?? placingPhoto
+    const removingFromGallery = isGalleryToggle && Boolean(current.in_gallery)
+
+    if (!isGalleryToggle) {
+      // Tapping a spot that already shows this photo takes it off that spot.
+      const mine = photos.filter(p => p.url === placingPhoto.url && p.website_section === destination.slot)
+      if (mine.length) {
+        setPlacingSlot(destination.slot)
+        const removed = await unplacePhotos(mine.map(p => p.id))
+        setPlacingSlot(null)
+        if (removed && "error" in removed) return
+        const ids = new Set(mine.map(p => p.id))
+        setPhotos(prev => prev.map(p => ids.has(p.id) ? { ...p, website_section: null } : p))
+        return
+      }
+    }
 
     if (!isGalleryToggle && !force) {
       const occupant = photos.find(p => p.url !== placingPhoto.url && p.website_section === destination.slot)
@@ -829,7 +844,7 @@ function PhotosPageInner() {
     } else if (isPhotoPlacementResult(result)) {
       setPhotos(prev => mergePhotoPlacement(prev, result.photo, result.clearedPhotoIds))
     }
-    if (!isGalleryToggle) setPlacingPhoto(null)
+    // The page stays open so the owner can pick more spots; Done closes it.
   }
 
   function toggleSelect(id: string) {
@@ -1557,7 +1572,12 @@ function PhotosPageInner() {
       {placingPhoto && (
         <PlacementSheet
           photo={photos.find(p => p.id === placingPhoto.id) ?? placingPhoto}
-          assignedSlots={photos.filter(p => p.url === placingPhoto.url && p.website_section).map(p => p.website_section as string)}
+          slotStatus={Object.fromEntries((destinations ?? []).map(d => {
+            const rows = photos.filter(p => p.website_section === d.slot)
+            const other = rows.find(p => p.url !== placingPhoto.url)
+            const otherThumb = other ? (isVideoMedia(other.url, other.mime_type) ? other.poster_url ?? null : (other.thumb_url || other.url)) : null
+            return [d.slot, { mine: rows.some(p => p.url === placingPhoto.url), taken: Boolean(other), thumb: otherThumb }]
+          }))}
           destinations={destinations}
           loading={destinationsLoading}
           placingSlot={placingSlot}
@@ -3765,57 +3785,76 @@ function DestinationGlyph({ icon, color }: { icon: PhotoDestination["icon"]; col
   }
 }
 
-// ── One destination row in the placement sheet ──
-function DestinationRow({ dest, photo, assignedSlots, placingSlot, onPlace }: {
-  dest: PhotoDestination
-  photo: Photo
-  assignedSlots: string[]
-  placingSlot: string | null
-  onPlace: (destination: PhotoDestination) => void
-}) {
-  const isGallery = Boolean(dest.toggle)
-  const active = isGallery ? Boolean(photo.in_gallery) : assignedSlots.includes(dest.slot)
-  const isPlacing = placingSlot === dest.slot
-  const iconColor = active ? SIGNAL_GREEN : "rgba(255,255,255,0.55)"
+// ── Use on Page: one spot in a grouped list ──
+type SlotStatus = { mine: boolean; taken: boolean; thumb: string | null }
 
+// Short names inside the grouped list ("About page photo" -> "About").
+function spotName(dest: PhotoDestination) {
+  if (dest.slot === "hero") return "Top photo"
+  if (dest.slot === "cta") return "Bottom photo"
+  return dest.label.replace(/ page photo$/, "").replace(/ photo$/, "")
+}
+
+const GALLERY_DEST: PhotoDestination = { slot: "gallery", label: "Show in my gallery", icon: "grid", toggle: true }
+
+function SpotRow({ dest, status, placing, onPlace, last }: {
+  dest: PhotoDestination
+  status: SlotStatus | undefined
+  placing: boolean
+  onPlace: (destination: PhotoDestination) => void
+  last: boolean
+}) {
+  const mine = Boolean(status?.mine)
   return (
-    <button
-      onClick={() => onPlace(dest)}
-      disabled={isPlacing}
-      style={{
-        display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
-        padding: "14px 16px", borderRadius: 14, textAlign: "left", cursor: isPlacing ? "default" : "pointer",
-        border: isGallery
-          ? `1px dashed ${active ? SIGNAL_GREEN : "rgba(255,255,255,0.28)"}`
-          : active ? `1px solid ${SIGNAL_GREEN}55` : "1px solid rgba(255,255,255,0.08)",
-        backgroundColor: isGallery ? "transparent" : active ? `${SIGNAL_GREEN}14` : "rgba(255,255,255,0.04)",
-      }}
-    >
-      <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-        <DestinationGlyph icon={dest.icon} color={iconColor} />
-        <span style={{ display: "grid", gap: 3, minWidth: 0 }}>
-          <span style={{ ...TYPE.subhead, fontWeight: 600, color: "white" }}>{dest.label}</span>
-        </span>
-      </span>
-      {isPlacing ? (
-        <Spinner size={16} color={SIGNAL_GREEN} />
-      ) : isGallery ? (
-        active ? (
-          <span style={{ ...TYPE.footnote, fontWeight: 800, color: SIGNAL_GREEN }}>Added</span>
+    <>
+      <button
+        onClick={() => onPlace(dest)}
+        disabled={placing}
+        aria-pressed={mine}
+        style={{
+          width: "100%", minHeight: 56, padding: "0 14px", border: "none", textAlign: "left",
+          display: "flex", alignItems: "center", gap: 12, cursor: placing ? "default" : "pointer",
+          backgroundColor: mine ? `${SIGNAL_GREEN}1A` : "transparent", color: "white",
+        }}
+      >
+        <DestinationGlyph icon={dest.icon} color={mine ? SIGNAL_GREEN : "rgba(255,255,255,0.65)"} />
+        <span style={{ flex: 1, minWidth: 0, ...TYPE.subhead, fontWeight: 600, color: "white" }}>{spotName(dest)}</span>
+        {placing ? (
+          <Spinner size={16} color={SIGNAL_GREEN} />
+        ) : mine ? (
+          <span style={{ display: "flex", alignItems: "center", gap: 6, ...TYPE.footnote, fontWeight: 700, color: SIGNAL_GREEN, whiteSpace: "nowrap" }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            This photo
+          </span>
+        ) : status?.taken ? (
+          status.thumb ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={status.thumb} alt="Current photo" style={{ width: 36, height: 36, borderRadius: 8, objectFit: "cover", display: "block", flexShrink: 0 }} />
+          ) : (
+            <span aria-label="Has a photo" style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)", flexShrink: 0 }} />
+          )
         ) : (
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        )
-      ) : active ? (
-        <span style={{ ...TYPE.footnote, fontWeight: 800, color: SIGNAL_GREEN }}>Current</span>
-      ) : null}
-    </button>
+          <span style={{ ...TYPE.footnote, color: "rgba(255,255,255,0.55)" }}>Empty</span>
+        )}
+      </button>
+      {!last && <div style={{ height: 1, marginLeft: 46, backgroundColor: "rgba(255,255,255,0.08)" }} />}
+    </>
   )
 }
 
-// ── Use on Page — "Add to Site" destination picker ──
-function PlacementSheet({ photo, assignedSlots, destinations, loading, placingSlot, confirm, onPlace, onConfirmReplace, onCancelConfirm, onClose }: {
+function SpotGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ padding: "0 4px", fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "rgba(255,255,255,0.6)" }}>{title}</div>
+      <div style={{ borderRadius: 16, backgroundColor: "#161B18", overflow: "hidden" }}>{children}</div>
+    </div>
+  )
+}
+
+// ── Use on Page — pick every spot on the site where this photo shows ──
+function PlacementSheet({ photo, slotStatus, destinations, loading, placingSlot, confirm, onPlace, onConfirmReplace, onCancelConfirm, onClose }: {
   photo: Photo
-  assignedSlots: string[]
+  slotStatus: Record<string, SlotStatus>
   destinations: PhotoDestination[] | null
   loading: boolean
   placingSlot: string | null
@@ -3826,71 +3865,117 @@ function PlacementSheet({ photo, assignedSlots, destinations, loading, placingSl
   onClose: () => void
 }) {
   // Full-screen page, like every other task in the dashboard (no slide-ups, Dec 11).
-  // It sits above the full-screen photo, so it opens right where the owner tapped.
+  // It stays open so the owner can pick several spots; Done closes it.
+  const isVideo = isVideoMedia(photo.url, photo.mime_type)
+  const ownThumb = isVideo ? photo.poster_url ?? null : (photo.thumb_url || photo.url)
+  const homeDests = (destinations ?? []).filter(d => d.group === "home")
+  const otherDests = (destinations ?? []).filter(d => d.group !== "home")
+  const replacing = confirm ? slotStatus[confirm.slot] : undefined
+  const submitting = Boolean(confirm && placingSlot === confirm.slot)
+
   return (
     <div role="dialog" aria-modal="true" aria-label="Use on page" style={{ position: "fixed", inset: 0, zIndex: 120, backgroundColor: "#0B0F0D", display: "flex", flexDirection: "column" }}>
-      <FullScreenHeader title="Use on Page" onBack={onClose} />
-      <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", padding: "20px 16px calc(env(safe-area-inset-bottom, 0px) + 32px)" } as React.CSSProperties}>
-        <div style={{ marginBottom: 22 }}>
-          <div style={{ width: "100%", aspectRatio: "4 / 3", borderRadius: 18, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)", marginBottom: 18 }}>
-            {isVideoMedia(photo.url, photo.mime_type) ? (
-              <VideoPreviewTile src={photo.url} poster={photo.poster_url} photoId={photo.id} />
-            ) : (
+      <FullScreenHeader title="Use on Page" onBack={onClose} action={{ label: "Done", onClick: onClose }} />
+      <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", padding: "20px 16px calc(env(safe-area-inset-bottom, 0px) + 32px)", display: "flex", flexDirection: "column", gap: 22 } as React.CSSProperties}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div style={{ width: 64, height: 64, borderRadius: 12, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.08)", flexShrink: 0 }}>
+            {ownThumb && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photo.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+              <img src={ownThumb} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             )}
           </div>
-          <h3 style={{ margin: 0, ...TYPE.title, color: "white" }}>Where do you want this photo?</h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+            <h3 style={{ margin: 0, fontSize: 22, lineHeight: 1.2, fontWeight: 800, color: "white" }}>Show it on your site</h3>
+            <p style={{ margin: 0, ...TYPE.footnote, fontSize: 14, color: "rgba(255,255,255,0.62)" }}>Choose as many spots as you like.</p>
+          </div>
         </div>
 
-        {confirm ? (() => {
-          const submitting = placingSlot === confirm.slot
-          return (
-            <div style={{ borderRadius: 18, backgroundColor: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", padding: "18px 16px" }}>
-              <p style={{ margin: "0 0 16px", ...TYPE.subhead, fontWeight: 400, color: "rgba(255,255,255,0.8)", lineHeight: 1.5 }}>
-                <strong style={{ color: "white" }}>{confirm.label}</strong> already has a photo. Replace it with this one?
-              </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <button onClick={onConfirmReplace} disabled={submitting} style={{
-                  display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-                  padding: "14px 0", borderRadius: 14, border: "none",
-                  backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 15, fontWeight: 800,
-                  cursor: submitting ? "default" : "pointer", opacity: submitting ? 0.75 : 1,
-                }}>
-                  {submitting && <Spinner size={16} color={FOUND_BLACK} />}
-                  {submitting ? "Replacing..." : "Replace it"}
-                </button>
-                <button onClick={onCancelConfirm} disabled={submitting} style={{ padding: "14px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.14)", backgroundColor: "transparent", color: "rgba(255,255,255,0.75)", fontSize: 15, fontWeight: 700, cursor: submitting ? "default" : "pointer", opacity: submitting ? 0.5 : 1 }}>Cancel</button>
-              </div>
-            </div>
-          )
-        })() : loading || !destinations ? (
+        {loading || !destinations ? (
           <div style={{ padding: "30px 0", display: "flex", justifyContent: "center" }}>
             <Spinner color={SIGNAL_GREEN} />
           </div>
-        ) : (() => {
-          const homeDests = destinations.filter(d => d.group === "home")
-          const otherDests = destinations.filter(d => d.group !== "home")
-          return (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {homeDests.length > 0 && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 2 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 4px" }}>
-                    <DestinationGlyph icon="home" color="rgba(255,255,255,0.45)" />
-                    <span style={{ fontSize: 11, fontWeight: 800, color: "rgba(255,255,255,0.45)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Home Page</span>
-                  </div>
-                  {homeDests.map(dest => (
-                    <DestinationRow key={dest.slot} dest={dest} photo={photo} assignedSlots={assignedSlots} placingSlot={placingSlot} onPlace={onPlace} />
-                  ))}
-                </div>
-              )}
-              {otherDests.map(dest => (
-                <DestinationRow key={dest.slot} dest={dest} photo={photo} assignedSlots={assignedSlots} placingSlot={placingSlot} onPlace={onPlace} />
-              ))}
-            </div>
-          )
-        })()}
+        ) : (
+          <>
+            {homeDests.length > 0 && (
+              <SpotGroup title="Home page">
+                {homeDests.map((dest, i) => (
+                  <SpotRow key={dest.slot} dest={dest} status={slotStatus[dest.slot]} placing={placingSlot === dest.slot} onPlace={onPlace} last={i === homeDests.length - 1} />
+                ))}
+              </SpotGroup>
+            )}
+            {otherDests.length > 0 && (
+              <SpotGroup title="Other pages">
+                {otherDests.map((dest, i) => (
+                  <SpotRow key={dest.slot} dest={dest} status={slotStatus[dest.slot]} placing={placingSlot === dest.slot} onPlace={onPlace} last={i === otherDests.length - 1} />
+                ))}
+              </SpotGroup>
+            )}
+            <SpotGroup title="Gallery">
+              <div style={{ minHeight: 56, padding: "0 14px", display: "flex", alignItems: "center", gap: 12 }}>
+                <DestinationGlyph icon="grid" color={photo.in_gallery ? SIGNAL_GREEN : "rgba(255,255,255,0.65)"} />
+                <span id="use-on-page-gallery" style={{ flex: 1, ...TYPE.subhead, fontWeight: 600, color: "white" }}>Show in my gallery</span>
+                {placingSlot === GALLERY_DEST.slot ? (
+                  <Spinner size={16} color={SIGNAL_GREEN} />
+                ) : (
+                  <button
+                    role="switch"
+                    aria-checked={Boolean(photo.in_gallery)}
+                    aria-labelledby="use-on-page-gallery"
+                    onClick={() => onPlace(GALLERY_DEST)}
+                    style={{ width: 51, height: 31, borderRadius: 16, border: "none", padding: 0, position: "relative", cursor: "pointer", backgroundColor: photo.in_gallery ? SIGNAL_GREEN : "rgba(255,255,255,0.22)", transition: "background-color 0.2s" }}
+                  >
+                    <span style={{ position: "absolute", top: 2, left: photo.in_gallery ? 22 : 2, width: 27, height: 27, borderRadius: "50%", backgroundColor: "white", transition: "left 0.2s" }} />
+                  </button>
+                )}
+              </div>
+            </SpotGroup>
+          </>
+        )}
       </div>
+
+      {confirm && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 130, backgroundColor: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="use-on-page-replace" style={{ width: "100%", maxWidth: 360, borderRadius: 22, backgroundColor: "#161B18", border: "1px solid rgba(255,255,255,0.1)", padding: "24px 20px 20px", display: "flex", flexDirection: "column", gap: 18 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14 }}>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+                <div style={{ width: 84, height: 84, borderRadius: 14, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.12)" }}>
+                  {replacing?.thumb && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={replacing.thumb} alt="Current photo" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                  )}
+                </div>
+                <span style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>Now</span>
+              </div>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+                <div style={{ width: 84, height: 84, borderRadius: 14, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.08)", outline: `2px solid ${SIGNAL_GREEN}`, outlineOffset: 2 }}>
+                  {ownThumb && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={ownThumb} alt="This photo" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                  )}
+                </div>
+                <span style={{ fontSize: 12, fontWeight: 700, color: SIGNAL_GREEN }}>This photo</span>
+              </div>
+            </div>
+            <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 6 }}>
+              <h3 id="use-on-page-replace" style={{ margin: 0, fontSize: 20, fontWeight: 800, color: "white" }}>Replace the {confirm.label}?</h3>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: "rgba(255,255,255,0.65)" }}>The old photo stays in your Photos. It just comes off this spot.</p>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <button onClick={onConfirmReplace} disabled={submitting} style={{
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+                height: 50, borderRadius: 14, border: "none",
+                backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 16, fontWeight: 800,
+                cursor: submitting ? "default" : "pointer", opacity: submitting ? 0.75 : 1,
+              }}>
+                {submitting && <Spinner size={16} color={FOUND_BLACK} />}
+                {submitting ? "Replacing..." : "Replace it"}
+              </button>
+              <button onClick={onCancelConfirm} disabled={submitting} style={{ height: 50, borderRadius: 14, border: "1px solid rgba(255,255,255,0.16)", backgroundColor: "transparent", color: "rgba(255,255,255,0.85)", fontSize: 16, fontWeight: 700, cursor: submitting ? "default" : "pointer", opacity: submitting ? 0.5 : 1 }}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -3957,14 +4042,16 @@ function addPhotosDayGroup(createdAt: string, now: Date): string {
 
 // iOS Settings-style top bar for full-screen pages: arrow-only back on the
 // left, the page title centered.
-function FullScreenHeader({ title, onBack }: { title: string; onBack: () => void }) {
+function FullScreenHeader({ title, onBack, action }: { title: string; onBack: () => void; action?: { label: string; onClick: () => void } }) {
   return (
     <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 6px) 8px 6px", display: "grid", gridTemplateColumns: "48px 1fr 48px", alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
       <button onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", color: SIGNAL_GREEN, cursor: "pointer", padding: 0 }}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
       <h2 style={{ margin: 0, textAlign: "center", ...TYPE.headline, fontWeight: 700, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</h2>
-      <span aria-hidden="true" />
+      {action ? (
+        <button onClick={action.onClick} style={{ height: 44, minWidth: 44, padding: 0, background: "none", border: "none", color: SIGNAL_GREEN, ...TYPE.headline, fontWeight: 700, cursor: "pointer", justifySelf: "end" }}>{action.label}</button>
+      ) : <span aria-hidden="true" />}
     </div>
   )
 }
