@@ -2,6 +2,10 @@
 
 - Swipe between photos follows the thumb; swipe down flies the photo back into its grid square (and opening grows out of it); pinch glides through 1/2/3/4/5/7 across; iPhone-size top buttons. Not viewed on an iPhone.
 
+## December 14, 2026 - Photos pinch keeps grid full-screen
+- Pinch shows the size with at least as many columns as asked (enlarged), so the grid never shrinks into a box; fast pinches jump straight to the right size; one crossfade copy at a time; settle on nearest size on release.
+- Sizes 1, 2, 3, 4, 5, 7, 9, 13 across. First 300 previews load eagerly; placeholder squares dark gray.
+
 ## December 13, 2026 — Live pinch and Apple-style full-screen photo
 
 - Pinch follows the fingers and springs to 1/3/5 across. Full-screen view: glass back arrow, date pill, ••• menu (save, move, cover, note), glass video player bar, swipe down to close. Not viewed on an iPhone.
