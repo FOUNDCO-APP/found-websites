@@ -16,7 +16,7 @@ import { polishServices, polishWebsiteField, getAboutHeroSubtitle } from "@/lib/
 import { isVideoMedia } from "@/lib/mediaKind"
 import { formatPhoneDisplay } from "@/lib/formatPhone"
 import VideoPreviewTile from "@/components/dashboard/VideoPreviewTile"
-import { getFeaturedUpdateDraft, isGenericFeaturedCopy } from "@/lib/featuredUpdate"
+import { getFeaturedUpdateDraft, isGenericFeaturedCopy, isStarterFeaturedTitle, isLastResortFeaturedTitle } from "@/lib/featuredUpdate"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
 import { getAvailablePrimaryActions, getSiteCTAs } from "@/lib/industryCTAs"
 import { getEffectiveAddons, ALL_ADDONS } from "@/lib/featureAccess"
@@ -170,6 +170,8 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
   // Edit My Site is a hub: pick a page/section, edit just that, come back.
   // Not one long scrolling page. See DESIGN_DECISIONS.md [2026-07-27].
   const [view, setView] = useState<View>("hub")
+  const [hubPagesOpen, setHubPagesOpen] = useState(false)
+  const [nameOnlyChosen, setNameOnlyChosen] = useState(false)
   // Back from a page returns to wherever the owner came from: the
   // "What do you want to update?" hub, "Edit page by page", or
   // "Business details".
@@ -1190,6 +1192,11 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
   const featuredUpdateBlock = (
     <>
       <div id="featured-update" style={{ padding: "0 20px" }}>
+        {announcementEnabled && isLastResortFeaturedTitle(announcementTitle) && (
+          <div style={{ marginBottom: 12, padding: "12px 14px", borderRadius: 14, backgroundColor: `${GREEN}14`, border: `1px solid ${GREEN}40`, fontSize: 14, lineHeight: 1.45, color: "rgba(255,255,255,0.82)" }}>
+            Write your own headline to show this on your site. Until then, customers won&apos;t see it.
+          </div>
+        )}
         <div style={{ display: "flex", justifyContent: "space-between", gap: 14, alignItems: "flex-start", marginBottom: 14 }}>
           <div>
             <div style={{ ...TYPE.caption, color: GREEN, marginBottom: 8 }}>Special or news</div>
@@ -1323,15 +1330,27 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
   )
 
   // Hub: "What do you want to update?" Plain jobs instead of a map of pages.
+  const logoNameOnly = Boolean((config as { logo_name_only?: boolean | null }).logo_name_only) || nameOnlyChosen
+  const useNameInsteadOfLogo = async () => {
+    setNameOnlyChosen(true)
+    const result = await updateSiteField("logo_name_only", true)
+    if (result && "error" in result && result.error) {
+      setNameOnlyChosen(false)
+      flashSaveError("Couldn't save that. Try again.")
+    }
+  }
   const finishItems: { label: string; onClick: () => void }[] = [
     ...(!heroImage ? [{ label: "Add a main photo", onClick: () => setPhotoPickerSlot("hero") }] : []),
-    ...(!logoUrl ? [{ label: "Add your logo", onClick: () => setView("businessInfo") }] : []),
+    ...(!logoUrl && !logoNameOnly ? [{ label: "Add your logo", onClick: () => setView("businessInfo") }] : []),
     ...(galleryPhotos.length < 3 ? [{ label: galleryPhotos.length === 0 ? "Add 3 photos" : `Add ${3 - galleryPhotos.length} more photo${3 - galleryPhotos.length === 1 ? "" : "s"}`, onClick: () => setView("photos") }] : []),
     ...(!isFoodCatalog && services.length === 0 ? [{ label: "Add your services", onClick: () => setView("services") }] : []),
   ]
   const contactSummary = [businessInfo.phone ? formatPhoneDisplay(businessInfo.phone) : "", [businessInfo.city, businessInfo.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")
-  const ownSpecial = !isGenericFeaturedCopy(config.announcement_title) && String(config.announcement_title ?? "").trim()
-  const specialSub = !announcementEnabled ? "Nothing posted right now" : ownSpecial ? `On your site: ${ownSpecial}` : "Showing a starter message · write your own"
+  const ownSpecial = !isStarterFeaturedTitle(config.announcement_title, announcementDefault.title) && String(config.announcement_title ?? "").trim()
+  const specialSub = !announcementEnabled ? "Nothing posted right now"
+    : ownSpecial ? `On your site: ${ownSpecial}`
+    : isLastResortFeaturedTitle(announcementTitle) ? "Not on your site yet · write your special"
+    : "Showing a starter message · write your own"
   // Ordered by how often owners change each thing. Setup items that rarely
   // change (logo, contact info, colors) live together in Business details.
   const hubJobs: { icon: JobIcon; label: string; sub: string; onClick: () => void }[] = [
@@ -1378,7 +1397,13 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
     <div style={{ backgroundColor: BLACK, minHeight: "100dvh", paddingBottom: "140px", overflowX: "clip" as const }}>
       {view === "hub" && (
         <>
-          <TabPageHeader gutter={20} title="Your site" />
+          <TabPageHeader gutter={20} title="Your site" actions={
+            <button type="button" onClick={() => setHubPagesOpen(o => !o)} aria-expanded={hubPagesOpen} style={{ minHeight: 44, display: "flex", alignItems: "center", gap: 5, padding: "0 4px 0 8px", border: "none", background: "none", color: GREEN, fontSize: 16, fontWeight: 600, cursor: "pointer" }}>
+              Pages
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: hubPagesOpen ? "rotate(180deg)" : undefined, transition: "transform 0.18s ease" }}><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          } />
+          <PagesPanel open={hubPagesOpen} onClose={() => setHubPagesOpen(false)} top="var(--found-topbar-h, 56px)" pages={pagesNavItems} onNavigate={v => { setHubPagesOpen(false); setView(v) }} />
 
           <a href={publicSiteOrigin} target="_blank" rel="noopener noreferrer" aria-label="Open your live site" style={{ position: "relative", display: "block", height: "clamp(136px, 21dvh, 200px)", overflow: "hidden", backgroundColor: "#1D2A24", textDecoration: "none" }}>
             {heroImage ? (
@@ -1409,6 +1434,12 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M12 5v14M5 12h14"/></svg>
               <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600 }}>{finishItems[0].label}</span>
               <span style={{ fontSize: 13, fontWeight: 700, color: GREEN, flexShrink: 0 }}>Last step to finish</span>
+            </button>
+          )}
+
+          {finishItems.some(item => item.label === "Add your logo") && (
+            <button type="button" onClick={useNameInsteadOfLogo} style={{ display: "block", margin: "6px 20px 0 auto", minHeight: 36, padding: "0 2px", border: "none", background: "none", color: "rgba(255,255,255,0.6)", fontSize: 14, fontWeight: 500, cursor: "pointer" }}>
+              No logo? Use my business name instead
             </button>
           )}
 
@@ -3101,83 +3132,86 @@ function BackHeader({ label, onBack, pages, currentView, onNavigate }: {
         )}
       </div>
 
-      {pages && pages.length > 0 && (
-        // Full-width panel dropping down from under this row - not a
-        // full-screen takeover. This is a dashboard tool, not the public
-        // site: the owner isn't navigating away, just picking a different
-        // part of the same page, so the persistent FOUND header and this
-        // row both stay visible above it, and the real page stays visible
-        // (dimmed) below it, so it reads as "an overlay on this page," the
-        // same convention the photo picker sheet already uses, just
-        // flipped to drop from the top instead of rise from the bottom.
-        // Portaled to body for the same reason as before: nested inside
-        // this row's `position: sticky` ancestor, a fixed-position child's
-        // z-index is trapped in that ancestor's local stacking context and
-        // can never out-rank the persistent dashboard header elsewhere in
-        // the tree no matter how high its own z-index is set.
-        <Portal>
-          <div
-            onClick={() => setOpen(false)}
-            style={{
-              // Starts at the same offset as the panel, not inset:0 - the
-              // scrim must not dim the FOUND header or this row above it,
-              // that's the whole point of keeping them visible.
-              position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 65,
-              top: `calc(var(--found-header-h, 56px) + ${rowHeight}px)`,
-              backgroundColor: "rgba(0,0,0,0.6)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)",
-              opacity: open ? 1 : 0, visibility: open ? "visible" : "hidden",
-              transition: "opacity 190ms ease",
-            }}
-          />
-          <div style={{
-            position: "fixed", left: 0, right: 0, zIndex: 70,
-            top: `calc(var(--found-header-h, 56px) + ${rowHeight}px)`,
-            height: "60vh",
-            backgroundColor: "#111111",
-            borderBottom: `3px solid ${GREEN}`,
-            boxShadow: "0 24px 50px rgba(0,0,0,0.5)",
-            transform: open ? "translateY(0)" : "translateY(-100%)",
-            transition: "transform 190ms cubic-bezier(0.4, 0, 0.2, 1)",
-            visibility: open ? "visible" : "hidden",
-            overflowY: "auto",
-            padding: "14px 24px 20px",
-          }}>
-            {/* Small, deliberate "you're editing, not browsing" anchor - the
-                list itself is modeled on the public site's own nav, so this
-                quiet label plus the per-row edit icon below are there so the
-                admin/editing context reads even if the eye locks onto the
-                big list before registering the surrounding dashboard chrome. */}
-            <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 10 }}>Editing - jump to a page</div>
-            {pages.map((p, i) => {
-              const active = p.view === currentView
-              return (
-                <button
-                  key={p.view}
-                  type="button"
-                  disabled={active}
-                  onClick={() => { onNavigate?.(p.view); setOpen(false) }}
-                  style={{
-                    display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, width: "100%",
-                    padding: "17px 0", border: "none", borderBottom: "1px solid rgba(255,255,255,0.1)",
-                    backgroundColor: "transparent", textAlign: "left", cursor: active ? "default" : "pointer",
-                  }}
-                >
-                  <span style={{ display: "flex", alignItems: "baseline", gap: 16, minWidth: 0 }}>
-                    <span style={{ fontSize: 12, fontWeight: 900, color: GREEN, letterSpacing: "0.1em", flexShrink: 0 }}>{String(i + 1).padStart(2, "0")}</span>
-                    <span style={{ fontSize: 28, fontWeight: 900, letterSpacing: "-0.02em", color: active ? GREEN : "white" }}>{p.label}</span>
-                  </span>
-                  {active ? (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><polyline points="20 6 9 17 4 12"/></svg>
-                  ) : (
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </Portal>
+      {pages && pages.length > 0 && onNavigate && (
+        <PagesPanel open={open} onClose={() => setOpen(false)} top={`calc(var(--found-header-h, 56px) + ${rowHeight}px)`} pages={pages} currentView={currentView} onNavigate={onNavigate} />
       )}
     </div>
+  )
+}
+
+// The approved page switcher (July 28): a full-width numbered list that
+// drops down from under the bar it belongs to. Used by each page's header
+// and by the "Pages" button on the "Your site" screen.
+function PagesPanel({ open, onClose, top, pages, currentView, onNavigate }: {
+  open: boolean
+  onClose: () => void
+  top: string
+  pages: { view: View; label: string }[]
+  currentView?: View
+  onNavigate: (view: View) => void
+}) {
+  return (
+    <Portal>
+      <div
+        onClick={onClose}
+        style={{
+          // Starts at the same offset as the panel, not inset:0 - the
+          // scrim must not dim the FOUND header or this row above it,
+          // that's the whole point of keeping them visible.
+          position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 65,
+          top: top,
+          backgroundColor: "rgba(0,0,0,0.6)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)",
+          opacity: open ? 1 : 0, visibility: open ? "visible" : "hidden",
+          transition: "opacity 190ms ease",
+        }}
+      />
+      <div style={{
+        position: "fixed", left: 0, right: 0, zIndex: 70,
+        top: top,
+        height: "60vh",
+        backgroundColor: "#111111",
+        borderBottom: `3px solid ${GREEN}`,
+        boxShadow: "0 24px 50px rgba(0,0,0,0.5)",
+        transform: open ? "translateY(0)" : "translateY(-100%)",
+        transition: "transform 190ms cubic-bezier(0.4, 0, 0.2, 1)",
+        visibility: open ? "visible" : "hidden",
+        overflowY: "auto",
+        padding: "14px 24px 20px",
+      }}>
+        {/* Small, deliberate "you're editing, not browsing" anchor - the
+            list itself is modeled on the public site's own nav, so this
+            quiet label plus the per-row edit icon below are there so the
+            admin/editing context reads even if the eye locks onto the
+            big list before registering the surrounding dashboard chrome. */}
+        <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 10 }}>Editing - jump to a page</div>
+        {pages.map((p, i) => {
+          const active = p.view === currentView
+          return (
+            <button
+              key={p.view}
+              type="button"
+              disabled={active}
+              onClick={() => { onNavigate(p.view); onClose() }}
+              style={{
+                display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, width: "100%",
+                padding: "17px 0", border: "none", borderBottom: "1px solid rgba(255,255,255,0.1)",
+                backgroundColor: "transparent", textAlign: "left", cursor: active ? "default" : "pointer",
+              }}
+            >
+              <span style={{ display: "flex", alignItems: "baseline", gap: 16, minWidth: 0 }}>
+                <span style={{ fontSize: 12, fontWeight: 900, color: GREEN, letterSpacing: "0.1em", flexShrink: 0 }}>{String(i + 1).padStart(2, "0")}</span>
+                <span style={{ fontSize: 28, fontWeight: 900, letterSpacing: "-0.02em", color: active ? GREEN : "white" }}>{p.label}</span>
+              </span>
+              {active ? (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><polyline points="20 6 9 17 4 12"/></svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </Portal>
   )
 }
 

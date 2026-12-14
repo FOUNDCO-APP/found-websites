@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Edit My Site step 1: Pages button, no-logo choice, starter special (approved by Shawn)
+
+- Shawn's iPhone check of the reordered screen: "phenomenal". Team audit (role views by one assistant) found three things; Shawn approved all.
+- Built (`SiteEditor.tsx`, `featuredUpdate.ts`):
+  1. "Pages ⌄" at the top right of "Your site" opens the approved July page switcher (numbered list dropping down under the bar). The switcher is now one shared `PagesPanel` used by every page header too.
+  2. "No logo? Use my business name instead" under Add your logo. Saves `website_config.logo_name_only` (migration `20261214160000`, applied live, default false) and the logo line goes away. The public site already shows the name when there's no logo.
+  3. The filler special "A clear next step is ready." (the last-resort starter) no longer shows on live sites. The row says "Not on your site yet · write your special", and the special editor explains customers won't see it until the owner writes a headline. Only Audio Pro (test) had it saved; no paying client.
+  4. Any starter text Found filled in now reads "Showing a starter message · write your own", even after it's saved.
+- Website only, no app build. Not viewed on an iPhone.
+- Next (approved): mockups of About, Contact, Services and Menu/Products in the same "What do you want to change?" style.
+- Shawn's test: Your site > Pages ⌄ > About; Audio Pro's special row and live homepage (special gone); on a test business without a logo, tap "Use my business name instead".
+
 ## December 14 — Edit My Site: list ordered by use, Business details page (approved by Shawn)
 
 - Shawn's iPhone check of the new "Your site" screen: 10 times better. Asked to order rows by how often owners change them, avoid scrolling (iPhone SE too), and group rarely-changed setup items.
