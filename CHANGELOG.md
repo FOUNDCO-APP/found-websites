@@ -1,3 +1,7 @@
+## December 14, 2026 — Use on Page redesign
+
+- Use on Page: grouped spots with current photo per spot, stays open (Done closes), tap again to remove (`unplacePhotos`), centered replace pop-up, gallery switch restored.
+
 ## December 14, 2026 — Pinch sideways snap removed + heart fix
 
 - `place()`: sideways limit is now continuous across full size (removes one-frame sideways jumps when passing a size).

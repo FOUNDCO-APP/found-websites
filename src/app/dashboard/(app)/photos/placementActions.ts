@@ -69,3 +69,13 @@ export async function placePhoto(photoId: string, destinationSlot: string) {
 export async function removeFromGallery(photoId: string) {
   return toggleGalleryPhoto(photoId, false)
 }
+
+// Take this photo off one spot (tapping a spot marked "This photo" again).
+// Same path Edit My Site uses to clear a photo slot.
+export async function unplacePhotos(photoIds: string[]) {
+  const ctx = await getContext()
+  if (!ctx) return { error: "Not authenticated" }
+  const results = await Promise.all(photoIds.map(id => assignPhotoToSection(id, null)))
+  const failed = results.find(result => result && "error" in result)
+  return failed ?? { ok: true as const }
+}
