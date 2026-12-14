@@ -1,3 +1,8 @@
+## December 14, 2026 — Pinch sideways snap removed + heart fix
+
+- `place()`: sideways limit is now continuous across full size (removes one-frame sideways jumps when passing a size).
+- `FoundPhotoGridPlugin.show()`: native photo viewer stays above the grid after a heart/note refresh.
+
 ## December 14, 2026 — Pinch rebuilt the way iPhone Photos does it
 
 - Replaced UICollectionViewTransitionLayout pinch with three stacked grid copies zoomed under the fingers and a fixed 0.2s blend between sizes; spring settle; fast pinch jumps to the target size.

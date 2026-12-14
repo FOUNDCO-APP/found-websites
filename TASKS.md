@@ -12,6 +12,7 @@
 - [x] Native pinch without black + native full-screen photo + Use on Page full screen (Dec 14, needs app build; Shawn to test).
 - [x] Pinch rebuilt on Apple's transition layout (build 120; Shawn ~90-95% satisfied, accepted for now).
 - [x] Last 5-10% of pinch smoothness: rebuilt on three stacked grids with a 0.2s blend, as the three specialist engineers recommended (Dec 14). Needs iPhone test after the new build.
+- [x] Pinch sideways snap + heart covering the open photo fixed (Dec 14). Needs iPhone test; if letting go still lags, try the speed-carrying settle.
 - [ ] Native grid, second pass: Select mode, Projects/job photos, pull to refresh (after Shawn confirms the first pass).
 - [ ] Remaining slide-ups on Photos (web viewer's Move sheet, Upgrade sheet) to full-screen pages per the Dec 11 rule.
 - [ ] Delete a photo's preview / video's still picture when it is deleted.

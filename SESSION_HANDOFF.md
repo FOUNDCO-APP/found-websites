@@ -1,4 +1,13 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Pinch sideways snap removed + heart no longer covers the photo (approved by Shawn)
+
+- Shawn's recording of the stacked-grid build: best so far; a small lag when zooming in/out, and after a heart the grid covered the open photo.
+- Core Animation specialist measured it frame by frame: 16 one-frame sideways jumps (up to a column) in ours, 0 in Apple's. Cause: in `place()` the sideways limit switched on suddenly when a grid reached full size. Fix: the same gradual limit on both sides of full size (`FoundPhotoGrid.swift`). A shrunk grid may drift slightly sideways under the fingers, like Photos.
+- Heart fix: refreshing the grid after a heart/note kept bringing it in front of the native photo; the open photo now stays on top (`FoundPhotoGridPlugin.show()`).
+- Held for later if still needed: speed-carrying settle (0.45s, softer), quicker blend.
+- Needs a new app build. Swift not compiled here. Not viewed on an iPhone.
+- Shawn's test: pinch slowly and fast through every size (no sideways snap); open a photo, heart it, photo stays on top.
+
 ## December 14 — Pinch rebuilt the way iPhone Photos does it (approved by Shawn)
 
 - Three specialist engineers (UIKit motion, Core Animation, interaction design; AI roles in `.claude/agents/`) reviewed build 120 independently against Shawn's recording and real iPhone Photos footage. All three: Photos zooms the whole grid as one picture under the fingers, never shows black, and blends briefly (~0.2-0.3s) between sizes with the squares the same size at that moment. Build 120's Apple transition tool made squares slide diagonally into staircases and froze then jumped at every size (65 frozen frames vs 0 in Apple's), so it can't reach the last 5-10%.
