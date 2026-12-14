@@ -292,18 +292,19 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
     private let collectionView: UICollectionView
     private var sections: [GridSection] = []
 
-    // Pinch, like the iPhone Photos app: the grid zooms as one picture under the fingers and
-    // fades into the next size when one is passed. It only ever zooms in past the screen
-    // edges, so the screen is always full: no gaps, no black.
+    // Pinch, like the iPhone Photos app: the grid zooms as one picture under the fingers, and
+    // when a size is passed every square glides from where it is on screen to its place in
+    // the new size. It only ever zooms in past the screen edges, so the screen stays full.
     private var pinchStart: Double = 3
     /// How many columns the fingers ask for right now (fractional).
     private var pinchValue: Double = 3
     private var anchor: (indexPath: IndexPath, fx: CGFloat, fy: CGFloat)?
     /// Where the fingers are, in this view.
     private var finger: CGPoint = .zero
-    /// The size that was on screen before the last one passed, fading out on top.
-    private var ghost: (view: UIView, columns: Int, scale: CGFloat, translation: CGPoint, finger: CGPoint)?
-    private let fadeDuration: TimeInterval = 0.16
+    /// Squares gliding to their places in a new size.
+    private var morphLink: CADisplayLink?
+    private var morphStart: CFTimeInterval = 0
+    private let morphDuration: CFTimeInterval = 0.28
     private let settleDuration: TimeInterval = 0.32
 
     init(frame: CGRect, columns: Int?) {
@@ -347,6 +348,7 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         let sameShape = newSections.map { $0.items.map(\.id) } == sections.map { $0.items.map(\.id) }
             && newSections.map(\.title) == sections.map(\.title)
         sections = newSections
+        finishMorph()
         layout.sections = newSections.map { (hasHeader: !$0.title.isEmpty, count: $0.items.count) }
         if sameShape {
             // Only hearts or pictures changed: refresh what's on screen without jumping.
@@ -463,7 +465,7 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
             // Any settle still running ends where it is.
             collectionView.layer.removeAllAnimations()
             collectionView.transform = .identity
-            removeGhost()
+            finishMorph()
             // Stop any scroll in progress so only the pinch moves the grid.
             collectionView.panGestureRecognizer.isEnabled = false
             collectionView.panGestureRecognizer.isEnabled = true
@@ -482,8 +484,11 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
             if value > hi { value = hi + (value - hi) * 0.15 }
             pinchValue = value
             let shown = Self.columnsToShow(for: value, current: layout.columns)
-            if shown != layout.columns { switchLayout(to: shown, fade: fadeDuration) }
-            applyZoom()
+            if shown != layout.columns {
+                switchLayout(to: shown)
+            } else {
+                applyZoom()
+            }
         case .ended, .cancelled, .failed:
             guard anchor != nil else { return }
             settle()
@@ -524,7 +529,8 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
 
     /// The anchor photo's point under the fingers, in the grid's own (unzoomed) coordinates.
     private func anchorContentPoint() -> CGPoint? {
-        guard let anchor = anchor, let frame = layout.layoutAttributesForItem(at: anchor.indexPath)?.frame else { return nil }
+        // Where it ends up in this size (not where it is while gliding there).
+        guard let anchor = anchor, let frame = layout.finalFrame(at: anchor.indexPath) else { return nil }
         return CGPoint(x: frame.minX + anchor.fx * frame.width, y: frame.minY + anchor.fy * frame.height)
     }
 
@@ -557,53 +563,74 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
             collectionView.contentOffset = CGPoint(x: 0, y: offset)
             collectionView.layoutIfNeeded()
             collectionView.transform = zoomTransform(mapping: CGPoint(x: q.x, y: q.y - offset), to: finger, scale: scale, clamp: true)
-            updateGhost(target: finger, value: pinchValue)
         }
     }
 
-    /// The ghost keeps following the fingers from wherever it was when it was made.
-    private func updateGhost(target: CGPoint, value: Double) {
-        guard let ghost = ghost else { return }
+    /// Passing a size: lay out the new size under the fingers, then let every square glide
+    /// from exactly where it is on screen now to its place in the new size.
+    private func switchLayout(to columns: Int) {
         let size = collectionView.bounds.size
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let scale = CGFloat(Double(ghost.columns) / value)
-        let k = scale / ghost.scale
-        let tx = target.x - center.x + k * (center.x + ghost.translation.x - ghost.finger.x)
-        let ty = target.y - center.y + k * (center.y + ghost.translation.y - ghost.finger.y)
-        ghost.view.transform = CGAffineTransform(translationX: tx, y: ty).scaledBy(x: scale, y: scale)
-    }
-
-    /// Passing a size: a still picture of the old size fades out on top while the new size
-    /// takes over underneath, both following the fingers.
-    private func switchLayout(to columns: Int, fade: TimeInterval) {
-        removeGhost()
-        let size = collectionView.bounds.size
-        if let snapshot = collectionView.snapshotView(afterScreenUpdates: false) {
-            snapshot.isUserInteractionEnabled = false
-            snapshot.bounds = CGRect(origin: .zero, size: size)
-            snapshot.center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let current = collectionView.transform
-            snapshot.transform = current
-            insertSubview(snapshot, aboveSubview: collectionView)
-            ghost = (view: snapshot, columns: layout.columns, scale: current.a,
-                     translation: CGPoint(x: current.tx, y: current.ty), finger: finger)
-            UIView.animate(withDuration: fade, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
-                snapshot.alpha = 0
-            } completion: { [weak self, weak snapshot] _ in
-                if let self = self, self.ghost?.view === snapshot { self.ghost = nil }
-                snapshot?.removeFromSuperview()
-            }
+        let oldTransform = collectionView.transform
+        let oldOffset = collectionView.contentOffset.y
+        let oldCells = layout.presentedCells
+        let oldHeaders = layout.presentedHeaders
+        UIView.performWithoutAnimation {
+            layout.morph = nil
+            layout.columns = columns
+            collectionView.layoutIfNeeded()
+        }
+        applyZoom()
+        let newTransform = collectionView.transform
+        let newOffset = collectionView.contentOffset.y
+        let a0 = max(oldTransform.a, 0.0001), a1 = max(newTransform.a, 0.0001)
+        // Old grid position -> on screen -> the same spot in the new grid.
+        func carry(_ r: CGRect) -> CGRect {
+            let sx = center.x + a0 * (r.minX - center.x) + oldTransform.tx
+            let sy = center.y + a0 * (r.minY - oldOffset - center.y) + oldTransform.ty
+            let x = center.x + (sx - center.x - newTransform.tx) / a1
+            let y = center.y + (sy - center.y - newTransform.ty) / a1 + newOffset
+            return CGRect(x: x, y: y, width: r.width * a0 / a1, height: r.height * a0 / a1)
         }
         UIView.performWithoutAnimation {
-            layout.columns = columns
+            layout.morph = ZoomGridLayout.Morph(cells: oldCells.map { $0.map(carry) },
+                                                headers: oldHeaders.map { $0.map(carry) },
+                                                progress: 0)
+            collectionView.layoutIfNeeded()
+        }
+        morphStart = CACurrentMediaTime()
+        if morphLink == nil {
+            let link = CADisplayLink(target: self, selector: #selector(morphStep))
+            if #available(iOS 15.0, *) {
+                link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+            }
+            link.add(to: .main, forMode: .common)
+            morphLink = link
+        }
+    }
+
+    @objc private func morphStep() {
+        let t = min(1, (CACurrentMediaTime() - morphStart) / morphDuration)
+        // Ease out, like the Photos app: quick to start, gentle to land.
+        let eased = CGFloat(1 - pow(1 - t, 3))
+        if t >= 1 {
+            finishMorph()
+            return
+        }
+        UIView.performWithoutAnimation {
+            layout.morph?.progress = eased
             collectionView.layoutIfNeeded()
         }
     }
 
-    private func removeGhost() {
-        ghost?.view.layer.removeAllAnimations()
-        ghost?.view.removeFromSuperview()
-        ghost = nil
+    private func finishMorph() {
+        morphLink?.invalidate()
+        morphLink = nil
+        guard layout.morph != nil else { return }
+        UIView.performWithoutAnimation {
+            layout.morph = nil
+            collectionView.layoutIfNeeded()
+        }
     }
 
     /// Letting go: settle on whichever size is closest (by square size, what the eye sees).
@@ -611,8 +638,7 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         let value = min(max(pinchValue, Double(Self.options.first!)), Double(Self.options.last!))
         let target = Self.options.min { abs(1 / Double($0) - 1 / value) < abs(1 / Double($1) - 1 / value) } ?? 3
         if target != layout.columns {
-            switchLayout(to: target, fade: settleDuration * 0.8)
-            applyZoom()
+            switchLayout(to: target)
         }
         guard let q = anchorContentPoint() else {
             collectionView.transform = .identity
@@ -632,10 +658,8 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
             collectionView.layoutIfNeeded()
             collectionView.transform = CGAffineTransform(translationX: transform.tx, y: transform.ty + scale * (final - current)).scaledBy(x: scale, y: scale)
         }
-        let landing = CGPoint(x: q.x, y: q.y - final)
         UIView.animate(withDuration: settleDuration, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
             self.collectionView.transform = .identity
-            self.updateGhost(target: landing, value: Double(target))
         } completion: { [weak self] _ in
             self?.finishSettle()
         }
@@ -654,10 +678,29 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
 
 // MARK: - Layout
 
-/// A plain square grid: `columns` across, 2pt gaps, a header line per section.
+/// A plain square grid: `columns` across, 2pt gaps, a header line per section. While a
+/// pinch passes a size, `morph` glides every square from where it was to its new place.
 final class ZoomGridLayout: UICollectionViewLayout {
+    struct Morph {
+        var cells: [[CGRect]]
+        var headers: [CGRect?]
+        var progress: CGFloat
+    }
+
     var sections: [(hasHeader: Bool, count: Int)] = [] { didSet { invalidateLayout() } }
     var columns: Int { didSet { if columns != oldValue { invalidateLayout() } } }
+    var morph: Morph? { didSet { invalidateLayout() } }
+
+    private var finalCells: [[CGRect]] = []
+    private var finalHeaders: [CGRect?] = []
+    /// Where everything is on screen right now (mid-glide included).
+    var presentedCells: [[CGRect]] { cellFrames }
+    var presentedHeaders: [CGRect?] { headerFrames }
+
+    func finalFrame(at indexPath: IndexPath) -> CGRect? {
+        guard indexPath.section < finalCells.count, indexPath.item < finalCells[indexPath.section].count else { return nil }
+        return finalCells[indexPath.section][indexPath.item]
+    }
 
     private let gap: CGFloat = 2
     private let headerHeight: CGFloat = 34
@@ -703,9 +746,27 @@ final class ZoomGridLayout: UICollectionViewLayout {
             let lines = (section.count + columns - 1) / columns
             y += lines > 0 ? CGFloat(lines) * (side + gap) : 0
         }
-        cellFrames = cells
-        headerFrames = headers
+        finalCells = cells
+        finalHeaders = headers
         height = y
+        // Mid-glide: each square between where it was and where it's going.
+        if let morph = morph, morph.progress < 1,
+           morph.cells.count == cells.count, morph.headers.count == headers.count,
+           zip(morph.cells, cells).allSatisfy({ $0.0.count == $0.1.count }) {
+            let t = morph.progress
+            func mix(_ p: CGRect, _ q: CGRect) -> CGRect {
+                CGRect(x: p.minX + (q.minX - p.minX) * t, y: p.minY + (q.minY - p.minY) * t,
+                       width: p.width + (q.width - p.width) * t, height: p.height + (q.height - p.height) * t)
+            }
+            cellFrames = zip(morph.cells, cells).map { pair in zip(pair.0, pair.1).map { mix($0.0, $0.1) } }
+            headerFrames = zip(morph.headers, headers).map { (p, q) -> CGRect? in
+                guard let p = p, let q = q else { return q }
+                return mix(p, q)
+            }
+        } else {
+            cellFrames = cells
+            headerFrames = headers
+        }
     }
 
     override var collectionViewContentSize: CGSize {
@@ -720,8 +781,11 @@ final class ZoomGridLayout: UICollectionViewLayout {
                 attributes.frame = header
                 result.append(attributes)
             }
-            guard let first = frames.first, let last = frames.last,
-                  first.minY <= rect.maxY, last.maxY >= rect.minY else { continue }
+            // Quick skip of sections far off screen (not mid-glide, when squares can be anywhere).
+            if morph == nil {
+                guard let first = frames.first, let last = frames.last,
+                      first.minY <= rect.maxY, last.maxY >= rect.minY else { continue }
+            }
             for (i, frame) in frames.enumerated() where frame.intersects(rect) {
                 let attributes = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: i, section: s))
                 attributes.frame = frame

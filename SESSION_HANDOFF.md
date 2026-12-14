@@ -1,4 +1,11 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Pinch glides like Apple Photos (Shawn's recording of build 116)
+
+- Shawn: everything works; the pinch still felt a little jerky. In his recording, each time the grid passed a size, a still copy of the old arrangement faded over the new one, so two grids showed at once for a moment.
+- Fix (`FoundPhotoGrid.swift`): no fading copy. When a size is passed, every square glides from exactly where it is on screen to its place in the new size (0.28 s, ease out), while the grid keeps following the fingers. Letting go settles the same way.
+- Needs a new app build after merge. Swift not compiled here. Not viewed on an iPhone.
+- Shawn's test: pinch slowly in and out through every size; no double image, squares slide into place.
+
 ## December 14 — Native pinch without black, native full-screen photo, Use on Page full screen (approved by Shawn)
 
 - Shawn's two screen recordings of build 115: the grid shows instantly, scrolling, the clock, long press and Projects all work. Still wrong: black gaps while pinching, swipe down shrank the photo over black (not over the grid), Use on page from an open photo opened behind it, and he asked slide-up vs full screen (he went full screen in Mambo Studio).
