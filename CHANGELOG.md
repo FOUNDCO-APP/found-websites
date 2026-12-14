@@ -2,6 +2,13 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 14, 2026 - Edit My Site redesign (approved mockup)
+
+- Hub "My website": live status card, progress bar, Quick changes / Edit your pages / Settings groups; words screen removed.
+- One header (back arrow, title, Pages) on every Edit My Site screen; AI rewrite as a row; plainer Contact labels.
+- Menu/products editor: search all items, categories as rows, category page with compact rows and sold-out switches, ordering mode page, full-screen item editor.
+- Gallery: Add photos picker page, your photos vs labeled sample photos.
+
 ## December 14, 2026 — Edit My Site cleanup
 
 - One Home editor in the new style (old one removed), Main button on its own page, old "Edit page by page" screen removed (Web address and Tools moved to Business details), Services as compact rows with a full-screen edit page, Gallery in the new style, and the no-logo choice moved inside a smaller Finish box.

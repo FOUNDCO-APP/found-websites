@@ -1,5 +1,5 @@
 "use client"
-import { TabPageHeader, useHideAppHeader } from "@/components/dashboard/InnerPageBar"
+import { TabPageHeader, BackArrow, useHideAppHeader } from "@/components/dashboard/InnerPageBar"
 
 import React, { useEffect, useRef, useState, useTransition } from "react"
 import { createPortal } from "react-dom"
@@ -34,7 +34,7 @@ type Photo = { id: string; url: string; website_section: string | null; in_galle
 type Section = "hero" | "about" | "services" | "tagline"
 type PhotoSlot = SitePhotoSlot
 type AnnouncementStyle = "default" | "light" | "dark" | "accent" | "image" | "artwork"
-type View = "hub" | "business" | "mainButton" | "special" | "words" | "home" | "about" | "contact" | "catalog" | "services" | "photos" | "businessInfo" | "domain" | "design" | "features"
+type View = "hub" | "business" | "mainButton" | "special" | "home" | "about" | "contact" | "catalog" | "services" | "photos" | "galleryPicker" | "businessInfo" | "domain" | "design" | "features"
 
 function siteIconInitials(name: string) {
   const words = name
@@ -170,7 +170,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
   // Edit My Site is a hub: pick a page/section, edit just that, come back.
   // Not one long scrolling page. See DESIGN_DECISIONS.md [2026-07-27].
   const [view, setView] = useState<View>("hub")
-  const [hubPagesOpen, setHubPagesOpen] = useState(false)
+  const [pickedForGallery, setPickedForGallery] = useState<string[]>([])
   const [nameOnlyChosen, setNameOnlyChosen] = useState(false)
   // Back from a page returns to wherever the owner came from: the
   // "What do you want to update?" hub, "Edit page by page", or
@@ -1353,28 +1353,41 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
     : ownSpecial ? `On your site: ${ownSpecial}`
     : isLastResortFeaturedTitle(announcementTitle) ? "Not on your site yet · write your special"
     : "Showing a starter message · write your own"
-  // Ordered by how often owners change each thing. Setup items that rarely
-  // change (logo, contact info, colors) live together in Business details.
-  const hubJobs: { icon: JobIcon; label: string; sub: string; onClick: () => void }[] = [
+  // Hub (approved Dec 14 mockup): quick changes first, then every page as a
+  // row, then the rarely-changed setup in Business details.
+  const quickJobs: { icon: JobIcon; label: string; sub: string; onClick: () => void }[] = [
     { icon: "megaphone", label: "Post a special or news", sub: specialSub, onClick: () => openSub("special") },
-    { icon: "photo", label: "Change my main photo", sub: "The first thing customers see", onClick: () => setPhotoPickerSlot("hero") },
-    { icon: "grid", label: "My gallery", sub: galleryPhotos.length ? `${galleryPhotos.length} photo${galleryPhotos.length === 1 ? "" : "s"} on your site` : "No photos yet", onClick: () => setView("photos") },
+    { icon: "photo", label: "Change my main photo", sub: heroImage ? "The first thing customers see" : "Add the first photo customers see", onClick: () => setPhotoPickerSlot("hero") },
+  ]
+  const catalogItemCount = menuCats.reduce((sum, category) => sum + (category.items?.length ?? 0), 0)
+  const pageJobs: { icon: JobIcon; label: string; sub: string; onClick: () => void }[] = [
+    { icon: "home", label: "Home", sub: String(config.hero_title || company.name), onClick: () => setView("home") },
+    { icon: "info", label: "About", sub: "Your story and photo", onClick: () => setView("about") },
     ...(isFoodCatalog
-      ? [{ icon: "tag" as JobIcon, label: "My menu", sub: "Add or change items", onClick: () => setView("catalog") }]
+      ? [{ icon: "menu" as JobIcon, label: catalogTileLabel, sub: catalogItemCount ? `${menuCats.length} ${menuCats.length === 1 ? "category" : "categories"} · ${catalogItemCount} ${catalogItemCount === 1 ? "item" : "items"}` : "Add your menu", onClick: () => setView("catalog") }]
       : [
-          { icon: "wrench" as JobIcon, label: `My ${servicesPageLabel.toLowerCase()}`, sub: services.length ? `${services.length} on your site · add or change` : "Add what you offer", onClick: () => setView("services") },
-          ...(showCatalog ? [{ icon: "tag" as JobIcon, label: "My products", sub: "Add or change what you sell", onClick: () => setView("catalog") }] : []),
+          { icon: "wrench" as JobIcon, label: servicesPageLabel, sub: services.length ? `${services.length} on your site` : "Add what you offer", onClick: () => setView("services") },
+          ...(showCatalog ? [{ icon: "tag" as JobIcon, label: catalogTileLabel, sub: catalogItemCount ? `${catalogItemCount} ${catalogItemCount === 1 ? "product" : "products"}` : "Add what you sell", onClick: () => setView("catalog") }] : []),
         ]),
-    { icon: "pencil", label: "Change my words", sub: "Or let AI write them for you", onClick: () => setView("words") },
+    { icon: "grid", label: "Gallery", sub: galleryPhotos.length || stockImages.length ? [galleryPhotos.length ? `${galleryPhotos.length} of your photos` : "", stockImages.length ? `${stockImages.length} samples` : ""].filter(Boolean).join(" · ") : "No photos yet", onClick: () => setView("photos") },
+    { icon: "phone", label: "Contact", sub: contactSummary || "How customers reach you", onClick: () => setView("contact") },
+  ]
+  const settingsJobs: { icon: JobIcon; label: string; sub: string; onClick: () => void }[] = [
     { icon: "store", label: "Business details", sub: "Logo, phone, address & colors", onClick: () => setView("business") },
   ]
+  const finishTotal = isFoodCatalog ? 3 : 4
+  const finishDone = finishTotal - finishItems.length
+  const siteIsLive = subscriptionStatus === "active" || subscriptionStatus === "trialing"
+  // Header photos for pages that don't have their own editor screen yet.
+  const otherPagePhotoSlots = photoSlots.filter(item => ["book", "estimate", "menu"].includes(item.slot))
   const businessJobs: { icon: JobIcon; label: string; sub: string; onClick: () => void }[] = [
     { icon: "phone", label: "Logo & contact", sub: contactSummary || "Logo, name, phone, email, address", onClick: () => setView("businessInfo") },
     { icon: "palette", label: "Colors & look", sub: "Colors and style", onClick: () => setView("design") },
     { icon: "globe", label: "Web address", sub: publicSiteHost, onClick: () => setView("domain") },
     ...(featureRows.length > 0 ? [{ icon: "grid" as JobIcon, label: "Tools on your site", sub: "Turn them on or off", onClick: () => setView("features") }] : []),
+    ...otherPagePhotoSlots.map(item => ({ icon: "photo" as JobIcon, label: item.label, sub: item.photos.length ? "Change the photo" : "No photo yet · add one", onClick: () => setPhotoPickerSlot(item.slot) })),
   ]
-  const renderJobList = (jobs: typeof hubJobs) => (
+  const renderJobList = (jobs: typeof quickJobs) => (
     <div style={{ borderRadius: 16, backgroundColor: "#161B18", overflow: "hidden" }}>
       {jobs.map((job, i) => (
         <div key={job.label}>
@@ -1401,45 +1414,40 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
     <div style={{ backgroundColor: BLACK, minHeight: "100dvh", paddingBottom: "140px", overflowX: "clip" as const }}>
       {view === "hub" && (
         <>
-          <TabPageHeader gutter={20} title="Your site" actions={
-            <button type="button" onClick={() => setHubPagesOpen(o => !o)} aria-expanded={hubPagesOpen} style={{ minHeight: 44, display: "flex", alignItems: "center", gap: 5, padding: "0 4px 0 8px", border: "none", background: "none", color: GREEN, fontSize: 16, fontWeight: 600, cursor: "pointer" }}>
-              Pages
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: hubPagesOpen ? "rotate(180deg)" : undefined, transition: "transform 0.18s ease" }}><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-          } />
-          <PagesPanel open={hubPagesOpen} onClose={() => setHubPagesOpen(false)} top="var(--found-topbar-h, 56px)" pages={pagesNavItems} onNavigate={v => { setHubPagesOpen(false); setView(v) }} />
+          <TabPageHeader gutter={20} title="My website" />
 
-          <a href={publicSiteOrigin} target="_blank" rel="noopener noreferrer" aria-label="Open your live site" style={{ position: "relative", display: "block", height: "clamp(136px, 21dvh, 200px)", overflow: "hidden", backgroundColor: "#1D2A24", textDecoration: "none" }}>
-            {heroImage ? (
-              isVideoMedia(heroImage) ? (
-                <video src={heroImage} autoPlay muted loop playsInline style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-              ) : (
+          <div style={{ margin: "16px 20px 0", padding: 12, borderRadius: 16, backgroundColor: "#161B18", display: "flex", alignItems: "center", gap: 13 }}>
+            <div style={{ width: 56, height: 56, borderRadius: 11, overflow: "hidden", flexShrink: 0, backgroundColor: "#1D2A24" }}>
+              {heroImage && (isVideoMedia(heroImage)
+                ? <video src={heroImage} muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={heroImage} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-              )
-            ) : (
-              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 60%, #080A09 100%)" }} />
-            )}
-            <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, rgba(8,10,9,0) 25%, rgba(8,10,9,0.7) 72%, ${BLACK} 100%)` }} />
-            <div style={{ position: "absolute", left: 20, right: 20, bottom: 12, display: "flex", alignItems: "flex-end", gap: 10 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 20, lineHeight: 1.15, fontWeight: 800, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(config.hero_title || company.name)}</div>
-                <div style={{ marginTop: 3, fontSize: 13, color: "rgba(255,255,255,0.78)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{publicSiteHost}</div>
-              </div>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "7px 12px", borderRadius: 999, backgroundColor: "rgba(0,0,0,0.45)", color: GREEN, fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
-                View live
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
-              </span>
+                : <img src={heroImage} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />)}
             </div>
-          </a>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{company.name}</div>
+              <div style={{ marginTop: 3, display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "rgba(255,255,255,0.6)", whiteSpace: "nowrap", overflow: "hidden" }}>
+                <span style={{ width: 7, height: 7, borderRadius: "50%", flexShrink: 0, backgroundColor: siteIsLive ? GREEN : "#F0B54A" }} />
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{siteIsLive ? "Live" : "Not live yet"} · {publicSiteHost}</span>
+              </div>
+            </div>
+            <a href={publicSiteOrigin} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "8px 12px", borderRadius: 999, backgroundColor: `${GREEN}22`, color: GREEN, fontSize: 13, fontWeight: 700, textDecoration: "none", flexShrink: 0 }}>
+              View
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+            </a>
+          </div>
 
           {finishItems.length > 0 && (
-            <div style={{ margin: "10px 20px 0", borderRadius: 16, backgroundColor: `${GREEN}14`, border: `1px solid ${GREEN}40`, padding: finishItems.length > 1 ? "10px 12px 8px" : "4px 12px", display: "flex", flexDirection: "column" as const, gap: 8 }}>
+            <div style={{ margin: "12px 20px 0", borderRadius: 16, backgroundColor: `${GREEN}14`, border: `1px solid ${GREEN}40`, padding: finishItems.length > 1 ? "12px 12px 8px" : "4px 12px", display: "flex", flexDirection: "column" as const, gap: 8 }}>
               {finishItems.length > 1 && (
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: "white" }}>Finish your site</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: GREEN }}>{finishItems.length} left</div>
-                </div>
+                <>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: "white" }}>Finish your site</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: GREEN }}>{finishDone} of {finishTotal} done</div>
+                  </div>
+                  <div style={{ height: 5, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.08)", overflow: "hidden", marginBottom: 2 }}>
+                    <div style={{ width: `${Math.round((finishDone / finishTotal) * 100)}%`, height: "100%", borderRadius: 3, backgroundColor: GREEN }} />
+                  </div>
+                </>
               )}
               {finishItems.length === 1 ? (
                 <button onClick={finishItems[0].onClick} style={{ minHeight: 44, padding: 0, border: "none", background: "none", color: "white", display: "flex", alignItems: "center", gap: 10, cursor: "pointer", textAlign: "left" as const }}>
@@ -1466,8 +1474,12 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           )}
 
           <div style={{ padding: "18px 20px 0" }}>
-            <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 10 }}>What do you want to update?</div>
-            {renderJobList(hubJobs)}
+            <PageSectionLabel>Quick changes</PageSectionLabel>
+            {renderJobList(quickJobs)}
+            <div style={{ marginTop: 24 }}><PageSectionLabel>Edit your pages</PageSectionLabel></div>
+            {renderJobList(pageJobs)}
+            <div style={{ marginTop: 24 }}><PageSectionLabel>Settings</PageSectionLabel></div>
+            {renderJobList(settingsJobs)}
           </div>
         </>
       )}
@@ -1492,45 +1504,6 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         </>
       )}
 
-      {view === "words" && (
-        <>
-          <BackHeader label="Your words" onBack={() => setView("hub")} />
-          <div style={{ padding: "10px 20px 0", display: "flex", flexDirection: "column" as const, gap: 22 }}>
-            <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.5 }}>
-              Tap any line to change it, or let AI write it for you.
-            </p>
-            <div style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
-              <div style={{ ...TYPE.caption, color: GREEN }}>Top of your homepage</div>
-              <EditRowGroup>
-                <EditRow label="Headline" value={String(config.hero_title ?? "")} placeholder="Add a headline" big onClick={() => startEdit("hero_title", String(config.hero_title ?? ""))} isSaved={saved === "hero_title"} bordered={false} divider />
-                <EditRow label="Supporting line" value={String(config.hero_subtitle ?? "")} placeholder="Add the short line customers read first" onClick={() => startEdit("hero_subtitle", String(config.hero_subtitle ?? ""))} isSaved={saved === "hero_subtitle"} bordered={false} />
-              </EditRowGroup>
-              <AIBar label="Let AI write these" isLoading={regenerating === "hero"} color={GREEN} onTap={() => handleRegenerate("hero")} />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
-              <div style={{ ...TYPE.caption, color: GREEN }}>Your story</div>
-              <EditRowGroup>
-                <EditRow label="About you" value={String(config.about_text ?? "")} placeholder="Tell customers why to trust you" onClick={() => startEdit("about_text", String(config.about_text ?? ""))} isSaved={saved === "about_text"} bordered={false} />
-              </EditRowGroup>
-              <AIBar label="Let AI write your story" isLoading={regenerating === "about"} color={GREEN} onTap={() => handleRegenerate("about")} />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
-              <div style={{ ...TYPE.caption, color: GREEN }}>Contact page</div>
-              <EditRowGroup>
-                <EditRow label="Headline" value={String(config.contact_title ?? "")} placeholder="Contact Us" onClick={() => startEdit("contact_title", String(config.contact_title ?? ""))} isSaved={saved === "contact_title"} bordered={false} divider />
-                <EditRow label="Supporting line" value={String(config.contact_subtitle ?? "")} placeholder="We'd love to hear from you." onClick={() => startEdit("contact_subtitle", String(config.contact_subtitle ?? ""))} isSaved={saved === "contact_subtitle"} bordered={false} />
-              </EditRowGroup>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
-              <div style={{ ...TYPE.caption, color: GREEN }}>Bottom of your homepage</div>
-              <EditRowGroup>
-                <EditRow label="Headline" value={String(config.cta_headline ?? "")} placeholder="Ready when you are" onClick={() => startEdit("cta_headline", String(config.cta_headline ?? ""))} isSaved={saved === "cta_headline"} bordered={false} />
-              </EditRowGroup>
-            </div>
-          </div>
-        </>
-      )}
-
       {view === "home" && (
       <>
       <BackHeader label="Home" onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
@@ -1543,10 +1516,8 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           { icon: "photo", label: "Main photo", sub: heroImage ? "The first thing customers see" : "Add a photo", onClick: () => setPhotoPickerSlot("hero") },
           { icon: "tag", label: "Main button", sub: mainButtonLabel, onClick: () => openSub("mainButton") },
           { icon: "megaphone", label: "Special or news", sub: specialSub, onClick: () => openSub("special") },
+          { icon: "spark", label: "Let AI rewrite the top", sub: regenerating === "hero" ? "Writing…" : "Headline and the line under it", onClick: () => { if (!regenerating) handleRegenerate("hero") } },
         ])}
-        <div style={{ marginTop: 14 }}>
-          <AIBar label="Let AI rewrite the top of my homepage" isLoading={regenerating === "hero"} color={GREEN} onTap={() => handleRegenerate("hero")} />
-        </div>
         <div style={{ marginTop: 26 }}>
           <PageSectionLabel>Bottom of your homepage</PageSectionLabel>
           {renderJobList([
@@ -1677,10 +1648,8 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           { icon: "pencil", label: "Our story", sub: String(config.about_text || "").trim() || "Tell customers who you are", onClick: () => startEdit("about_text", String(config.about_text ?? "")) },
           { icon: "megaphone", label: "Line under the page title", sub: String(config.about_hero_subtitle || aboutHeroSubtitleDefault), onClick: () => startEdit("about_hero_subtitle", String(config.about_hero_subtitle || aboutHeroSubtitleDefault)) },
           { icon: "photo", label: "About photo", sub: aboutPhotos[0] ? "Change the photo at the top" : "Add a photo", onClick: () => setPhotoPickerSlot("about") },
+          { icon: "spark", label: "Let AI rewrite my story", sub: regenerating === "about" ? "Writing…" : "Uses what you've told us", onClick: () => { if (!regenerating) handleRegenerate("about") } },
         ])}
-        <div style={{ marginTop: 14 }}>
-          <AIBar label="Let AI rewrite my story" isLoading={regenerating === "about"} color={GREEN} onTap={() => handleRegenerate("about")} />
-        </div>
       </div>
       </>
       )}
@@ -1701,8 +1670,8 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           <PageSectionLabel>Message form</PageSectionLabel>
           {renderJobList([
             { icon: "pencil", label: "Form title", sub: String(config.contact_form_title || "Send us a message"), onClick: () => startEdit("contact_form_title", String(config.contact_form_title ?? "")) },
-            { icon: "pencil", label: "Form note", sub: String(config.contact_form_subtitle || "We will reply soon"), onClick: () => startEdit("contact_form_subtitle", String(config.contact_form_subtitle ?? "")) },
-            { icon: "pencil", label: "Small label above the title", sub: String(config.contact_eyebrow || "Get in touch"), onClick: () => startEdit("contact_eyebrow", String(config.contact_eyebrow ?? "")) },
+            { icon: "pencil", label: "Words above the form title", sub: String(config.contact_eyebrow || "Get in touch"), onClick: () => startEdit("contact_eyebrow", String(config.contact_eyebrow ?? "")) },
+            { icon: "pencil", label: "Note under the form title", sub: String(config.contact_form_subtitle || "We will reply soon"), onClick: () => startEdit("contact_form_subtitle", String(config.contact_form_subtitle ?? "")) },
           ])}
         </div>
       </div>
@@ -1714,10 +1683,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
       <BackHeader label={catalogTileLabel} onBack={goBack} pages={pagesNavItems} currentView={view} onNavigate={setView} />
       <PagePreview photoUrl={catalogPhotos[0]?.url} posterUrl={catalogPhotos[0]?.poster_url} photoId={catalogPhotos[0]?.id} title={catalogCopy.pageLabel} sub={isFoodCatalog ? "Easy to scan, price, and order from a phone" : "Names, photos, prices, and stock"} href={catalogCopy.href} onPhoto={() => setPhotoPickerSlot(isFoodCatalog ? "order" : "shop")} />
       <div style={{ padding: "18px 20px 0" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <PageSectionLabel>What do you want to change on {catalogCopy.pageLabel}?</PageSectionLabel>
-          {menuSaved && <div style={{ fontSize: 11, color: GREEN, fontWeight: 700, backgroundColor: `${GREEN}15`, padding: "4px 12px", borderRadius: 100, marginBottom: 10 }}>{catalogCopy.savedLabel}</div>}
-        </div>
+        {menuSaved && <div style={{ display: "inline-block", fontSize: 11, color: GREEN, fontWeight: 700, backgroundColor: `${GREEN}15`, padding: "4px 12px", borderRadius: 100, marginBottom: 10 }}>{catalogCopy.savedLabel}</div>}
 
         <CatalogManager
           mode={isFoodCatalog ? "menu" : "products"}
@@ -1816,119 +1782,115 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         const cover = heroSlot?.photos[0] ?? galleryPhotos[0]
         return <PagePreview photoUrl={cover?.url} posterUrl={cover?.poster_url} photoId={cover?.id} title="Gallery" sub={galleryPhotos.length ? `${galleryPhotos.length} photo${galleryPhotos.length === 1 ? "" : "s"} on your site` : "No photos yet"} href={`${publicSiteOrigin}/gallery`} onPhoto={() => setPhotoPickerSlot("gallery_hero")} />
       })()}
-      <div id="site-photos" style={{ padding: "18px 20px 0" }}>
-        <PageSectionLabel>Page photos</PageSectionLabel>
-        {renderJobList(photoSlots.filter(item => ["gallery_hero", "book", "estimate", "menu"].includes(item.slot)).map(item => ({
+      <div id="site-photos" style={{ padding: "16px 20px 0" }}>
+        <button onClick={() => { setPickedForGallery([]); setView("galleryPicker") }} style={{ width: "100%", minHeight: 50, borderRadius: 14, border: "none", backgroundColor: GREEN, color: BLACK, fontSize: 16, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer" }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={BLACK} strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Add photos
+        </button>
+
+        <div style={{ marginTop: 24 }}><PageSectionLabel>{`Your photos · ${galleryPhotos.length}`}</PageSectionLabel></div>
+        {galleryPhotos.length === 0 ? (
+          <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.5 }}>
+            {photos.length === 0 ? "Take photos with the FoundCo camera, then add them here." : "None yet. Tap Add photos to show your own work."}
+          </p>
+        ) : (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4 }}>
+            {galleryPhotos.map(p => (
+              <div key={p.id} style={{ position: "relative", borderRadius: 10, overflow: "hidden", aspectRatio: "1" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={(isVideoMedia(p.url) ? p.poster_url : p.url) || p.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                <button onClick={() => handleToggleGallery(p.id, false)} aria-label="Take off gallery" style={{ position: "absolute", top: 6, right: 6, width: 30, height: 30, borderRadius: "50%", backgroundColor: "rgba(0,0,0,0.62)", border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {stockImages.length > 0 && (
+          <>
+            <div style={{ marginTop: 24 }}><PageSectionLabel>{`Sample photos · ${stockImages.length}`}</PageSectionLabel></div>
+            <p style={{ margin: "-2px 0 10px", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.5 }}>
+              These fill your gallery until you add your own. Remove any that don&apos;t fit your business.
+            </p>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4 }}>
+              {stockImages.map((url, i) => (
+                <div key={i} style={{ position: "relative", borderRadius: 10, overflow: "hidden", aspectRatio: "1" }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.85 }} />
+                  <span style={{ position: "absolute", left: 6, bottom: 6, padding: "2px 7px", borderRadius: 6, backgroundColor: "rgba(0,0,0,0.6)", color: "white", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>SAMPLE</span>
+                  <button
+                    onClick={() => {
+                      const previous = stockImages
+                      setStockImages(prev => prev.filter(u => u !== url))
+                      startTransition(async () => {
+                        const result = await runSiteEditorAction("remove_stock_image", () => removeStockImage(url), () => {
+                          setStockImages(previous)
+                        }, "Couldn't remove that photo. Try again.")
+                        if (!result) return
+                        if (result && "error" in result) {
+                          setStockImages(previous)
+                          flashSaveError("Couldn't remove that photo. Try again.")
+                        }
+                      })
+                    }}
+                    aria-label="Remove this sample photo"
+                    style={{ position: "absolute", top: 6, right: 6, width: 30, height: 30, borderRadius: "50%", backgroundColor: "rgba(0,0,0,0.62)", border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        <div style={{ marginTop: 24 }}><PageSectionLabel>Page</PageSectionLabel></div>
+        {renderJobList(photoSlots.filter(item => item.slot === "gallery_hero").map(item => ({
           icon: "photo" as JobIcon,
-          label: item.label,
-          sub: item.photos.length ? "Change the photo" : "No photo yet · add one",
+          label: "Gallery header photo",
+          sub: item.photos.length ? "The photo at the top of this page" : "No photo yet · add one",
           onClick: () => setPhotoPickerSlot(item.slot),
         })))}
+      </div>
+      </>
+      )}
 
-        <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 16 }}>
-
-          {galleryPhotos.length > 0 && (
-            <div>
-              <PageSectionLabel>{`On your gallery · ${galleryPhotos.length}`}</PageSectionLabel>
-              {galleryPhotos.length < 4 && (
-                <p style={{ margin: "0 0 10px", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, lineHeight: 1.6 }}>
-                  Add a few more below - {galleryPhotos.length} of the recommended 4+ so far. A photo already used elsewhere on your site (Header, About, etc.) can be added here too.
-                </p>
-              )}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
-                {galleryPhotos.map(p => (
-                  <div key={p.id} style={{ position: "relative", borderRadius: 14, overflow: "hidden", aspectRatio: "1" }}>
+      {view === "galleryPicker" && (
+      <>
+      <BackHeader label="Add photos" onBack={() => setView("photos")} />
+      <div style={{ padding: "16px 20px 0" }}>
+        {galleryEligible.length === 0 ? (
+          <p style={{ margin: "8px 0 0", ...TYPE.subhead, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.5 }}>
+            {photos.length === 0 ? "No photos yet. Take some with the FoundCo camera and they'll show up here." : "All your photos are already on your gallery."}
+          </p>
+        ) : (
+          <>
+            <p style={{ margin: "0 0 12px", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.5 }}>Tap as many as you like. Photos already used on other pages can go here too.</p>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4 }}>
+              {galleryEligible.map(p => {
+                const selected = pickedForGallery.includes(p.id)
+                return (
+                  <button key={p.id} onClick={() => setPickedForGallery(prev => selected ? prev.filter(id => id !== p.id) : [...prev, p.id])} aria-pressed={selected} style={{ position: "relative", padding: 0, border: "none", borderRadius: 10, overflow: "hidden", aspectRatio: "1", cursor: "pointer", backgroundColor: "#161B18" }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={(isVideoMedia(p.url) ? p.poster_url : p.url) || p.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    <button onClick={() => handleToggleGallery(p.id, false)} aria-label="Take off gallery" style={{ position: "absolute", top: 4, right: 4, width: 32, height: 32, borderRadius: "50%", backgroundColor: "rgba(0,0,0,0.62)", border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {galleryEligible.length > 0 && (
-            <div>
-              <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 10 }}>
-                Add your photos to gallery
-              </div>
-              <p style={{ margin: "0 0 10px", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, lineHeight: 1.6 }}>
-                Tap as many as you want - this includes photos already used elsewhere on your site.
-              </p>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
-                {galleryEligible.map(p => (
-                  <button key={p.id} onClick={() => handleToggleGallery(p.id, true)} style={{ padding: 0, border: "2px dashed rgba(52,211,153,0.25)", borderRadius: 14, overflow: "hidden", aspectRatio: "1", cursor: "pointer", position: "relative", backgroundColor: "transparent" }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.4 }} />
-                    <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontSize: 24, opacity: 0.6 }}>+</div>
+                    <img src={(isVideoMedia(p.url) ? p.poster_url : p.url) || p.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                    {selected && <span style={{ position: "absolute", inset: 0, border: `3px solid ${GREEN}`, borderRadius: 10 }} />}
+                    <span style={{ position: "absolute", top: 6, right: 6, width: 26, height: 26, borderRadius: "50%", border: `2px solid ${selected ? GREEN : "white"}`, backgroundColor: selected ? GREEN : "rgba(0,0,0,0.25)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      {selected && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={BLACK} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>}
+                    </span>
                   </button>
-                ))}
-              </div>
+                )
+              })}
             </div>
-          )}
-
-          {photos.length === 0 && (
-            <div style={{ borderRadius: 20, padding: "28px 20px", textAlign: "center", border: `1px dashed ${GREEN}22`, background: `${GREEN}05` }}>
-              <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={`${GREEN}66`} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/>
-                  <circle cx="12" cy="13" r="4"/>
-                </svg>
-              </div>
-              <p style={{ margin: "0 0 6px", fontSize: "1.0625rem", fontWeight: 300, color: "white" }}>No photos yet</p>
-              <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, lineHeight: 1.7 }}>
-                Go to the Photos tab, take shots of your work,<br/>heart them, and they show up here.
-              </p>
-            </div>
-          )}
-
-          {stockImages.length > 0 && (
-            <div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-                  Placeholder photos - tap x to remove
-                </div>
-                <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
-                  {stockImages.length} stock
-                </div>
-              </div>
-              <p style={{ margin: "0 0 12px", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, lineHeight: 1.6 }}>
-                These show until you add your own photos. Remove the ones that don&apos;t fit your business.
-              </p>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
-                {stockImages.map((url, i) => (
-                  <div key={i} style={{ position: "relative", borderRadius: 14, overflow: "hidden", aspectRatio: "1" }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.7 }} />
-                    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, transparent 50%, rgba(0,0,0,0.5) 100%)" }}/>
-                    <button
-                      onClick={() => {
-                        const previous = stockImages
-                        setStockImages(prev => prev.filter(u => u !== url))
-                        startTransition(async () => {
-                          const result = await runSiteEditorAction("remove_stock_image", () => removeStockImage(url), () => {
-                            setStockImages(previous)
-                          }, "Couldn't remove that photo. Try again.")
-                          if (!result) return
-                          if (result && "error" in result) {
-                            setStockImages(previous)
-                            flashSaveError("Couldn't remove that photo. Try again.")
-                          }
-                        })
-                      }}
-                      style={{ position: "absolute", top: 6, right: 6, width: 24, height: 24, borderRadius: "50%", backgroundColor: "rgba(0,0,0,0.8)", border: "none", cursor: "pointer", color: "rgba(255,120,120,0.9)", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center" }}
-                      aria-label="Remove this stock photo"
-                    >x</button>
-                    <div style={{ position: "absolute", bottom: 5, left: 7, fontSize: 9, color: "rgba(255,255,255,0.4)", fontWeight: 700, letterSpacing: "0.06em" }}>STOCK</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-        </div>
+            <button
+              disabled={pickedForGallery.length === 0}
+              onClick={() => { pickedForGallery.forEach(id => handleToggleGallery(id, true)); setPickedForGallery([]); setView("photos") }}
+              style={{ position: "sticky", bottom: "calc(var(--found-dock-h, 84px) + 12px)", width: "100%", minHeight: 50, marginTop: 16, borderRadius: 14, border: "none", backgroundColor: pickedForGallery.length ? GREEN : "#22302A", color: pickedForGallery.length ? BLACK : "rgba(255,255,255,0.45)", fontSize: 16, fontWeight: 700, cursor: pickedForGallery.length ? "pointer" : "default" }}
+            >
+              {pickedForGallery.length ? `Add ${pickedForGallery.length} photo${pickedForGallery.length === 1 ? "" : "s"} to Gallery` : "Select photos"}
+            </button>
+          </>
+        )}
       </div>
       </>
       )}
@@ -2814,7 +2776,7 @@ function PhotoEditBadge({ onClick }: { onClick: () => void }) {
   )
 }
 
-type JobIcon = "photo" | "megaphone" | "phone" | "wrench" | "tag" | "pencil" | "grid" | "palette" | "store" | "globe"
+type JobIcon = "photo" | "megaphone" | "phone" | "wrench" | "tag" | "pencil" | "grid" | "palette" | "store" | "globe" | "home" | "info" | "menu" | "spark"
 
 function JobGlyph({ icon }: { icon: JobIcon }) {
   const p = { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: GREEN, strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true }
@@ -2828,6 +2790,10 @@ function JobGlyph({ icon }: { icon: JobIcon }) {
     case "grid": return <svg {...p}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
     case "store": return <svg {...p}><path d="M4 9 5.5 4h13L20 9"/><path d="M4 9h16v2a3 3 0 0 1-6 0 3 3 0 0 1-4 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/><path d="M10 20v-4h4v4"/></svg>
     case "globe": return <svg {...p}><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/></svg>
+    case "home": return <svg {...p}><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>
+    case "info": return <svg {...p}><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+    case "menu": return <svg {...p}><path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 0-3 2-3 6s1 4 3 4v8"/></svg>
+    case "spark": return <svg {...p}><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
     case "palette": return <svg {...p}><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21a3 3 0 0 1 0-6h2"/></svg>
   }
 }
@@ -2860,63 +2826,31 @@ function BackHeader({ label, onBack, pages, currentView, onNavigate }: {
   onNavigate?: (view: View) => void
 }) {
   const [open, setOpen] = useState(false)
-  const rowRef = useRef<HTMLDivElement>(null)
-  const [rowHeight, setRowHeight] = useState(62)
   const current = pages?.find(p => p.view === currentView)
-
-  // Measure this row's real height (not a guessed constant) so the dropdown
-  // panel below can be positioned exactly under it regardless of device
-  // text-size settings, same measurement approach already used for
-  // --found-header-h in SiteEditor.
-  useEffect(() => {
-    if (!rowRef.current) return
-    const el = rowRef.current
-    const update = () => setRowHeight(el.getBoundingClientRect().height)
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-
+  const canSwitch = Boolean(pages && pages.length > 0 && onNavigate)
+  // One header for every Edit My Site screen (approved Dec 14): back arrow,
+  // page name centered, and "Pages" on the right to jump between pages.
   return (
-    <div style={{
-      position: "sticky",
-      top: "var(--found-header-h, 0px)",
-      zIndex: 30,
-      backgroundColor: BLACK,
-      borderBottom: "1px solid rgba(255,255,255,0.06)",
-    }}>
-      <div ref={rowRef} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 12px" }}>
-        <button type="button" onClick={onBack} style={{ width: 34, height: 34, borderRadius: 10, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.035)", display: "flex", alignItems: "center", justifyContent: "center", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, cursor: "pointer", flexShrink: 0 }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
-        </button>
-
-        {pages && pages.length > 0 ? (
-          // Reads as a page title, not a UI control. Tapping it (or tapping
-          // it again) opens/closes the dropdown below - it IS the control,
-          // there's no separate close button inside the panel anymore.
-          <button
-            type="button"
-            onClick={() => setOpen(o => !o)}
-            style={{ display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", padding: 0, cursor: "pointer" }}
-          >
-            <span style={{ display: "flex", flexDirection: "column" as const, alignItems: "flex-start" }}>
-              <span style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase" as const, letterSpacing: "0.1em", color: "rgba(255,255,255,0.4)" }}>You are editing</span>
-              <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.02em", color: "white", lineHeight: 1.15 }}>{current?.label ?? label}</span>
-            </span>
-            <span style={{ width: 24, height: 24, borderRadius: "50%", backgroundColor: "rgba(255,255,255,0.09)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? "rotate(180deg)" : undefined, transition: "transform 0.18s ease" }}><polyline points="6 9 12 15 18 9"/></svg>
-            </span>
+    <>
+      <TabPageHeader
+        gutter={20}
+        title={current?.label ?? label}
+        leading={
+          <button type="button" onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", color: GREEN, cursor: "pointer", padding: 0 }}>
+            <BackArrow />
           </button>
-        ) : (
-          <span style={{ ...TYPE.caption, color: GREEN }}>{label}</span>
-        )}
-      </div>
-
-      {pages && pages.length > 0 && onNavigate && (
-        <PagesPanel open={open} onClose={() => setOpen(false)} top={`calc(var(--found-header-h, 56px) + ${rowHeight}px)`} pages={pages} currentView={currentView} onNavigate={onNavigate} />
+        }
+        actions={canSwitch ? (
+          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} style={{ minHeight: 44, display: "flex", alignItems: "center", gap: 5, padding: "0 4px 0 8px", border: "none", background: "none", color: GREEN, fontSize: 16, fontWeight: 600, cursor: "pointer" }}>
+            Pages
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : undefined, transition: "transform 0.18s ease" }}><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        ) : undefined}
+      />
+      {canSwitch && pages && onNavigate && (
+        <PagesPanel open={open} onClose={() => setOpen(false)} top="var(--found-topbar-h, 56px)" pages={pages} currentView={currentView} onNavigate={v => { setOpen(false); onNavigate(v) }} />
       )}
-    </div>
+    </>
   )
 }
 
