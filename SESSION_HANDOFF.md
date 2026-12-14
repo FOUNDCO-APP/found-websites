@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Apple's native photo grid in the FoundCo app (approved by Shawn)
+
+- Shawn's second screen recording: better, but the web pinch still blended two layers and clipped section names. He asked whether Apple gives a free tool for this. It does: UICollectionView, the grid iPhone Photos is built on.
+- Team round (role views written by one assistant), approved by Shawn ("the focus is native app and Apple quality; we're not doing the PWA after today or tomorrow").
+- Built:
+  1. `mobile/ios/App/App/FoundPhotoGrid.swift`: native grid (UICollectionView) with a custom layout that blends every square between the two nearest sizes as the fingers move (1, 2, 3, 4, 5, 7, 9, 13 across), keeping the photo under the fingers in place and settling on the nearest size. 120 fps settle. Pictures load at the size shown, decoded off the main thread, cached in memory and on disk; full-size pictures at 1-2 across. Section names, heart and play marks. Long press = Use on page. Tap the clock = scroll to top.
+  2. The grid sits under the page in the space below the Photos tabs; the page goes see-through there. Header, tabs, bottom bar, the full-screen viewer and sheets stay web and cover it. `FoundWebView` (WKWebView subclass) sends touches in that space to the grid unless the page covers it.
+  3. Tap opens the existing full-screen viewer, which grows out of and flies back into the native square (`src/lib/nativePhotoGrid.ts`, `NativePhotoGridHost.tsx`).
+  4. Used for All Photos and Gallery when not selecting. Select mode, Projects and the website/PWA keep the web grid. Older app builds keep the web grid.
+- Needs a new app build (merging starts Xcode Cloud). Swift not compiled here; reviewed by a separate agent. Not viewed on an iPhone.
+- Shawn's test after the build installs: Photos > pinch slowly and fast through all sizes; scroll; tap a photo, swipe down to close (it should fly back into its square); long press a photo; tap the clock to scroll to top; switch to Projects and back.
+
 ## December 14 — Pinch keeps the grid full-screen (Shawn's screen recording)
 
 - Shawn's recording, iPhone Photos next to Found: Found's pinch still felt rough. In the frames: the grid shrank into a small box in the middle on fast pinches, squares went black, and two layers overlapped.

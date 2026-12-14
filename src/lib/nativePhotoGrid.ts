@@ -1,0 +1,108 @@
+// Bridge to Apple's native photo grid in the FoundCo iPhone app
+// (mobile/ios/App/App/FoundPhotoGrid.swift). Only present in app builds after Dec 14;
+// the website, PWA and older app builds keep the web grid.
+import type { PluginListenerHandle } from "@capacitor/core"
+
+export type NativeGridItem = {
+  id: string
+  thumb?: string | null
+  full?: string | null
+  localPath?: string | null
+  video?: boolean
+  favorite?: boolean
+  pending?: boolean
+}
+export type NativeGridSection = { title: string; items: NativeGridItem[] }
+type Rect = { x: number; y: number; width: number; height: number }
+
+type FoundPhotoGridPlugin = {
+  show(options: { frame: Rect; sections: NativeGridSection[]; columns?: number }): Promise<void>
+  setInteractive(options: { enabled: boolean }): Promise<void>
+  hide(): Promise<void>
+  reveal(options: { id: string }): Promise<Partial<Rect>>
+  setHidden(options: { id: string | null }): Promise<void>
+  addListener(event: "photoTapped", listener: (data: Rect & { id: string }) => void): Promise<PluginListenerHandle>
+  addListener(event: "photoLongPressed", listener: (data: { id: string }) => void): Promise<PluginListenerHandle>
+}
+
+// The plugin is a Capacitor proxy that answers to any property, including "then", so it is
+// never returned from an async function directly (see nativeCamera.ts).
+let plugin: FoundPhotoGridPlugin | null = null
+async function grid(): Promise<{ g: FoundPhotoGridPlugin }> {
+  if (!plugin) {
+    const { registerPlugin } = await import("@capacitor/core")
+    plugin = registerPlugin<FoundPhotoGridPlugin>("FoundPhotoGrid")
+  }
+  return { g: plugin }
+}
+
+/** True only inside a FoundCo app build that has Apple's native photo grid. */
+export function isNativePhotoGridAvailable(): boolean {
+  if (typeof window === "undefined") return false
+  const headers = (window as unknown as { Capacitor?: { PluginHeaders?: { name: string }[] } }).Capacitor?.PluginHeaders
+  return Array.isArray(headers) && headers.some(header => header.name === "FoundPhotoGrid")
+}
+
+let active = false
+const rects = new Map<string, Rect>()
+
+/** True while the native grid is on screen (the viewer then flies photos back into it). */
+export function nativeGridActive() {
+  return active
+}
+
+/** Where a photo's square is on screen, as last reported by the grid. */
+export function nativeGridRect(id: string): DOMRect | null {
+  const r = rects.get(id)
+  if (!r || typeof window === "undefined") return null
+  if (r.y + r.height <= 0 || r.y >= window.innerHeight) return null
+  return new DOMRect(r.x, r.y, r.width, r.height)
+}
+
+export function rememberNativeGridRect(id: string, rect: Rect) {
+  rects.set(id, rect)
+}
+
+export async function showNativeGrid(frame: Rect, sections: NativeGridSection[], columns?: number) {
+  active = true
+  const { g } = await grid()
+  await g.show({ frame, sections, columns })
+}
+
+export async function hideNativeGrid() {
+  active = false
+  rects.clear()
+  const { g } = await grid()
+  await g.hide()
+}
+
+export async function setNativeGridInteractive(enabled: boolean) {
+  const { g } = await grid()
+  await g.setInteractive({ enabled })
+}
+
+/** Scrolls the photo into view behind the viewer and remembers where its square is. */
+export async function revealInNativeGrid(id: string) {
+  if (!active) return
+  const { g } = await grid()
+  const r = await g.reveal({ id })
+  if (typeof r.x === "number" && typeof r.y === "number" && typeof r.width === "number" && typeof r.height === "number") {
+    rects.set(id, { x: r.x, y: r.y, width: r.width, height: r.height })
+  }
+}
+
+export async function setNativeGridHiddenPhoto(id: string | null) {
+  if (!active) return
+  const { g } = await grid()
+  await g.setHidden({ id })
+}
+
+export async function onNativeGridTap(listener: (data: Rect & { id: string }) => void) {
+  const { g } = await grid()
+  return g.addListener("photoTapped", listener)
+}
+
+export async function onNativeGridLongPress(listener: (data: { id: string }) => void) {
+  const { g } = await grid()
+  return g.addListener("photoLongPressed", listener)
+}

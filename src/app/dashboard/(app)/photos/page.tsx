@@ -10,6 +10,8 @@ import CameraSheet, { type UploadedPhoto } from "@/components/dashboard/CameraSh
 import { isVideoMedia } from "@/lib/mediaKind"
 import VideoPreviewTile from "@/components/dashboard/VideoPreviewTile"
 import PendingCaptureTiles from "@/components/dashboard/PendingCaptureTiles"
+import NativePhotoGridHost from "@/components/dashboard/NativePhotoGridHost"
+import { isNativePhotoGridAvailable, nativeGridActive, nativeGridRect, revealInNativeGrid, setNativeGridHiddenPhoto, type NativeGridSection } from "@/lib/nativePhotoGrid"
 import { usePhotoGridColumns, usePinchToResizeGrid, recentlyPinched } from "@/lib/dashboard/usePhotoGridColumns"
 import { uploadDashboardMedia, ensureFreshSession } from "@/lib/uploadDashboardMedia"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
@@ -372,6 +374,9 @@ function PhotosPageInner() {
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false)
   const [deletingSelected, setDeletingSelected] = useState(false)
   const [selectMode, setSelectMode] = useState(false)
+  // FoundCo iPhone app: Apple's own photo grid (approved Dec 14). Website/PWA keep the web grid.
+  const [nativeGrid, setNativeGrid] = useState(false)
+  useEffect(() => { setNativeGrid(isNativePhotoGridAvailable()) }, [])
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [downloadingZip, setDownloadingZip] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -1144,6 +1149,31 @@ function PhotosPageInner() {
     : { all: allPhotos.length, favorites: favorites.length, unused: unused.length }
   const FILTER_OPTIONS: PhotoFilter[] = view === "website" ? ["all", "favorites"] : ["all", "favorites", "unused"]
 
+  const useNativeGrid = nativeGrid && !selectMode && currentPhotos.length > 0
+  const nativeSections: NativeGridSection[] = useNativeGrid ? [
+    ...(view === "all" && photoFilter === "all"
+      ? [{
+          title: "",
+          items: pendingCaptures
+            .filter(row => row.nativePath)
+            .map(row => ({ id: `pending-${row.id}`, localPath: row.nativePath, video: row.mimeType.startsWith("video/"), pending: true })),
+        }].filter(section => section.items.length > 0)
+      : []),
+    ...groupPhotosByDate(currentPhotos).map(group => ({
+      title: group.label,
+      items: group.photos.map(photo => {
+        const video = isVideoMedia(photo.url, photo.mime_type)
+        return {
+          id: photo.id,
+          thumb: video ? photo.poster_url ?? null : (photo.thumb_url || photo.url),
+          full: video ? null : photo.url,
+          video,
+          favorite: !!photo.for_social,
+        }
+      }),
+    })),
+  ] : []
+
   function openLightroom(photo: Photo, source: Photo[]) {
     const index = source.findIndex(p => p.id === photo.id)
     if (index === -1) return
@@ -1368,6 +1398,19 @@ function PhotosPageInner() {
           />
         ) : (
           <>
+          {useNativeGrid ? (
+            <NativePhotoGridHost
+              sections={nativeSections}
+              onTap={id => {
+                const photo = currentPhotos.find(p => p.id === id)
+                if (photo) openLightroom(photo, currentPhotos)
+              }}
+              onLongPress={workerSurface ? undefined : id => {
+                const photo = currentPhotos.find(p => p.id === id)
+                if (photo) void openPlacement(photo)
+              }}
+            />
+          ) : (<>
           {view === "all" && photoFilter === "all" && <PendingCaptureTiles captures={pendingCaptures} />}
           <DateGroupedGrid
             photos={currentPhotos}
@@ -1403,6 +1446,7 @@ function PhotosPageInner() {
             onAdd={undefined}
             showAddCta={false}
           />
+          </>)}
           </>
         )}
       </div>
@@ -1688,6 +1732,11 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
     setNoteDraft(photo?.note ?? "")
   }, [photo?.id, photo?.note])
 
+  // Apple's grid behind the viewer keeps the current photo in view, so closing flies it home.
+  useEffect(() => {
+    if (photo?.id && nativeGridActive()) void revealInNativeGrid(photo.id).catch(() => {})
+  }, [photo?.id])
+
   async function saveNote() {
     if (!photo || !onNoteSave) return
     setSavingNote(true)
@@ -1733,11 +1782,18 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
     node.style.transform = `translate3d(${tx}px,${ty}px,0) scale(${scale})`
     node.style.clipPath = clip
   }
+  // The photo's square in the grid (Apple's native grid in the app, or the web grid).
   const sourceTile = (id: string) => {
+    if (nativeGridActive()) {
+      const rect = nativeGridRect(id)
+      return rect ? { rect, hide: () => void setNativeGridHiddenPhoto(id), show: () => void setNativeGridHiddenPhoto(null) } : null
+    }
     const tile = document.querySelector<HTMLElement>(`[data-photo-id="${CSS.escape(id)}"]`)
     if (!tile) return null
     const rect = tile.getBoundingClientRect()
-    return rect.bottom > 0 && rect.top < window.innerHeight && rect.width > 0 ? { tile, rect } : null
+    return rect.bottom > 0 && rect.top < window.innerHeight && rect.width > 0
+      ? { rect, hide: () => { tile.style.visibility = "hidden" }, show: () => { tile.style.visibility = "" } }
+      : null
   }
   // Where the picture sits on screen inside the full-screen view (fitted, centered).
   const fittedRect = () => {
@@ -1767,7 +1823,7 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
       const target = source ? toTile(source.rect) : null
       if (!source || !target) { setBackdrop(0); requestAnimationFrame(() => setBackdrop(1, 220)); return }
       busy.current = true
-      source.tile.style.visibility = "hidden"
+      source.hide()
       setChrome(true)
       setBackdrop(0)
       setMedia(target.tx, target.ty, target.scale, 0, target.clip)
@@ -1775,7 +1831,7 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
         setMedia(0, 0, 1, 380)
         setBackdrop(1, 300)
         setChrome(false)
-        setTimeout(() => { source.tile.style.visibility = ""; busy.current = false }, 400)
+        setTimeout(() => { source.show(); busy.current = false }, 400)
       }))
     }
     const img = placeholderRef.current
@@ -1806,10 +1862,10 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
     const source = sourceTile(photo.id)
     const target = source ? toTile(source.rect) : null
     if (source && target) {
-      source.tile.style.visibility = "hidden"
+      source.hide()
       setMedia(target.tx, target.ty, target.scale, 380, target.clip)
       setBackdrop(0, 320)
-      setTimeout(() => { source.tile.style.visibility = ""; onCloseRef.current() }, 380)
+      setTimeout(() => { source.show(); onCloseRef.current() }, 380)
     } else {
       const g = gesture.current
       setMedia(g?.dx ?? 0, window.innerHeight, 0.6, 300)
