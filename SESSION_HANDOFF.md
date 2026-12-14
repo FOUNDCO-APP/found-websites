@@ -1,4 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Edit My Site: list ordered by use, Business details page (approved by Shawn)
+
+- Shawn's iPhone check of the new "Your site" screen: 10 times better. Asked to order rows by how often owners change them, avoid scrolling (iPhone SE too), and group rarely-changed setup items.
+- Built (`SiteEditor.tsx`): order is Post a special or news, Change my main photo, My gallery, My services (or Menu / Products), Change my words, Business details.
+- Business details is a full-screen page (no slide-up, per the Dec 11 rule) with Logo & contact and Colors & look.
+- Top preview runs edge to edge and fades into the page; shorter on small phones (136-200px).
+- "Finish your site" is one slim line when one thing is left; the box only shows for two or more.
+- Special row says what's on the site ("On your site: ..."), "Showing a starter message · write your own", or "Nothing posted right now". Phone shows as (520) 425-5542.
+- Website only, no app build. Not viewed on an iPhone. iPhone SE estimate: about 4-5 rows visible with one Finish item.
+- Shawn's test: More > Edit My Site: new order, Business details > Logo & contact > Back returns to Business details; check on a small phone if one is handy.
+
 ## December 14 — Edit My Site: "What do you want to update?" built (approved by Shawn)
 
 - Built from the approved mockup (https://claude.ai/artifact/6GktXazxhmhRq83uvqz1PV) in `SiteEditor.tsx`.

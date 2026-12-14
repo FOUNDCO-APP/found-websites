@@ -15,6 +15,7 @@
 - [x] Pinch sideways snap + heart covering the open photo fixed (Dec 14). Needs iPhone test; if letting go still lags, try the speed-carrying settle.
 - [ ] Pinch, later cleanup (Shawn, Dec 14: leave build 122 as is for now). Ideas held by the Core Animation specialist: settle that carries the finger's speed (0.45s, softer), quicker blend between sizes (0.16s linear), and the pinch-during-top-bounce snap. Only with a solid answer, not trial builds.
 - [x] Edit My Site redesign: "What do you want to update?" hub built Dec 14. Shawn to test on iPhone.
+- [x] Edit My Site: rows ordered by use, Business details full-screen page, edge-to-edge preview, slim Finish line (Dec 14). Shawn to test on iPhone.
 - [x] Use on Page redesign (Dec 14, approved): many spots, tap again to remove, Done. Shawn to test on iPhone.
 - [ ] Native grid, second pass: Select mode, Projects/job photos, pull to refresh (after Shawn confirms the first pass).
 - [ ] Remaining slide-ups on Photos (web viewer's Move sheet, Upgrade sheet) to full-screen pages per the Dec 11 rule.

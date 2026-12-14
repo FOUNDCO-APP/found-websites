@@ -14,6 +14,7 @@ import StockPhotoLibraryPicker from "@/components/dashboard/StockPhotoLibraryPic
 import { canPlaceStockPhoto } from "@/lib/stockPhotoPlacement"
 import { polishServices, polishWebsiteField, getAboutHeroSubtitle } from "@/lib/copyPolish"
 import { isVideoMedia } from "@/lib/mediaKind"
+import { formatPhoneDisplay } from "@/lib/formatPhone"
 import VideoPreviewTile from "@/components/dashboard/VideoPreviewTile"
 import { getFeaturedUpdateDraft, isGenericFeaturedCopy } from "@/lib/featuredUpdate"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
@@ -33,7 +34,7 @@ type Photo = { id: string; url: string; website_section: string | null; in_galle
 type Section = "hero" | "about" | "services" | "tagline"
 type PhotoSlot = SitePhotoSlot
 type AnnouncementStyle = "default" | "light" | "dark" | "accent" | "image" | "artwork"
-type View = "hub" | "pages" | "special" | "words" | "home" | "about" | "contact" | "catalog" | "services" | "photos" | "businessInfo" | "domain" | "design" | "features"
+type View = "hub" | "pages" | "business" | "special" | "words" | "home" | "about" | "contact" | "catalog" | "services" | "photos" | "businessInfo" | "domain" | "design" | "features"
 
 function siteIconInitials(name: string) {
   const words = name
@@ -170,13 +171,13 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
   // Not one long scrolling page. See DESIGN_DECISIONS.md [2026-07-27].
   const [view, setView] = useState<View>("hub")
   // Back from a page returns to wherever the owner came from: the
-  // "What do you want to update?" hub, or "Edit page by page".
-  const [cameFromPages, setCameFromPages] = useState(false)
+  // "What do you want to update?" hub, "Edit page by page", or
+  // "Business details".
+  const [returnTo, setReturnTo] = useState<"hub" | "pages" | "business">("hub")
   useEffect(() => {
-    if (view === "pages") setCameFromPages(true)
-    else if (view === "hub") setCameFromPages(false)
+    if (view === "hub" || view === "pages" || view === "business") setReturnTo(view)
   }, [view])
-  const goBack = () => setView(cameFromPages ? "pages" : "hub")
+  const goBack = () => setView(returnTo)
 
   // The Design change-receipt bar only makes sense while looking at Design -
   // clear it the moment the owner navigates elsewhere, so it doesn't
@@ -1328,11 +1329,15 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
     ...(galleryPhotos.length < 3 ? [{ label: galleryPhotos.length === 0 ? "Add 3 photos" : `Add ${3 - galleryPhotos.length} more photo${3 - galleryPhotos.length === 1 ? "" : "s"}`, onClick: () => setView("photos") }] : []),
     ...(!isFoodCatalog && services.length === 0 ? [{ label: "Add your services", onClick: () => setView("services") }] : []),
   ]
-  const contactSummary = [businessInfo.phone, [businessInfo.city, businessInfo.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")
+  const contactSummary = [businessInfo.phone ? formatPhoneDisplay(businessInfo.phone) : "", [businessInfo.city, businessInfo.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")
+  const ownSpecial = !isGenericFeaturedCopy(config.announcement_title) && String(config.announcement_title ?? "").trim()
+  const specialSub = !announcementEnabled ? "Nothing posted right now" : ownSpecial ? `On your site: ${ownSpecial}` : "Showing a starter message · write your own"
+  // Ordered by how often owners change each thing. Setup items that rarely
+  // change (logo, contact info, colors) live together in Business details.
   const hubJobs: { icon: JobIcon; label: string; sub: string; onClick: () => void }[] = [
+    { icon: "megaphone", label: "Post a special or news", sub: specialSub, onClick: () => setView("special") },
     { icon: "photo", label: "Change my main photo", sub: "The first thing customers see", onClick: () => setPhotoPickerSlot("hero") },
-    { icon: "megaphone", label: "Post a special or news", sub: announcementEnabled ? announcementTitle : "Off right now", onClick: () => setView("special") },
-    { icon: "phone", label: "Phone, email & address", sub: contactSummary || "Add how customers reach you", onClick: () => setView("businessInfo") },
+    { icon: "grid", label: "My gallery", sub: galleryPhotos.length ? `${galleryPhotos.length} photo${galleryPhotos.length === 1 ? "" : "s"} on your site` : "No photos yet", onClick: () => setView("photos") },
     ...(isFoodCatalog
       ? [{ icon: "tag" as JobIcon, label: "My menu", sub: "Add or change items", onClick: () => setView("catalog") }]
       : [
@@ -1340,9 +1345,29 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           ...(showCatalog ? [{ icon: "tag" as JobIcon, label: "My products", sub: "Add or change what you sell", onClick: () => setView("catalog") }] : []),
         ]),
     { icon: "pencil", label: "Change my words", sub: "Or let AI write them for you", onClick: () => setView("words") },
-    { icon: "grid", label: "My gallery", sub: galleryPhotos.length ? `${galleryPhotos.length} photo${galleryPhotos.length === 1 ? "" : "s"} on your site` : "No photos yet", onClick: () => setView("photos") },
+    { icon: "store", label: "Business details", sub: "Logo, phone, address & colors", onClick: () => setView("business") },
+  ]
+  const businessJobs: { icon: JobIcon; label: string; sub: string; onClick: () => void }[] = [
+    { icon: "phone", label: "Logo & contact", sub: contactSummary || "Logo, name, phone, email, address", onClick: () => setView("businessInfo") },
     { icon: "palette", label: "Colors & look", sub: "Colors and style", onClick: () => setView("design") },
   ]
+  const renderJobList = (jobs: typeof hubJobs) => (
+    <div style={{ borderRadius: 16, backgroundColor: "#161B18", overflow: "hidden" }}>
+      {jobs.map((job, i) => (
+        <div key={job.label}>
+          <button onClick={job.onClick} style={{ width: "100%", minHeight: 62, padding: "10px 14px", border: "none", backgroundColor: "transparent", color: "white", display: "flex", alignItems: "center", gap: 14, textAlign: "left" as const, cursor: "pointer" }}>
+            <span style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: `${GREEN}24`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><JobGlyph icon={job.icon} /></span>
+            <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" as const, gap: 2 }}>
+              <span style={{ fontSize: 16, fontWeight: 600 }}>{job.label}</span>
+              <span style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job.sub}</span>
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+          {i < jobs.length - 1 && <div style={{ height: 1, marginLeft: 64, backgroundColor: "rgba(255,255,255,0.08)" }} />}
+        </div>
+      ))}
+    </div>
+  )
 
   return (
     // overflowX: clip (not hidden) guards against any descendant - the new
@@ -1355,7 +1380,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         <>
           <TabPageHeader gutter={20} title="Your site" />
 
-          <a href={publicSiteOrigin} target="_blank" rel="noopener noreferrer" aria-label="Open your live site" style={{ margin: "14px 20px 0", position: "relative", display: "block", height: 180, borderRadius: 20, overflow: "hidden", backgroundColor: "#1D2A24", textDecoration: "none" }}>
+          <a href={publicSiteOrigin} target="_blank" rel="noopener noreferrer" aria-label="Open your live site" style={{ position: "relative", display: "block", height: "clamp(136px, 21dvh, 200px)", overflow: "hidden", backgroundColor: "#1D2A24", textDecoration: "none" }}>
             {heroImage ? (
               isVideoMedia(heroImage) ? (
                 <video src={heroImage} autoPlay muted loop playsInline style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
@@ -1366,8 +1391,8 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
             ) : (
               <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 60%, #080A09 100%)" }} />
             )}
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(8,10,9,0.05) 30%, rgba(8,10,9,0.85) 100%)" }} />
-            <div style={{ position: "absolute", left: 16, right: 16, bottom: 14, display: "flex", alignItems: "flex-end", gap: 10 }}>
+            <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, rgba(8,10,9,0) 25%, rgba(8,10,9,0.7) 72%, ${BLACK} 100%)` }} />
+            <div style={{ position: "absolute", left: 20, right: 20, bottom: 12, display: "flex", alignItems: "flex-end", gap: 10 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 20, lineHeight: 1.15, fontWeight: 800, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(config.hero_title || company.name)}</div>
                 <div style={{ marginTop: 3, fontSize: 13, color: "rgba(255,255,255,0.78)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{publicSiteHost}</div>
@@ -1379,8 +1404,16 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
             </div>
           </a>
 
-          {finishItems.length > 0 && (
-            <div style={{ margin: "18px 20px 0", borderRadius: 16, backgroundColor: `${GREEN}1A`, border: `1px solid ${GREEN}47`, padding: 14, display: "flex", flexDirection: "column" as const, gap: 10 }}>
+          {finishItems.length === 1 && (
+            <button onClick={finishItems[0].onClick} style={{ margin: "10px 20px 0", width: "calc(100% - 40px)", minHeight: 48, padding: "0 14px", borderRadius: 14, backgroundColor: `${GREEN}1A`, border: `1px solid ${GREEN}47`, color: "white", display: "flex", alignItems: "center", gap: 10, cursor: "pointer", textAlign: "left" as const }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M12 5v14M5 12h14"/></svg>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600 }}>{finishItems[0].label}</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: GREEN, flexShrink: 0 }}>Last step to finish</span>
+            </button>
+          )}
+
+          {finishItems.length > 1 && (
+            <div style={{ margin: "10px 20px 0", borderRadius: 16, backgroundColor: `${GREEN}1A`, border: `1px solid ${GREEN}47`, padding: 14, display: "flex", flexDirection: "column" as const, gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <div style={{ ...TYPE.subhead, fontWeight: 700, color: "white" }}>Finish your site</div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: GREEN }}>{finishItems.length} left</div>
@@ -1396,29 +1429,28 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
             </div>
           )}
 
-          <div style={{ padding: "24px 20px 0" }}>
+          <div style={{ padding: "20px 20px 0" }}>
             <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 10 }}>What do you want to update?</div>
-            <div style={{ borderRadius: 16, backgroundColor: "#161B18", overflow: "hidden" }}>
-              {hubJobs.map((job, i) => (
-                <div key={job.label}>
-                  <button onClick={job.onClick} style={{ width: "100%", minHeight: 62, padding: "10px 14px", border: "none", backgroundColor: "transparent", color: "white", display: "flex", alignItems: "center", gap: 14, textAlign: "left" as const, cursor: "pointer" }}>
-                    <span style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: `${GREEN}24`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><JobGlyph icon={job.icon} /></span>
-                    <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" as const, gap: 2 }}>
-                      <span style={{ fontSize: 16, fontWeight: 600 }}>{job.label}</span>
-                      <span style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job.sub}</span>
-                    </span>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="m9 6 6 6-6 6"/></svg>
-                  </button>
-                  {i < hubJobs.length - 1 && <div style={{ height: 1, marginLeft: 64, backgroundColor: "rgba(255,255,255,0.08)" }} />}
-                </div>
-              ))}
-            </div>
+            {renderJobList(hubJobs)}
           </div>
 
           <button onClick={() => setView("pages")} style={{ margin: "18px auto 0", minHeight: 44, display: "flex", alignItems: "center", gap: 6, padding: "0 12px", border: "none", backgroundColor: "transparent", color: "rgba(255,255,255,0.7)", fontSize: 15, fontWeight: 600, cursor: "pointer" }}>
             Edit page by page
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
           </button>
+        </>
+      )}
+
+      {view === "business" && (
+        <>
+          <BackHeader label="Business details" onBack={() => setView("hub")} />
+          <div style={{ padding: "28px 20px 0" }}>
+            <h2 style={{ margin: 0, fontSize: 26, lineHeight: 1.15, fontWeight: 800, color: "white" }}>Your business, set once.</h2>
+            <p style={{ margin: "10px 0 0", fontSize: 15, lineHeight: 1.5, color: "rgba(255,255,255,0.6)" }}>These rarely change. Update them here whenever you need to.</p>
+          </div>
+          <div style={{ padding: "28px 20px 0" }}>
+            {renderJobList(businessJobs)}
+          </div>
         </>
       )}
 
@@ -2103,7 +2135,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "businessInfo" && (
       <>
-      <BackHeader label="Business Info" onBack={goBack} />
+      <BackHeader label="Logo & contact" onBack={goBack} />
       <div style={{ padding: "10px 20px 0" }}>
         <SectionIntro title="Used everywhere on your site." body="Your logo, name, phone, email, and address show up in the footer, contact page, and nav - not just one place." />
         <div style={{ marginTop: 18, display: "flex", flexDirection: "column" as const, gap: 10 }}>
@@ -2946,7 +2978,7 @@ function PhotoEditBadge({ onClick }: { onClick: () => void }) {
   )
 }
 
-type JobIcon = "photo" | "megaphone" | "phone" | "wrench" | "tag" | "pencil" | "grid" | "palette"
+type JobIcon = "photo" | "megaphone" | "phone" | "wrench" | "tag" | "pencil" | "grid" | "palette" | "store"
 
 function JobGlyph({ icon }: { icon: JobIcon }) {
   const p = { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: GREEN, strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true }
@@ -2958,6 +2990,7 @@ function JobGlyph({ icon }: { icon: JobIcon }) {
     case "tag": return <svg {...p}><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
     case "pencil": return <svg {...p}><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
     case "grid": return <svg {...p}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+    case "store": return <svg {...p}><path d="M4 9 5.5 4h13L20 9"/><path d="M4 9h16v2a3 3 0 0 1-6 0 3 3 0 0 1-4 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7"/><path d="M10 20v-4h4v4"/></svg>
     case "palette": return <svg {...p}><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21a3 3 0 0 1 0-6h2"/></svg>
   }
 }
