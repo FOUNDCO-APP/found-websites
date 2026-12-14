@@ -13,6 +13,19 @@ export type NativeGridItem = {
   pending?: boolean
 }
 export type NativeGridSection = { title: string; items: NativeGridItem[] }
+export type NativeViewerItem = {
+  id: string
+  thumb?: string | null
+  full?: string | null
+  video?: string | null
+  day?: string
+  time?: string
+  favorite?: boolean
+  gallery?: boolean
+  placeLabel?: string | null
+  note?: string | null
+}
+export type NativeViewerMenuEntry = { id: string; label: string; icon: string }
 type Rect = { x: number; y: number; width: number; height: number }
 
 type FoundPhotoGridPlugin = {
@@ -21,6 +34,12 @@ type FoundPhotoGridPlugin = {
   hide(): Promise<void>
   reveal(options: { id: string }): Promise<Partial<Rect>>
   setHidden(options: { id: string | null }): Promise<void>
+  openViewer(options: { items: NativeViewerItem[]; index: number; actions: string[]; menu: NativeViewerMenuEntry[] }): Promise<void>
+  updateViewer(options: { items: NativeViewerItem[] }): Promise<void>
+  suspendViewer(options: { suspended: boolean }): Promise<void>
+  closeViewer(): Promise<void>
+  addListener(event: "viewerAction", listener: (data: { action: string; id: string }) => void): Promise<PluginListenerHandle>
+  addListener(event: "viewerClosed", listener: (data: { id: string }) => void): Promise<PluginListenerHandle>
   addListener(event: "photoTapped", listener: (data: Rect & { id: string }) => void): Promise<PluginListenerHandle>
   addListener(event: "photoLongPressed", listener: (data: { id: string }) => void): Promise<PluginListenerHandle>
 }
@@ -110,4 +129,36 @@ export async function onNativeGridTap(listener: (data: Rect & { id: string }) =>
 export async function onNativeGridLongPress(listener: (data: { id: string }) => void) {
   const { g } = await grid()
   return g.addListener("photoLongPressed", listener)
+}
+
+// ── Apple's full-screen photo (FoundPhotoViewer.swift), opened from the native grid ──
+
+export async function openNativeViewer(items: NativeViewerItem[], index: number, actions: string[], menu: NativeViewerMenuEntry[]) {
+  const { g } = await grid()
+  await g.openViewer({ items, index, actions, menu })
+}
+
+export async function updateNativeViewer(items: NativeViewerItem[]) {
+  const { g } = await grid()
+  await g.updateViewer({ items })
+}
+
+export async function suspendNativeViewer(suspended: boolean) {
+  const { g } = await grid()
+  await g.suspendViewer({ suspended })
+}
+
+export async function closeNativeViewer() {
+  const { g } = await grid()
+  await g.closeViewer()
+}
+
+export async function onNativeViewerAction(listener: (data: { action: string; id: string }) => void) {
+  const { g } = await grid()
+  return g.addListener("viewerAction", listener)
+}
+
+export async function onNativeViewerClosed(listener: (data: { id: string }) => void) {
+  const { g } = await grid()
+  return g.addListener("viewerClosed", listener)
 }

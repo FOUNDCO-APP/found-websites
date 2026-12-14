@@ -11,7 +11,7 @@ import { isVideoMedia } from "@/lib/mediaKind"
 import VideoPreviewTile from "@/components/dashboard/VideoPreviewTile"
 import PendingCaptureTiles from "@/components/dashboard/PendingCaptureTiles"
 import NativePhotoGridHost from "@/components/dashboard/NativePhotoGridHost"
-import { isNativePhotoGridAvailable, nativeGridActive, nativeGridRect, revealInNativeGrid, setNativeGridHiddenPhoto, type NativeGridSection } from "@/lib/nativePhotoGrid"
+import { isNativePhotoGridAvailable, nativeGridActive, nativeGridRect, revealInNativeGrid, setNativeGridHiddenPhoto, openNativeViewer, updateNativeViewer, suspendNativeViewer, onNativeViewerAction, onNativeViewerClosed, type NativeGridSection, type NativeViewerItem } from "@/lib/nativePhotoGrid"
 import { usePhotoGridColumns, usePinchToResizeGrid, recentlyPinched } from "@/lib/dashboard/usePhotoGridColumns"
 import { uploadDashboardMedia, ensureFreshSession } from "@/lib/uploadDashboardMedia"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
@@ -394,6 +394,10 @@ function PhotosPageInner() {
   const [showCamera, setShowCamera] = useState(false)
   const [showAddOptions, setShowAddOptions] = useState(false)
   const [placingPhoto, setPlacingPhoto] = useState<Photo | null>(null)
+  // FoundCo app: Apple's full-screen photo (approved Dec 14), opened from the native grid.
+  const [viewerIds, setViewerIds] = useState<string[] | null>(null)
+  const [notePhoto, setNotePhoto] = useState<Photo | null>(null)
+  const [movePhoto, setMovePhoto] = useState<Photo | null>(null)
   const [destinations, setDestinations] = useState<PhotoDestination[] | null>(null)
   const [destinationsLoading, setDestinationsLoading] = useState(false)
   const [placingSlot, setPlacingSlot] = useState<string | null>(null)
@@ -1181,6 +1185,82 @@ function PhotosPageInner() {
     setLightroomIndex(index)
   }
 
+  // ── Apple's full-screen photo (FoundCo app, native grid) ──
+  function nativeViewerItem(photo: Photo): NativeViewerItem {
+    const video = isVideoMedia(photo.url, photo.mime_type)
+    const placed = Boolean(photo.website_section && photo.website_section !== "announcement")
+    return {
+      id: photo.id,
+      thumb: video ? photo.poster_url ?? null : (photo.thumb_url || photo.url),
+      full: video ? null : photo.url,
+      video: video ? photo.url : null,
+      day: photo.created_at ? lightroomDay(photo.created_at) : "",
+      time: photo.created_at ? lightroomTime(photo.created_at) : "",
+      favorite: !!photo.for_social,
+      gallery: Boolean(photo.in_gallery || (photo.for_website && !photo.website_section)),
+      placeLabel: placed ? `On ${photoSitePlacementLabel(photo, destinations) ?? "page"}` : null,
+      note: photo.note ?? null,
+    }
+  }
+
+  async function openNativePhoto(photo: Photo) {
+    const ids = currentPhotos.map(p => p.id)
+    const index = ids.indexOf(photo.id)
+    if (index === -1) return
+    const actions = workerSurface ? [] : ["gallery", "favorite", "place", "share", "delete"]
+    const menu = [
+      { id: "save", label: "Save to my iPhone", icon: "square.and.arrow.down" },
+      ...(!workerSurface && albums.length > 0 ? [{ id: "move", label: `Move to a ${albumLabel.singular.toLowerCase()}`, icon: "folder" }] : []),
+      { id: "note", label: "Add a note", icon: "square.and.pencil" },
+    ]
+    setViewerIds(ids)
+    try {
+      await openNativeViewer(currentPhotos.map(nativeViewerItem), index, actions, menu)
+    } catch {
+      // Older app build or the viewer couldn't start: the web viewer opens instead.
+      setViewerIds(null)
+      openLightroom(photo, currentPhotos)
+    }
+  }
+
+  // Hearts, notes and deletions show up in the open photo right away.
+  const viewerItems = viewerIds
+    ? viewerIds.map(id => photos.find(p => p.id === id)).filter((p): p is Photo => Boolean(p)).map(nativeViewerItem)
+    : null
+  const viewerItemsKey = viewerItems ? JSON.stringify(viewerItems) : ""
+  useEffect(() => {
+    if (viewerItems) void updateNativeViewer(viewerItems).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewerItemsKey])
+
+  // The photo steps aside while one of the page's own full-screen pages is open over it.
+  const viewerCovered = Boolean(viewerIds && (placingPhoto || deleteConfirmPhoto || notePhoto || movePhoto))
+  useEffect(() => {
+    if (viewerIds) void suspendNativeViewer(viewerCovered).catch(() => {})
+  }, [viewerCovered, viewerIds])
+
+  const viewerActionRef = useRef<(action: string, id: string) => void>(() => {})
+  viewerActionRef.current = (action, id) => {
+    const photo = photos.find(p => p.id === id)
+    if (!photo) return
+    if (action === "gallery") void toggleGallery(photo)
+    else if (action === "favorite") void flag(photo.id, "for_social", photo.for_social)
+    else if (action === "place") void openPlacement(photo)
+    else if (action === "share") void handleSharePhoto(photo)
+    else if (action === "delete") setDeleteConfirmPhoto(photo)
+    else if (action === "save") void savePhotoToPhone(photo)
+    else if (action === "move") setMovePhoto(photo)
+    else if (action === "note") setNotePhoto(photo)
+  }
+  useEffect(() => {
+    if (!nativeGrid) return
+    const handles = [
+      onNativeViewerAction(data => viewerActionRef.current(data.action, data.id)),
+      onNativeViewerClosed(() => setViewerIds(null)),
+    ]
+    return () => { handles.forEach(handle => void handle.then(h => h.remove()).catch(() => {})) }
+  }, [nativeGrid])
+
   return (
     <main style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
 
@@ -1404,7 +1484,7 @@ function PhotosPageInner() {
               onUnavailable={() => setNativeGrid(false)}
               onTap={id => {
                 const photo = currentPhotos.find(p => p.id === id)
-                if (photo) openLightroom(photo, currentPhotos)
+                if (photo) void openNativePhoto(photo)
               }}
               onLongPress={workerSurface ? undefined : id => {
                 const photo = currentPhotos.find(p => p.id === id)
@@ -1491,6 +1571,24 @@ function PhotosPageInner() {
           }}
           onCancelConfirm={() => setPlaceReassignConfirm(null)}
           onClose={() => { setPlacingPhoto(null); setPlaceReassignConfirm(null) }}
+        />
+      )}
+
+      {notePhoto && (
+        <PhotoNotePage
+          photo={photos.find(p => p.id === notePhoto.id) ?? notePhoto}
+          onSave={savePhotoNote}
+          onClose={() => setNotePhoto(null)}
+        />
+      )}
+
+      {movePhoto && (
+        <MovePhotoPage
+          photo={photos.find(p => p.id === movePhoto.id) ?? movePhoto}
+          albums={albums}
+          albumLabel={albumLabel}
+          onMove={movePhotoToAlbum}
+          onClose={() => setMovePhoto(null)}
         />
       )}
 
@@ -1939,19 +2037,7 @@ function PhotoLightroom({ photos, initialIndex, onClose, onFlag, onGallery, onPl
 
   async function saveToPhone() {
     setMenuOpen(false)
-    if (!photo) return
-    try {
-      const res = await fetch(photo.url)
-      const blob = await res.blob()
-      const ext = isVideoMedia(photo.url, photo.mime_type) ? (photo.url.split(".").pop()?.split("?")[0] || "mov") : "jpg"
-      const file = new File([blob], `found-${photo.id.slice(0, 8)}.${ext}`, { type: blob.type || (ext === "jpg" ? "image/jpeg" : "video/quicktime") })
-      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return }
-      const link = document.createElement("a")
-      link.href = URL.createObjectURL(file)
-      link.download = file.name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 4000)
-    } catch { /* Share sheet closed or not available. */ }
+    if (photo) await savePhotoToPhone(photo)
   }
 
   if (!photo) return null
@@ -2284,6 +2370,97 @@ const GLASS_PILL: React.CSSProperties = {
   padding: "7px 22px", minHeight: 52, boxSizing: "border-box", justifyContent: "center", borderRadius: 999, border: "1px solid rgba(255,255,255,0.16)",
   backgroundColor: "rgba(40,42,41,0.42)", backdropFilter: "blur(20px) saturate(160%)", WebkitBackdropFilter: "blur(20px) saturate(160%)",
   boxShadow: "0 4px 18px rgba(0,0,0,0.25)",
+}
+
+/** Saves the original to the phone through the iPhone share sheet (Save Image / Save Video). */
+async function savePhotoToPhone(photo: Photo) {
+  try {
+    const res = await fetch(photo.url)
+    const blob = await res.blob()
+    const ext = isVideoMedia(photo.url, photo.mime_type) ? (photo.url.split(".").pop()?.split("?")[0] || "mov") : "jpg"
+    const file = new File([blob], `found-${photo.id.slice(0, 8)}.${ext}`, { type: blob.type || (ext === "jpg" ? "image/jpeg" : "video/quicktime") })
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return }
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(file)
+    link.download = file.name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 4000)
+  } catch { /* Share sheet closed or not available. */ }
+}
+
+// ── Full-screen pages opened from Apple's full-screen photo (no slide-ups, Dec 11) ──
+function PhotoNotePage({ photo, onSave, onClose }: {
+  photo: Photo
+  onSave: (photo: Photo, note: string) => Promise<void>
+  onClose: () => void
+}) {
+  const [text, setText] = useState(photo.note ?? "")
+  const [saving, setSaving] = useState(false)
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Photo note" style={{ position: "fixed", inset: 0, zIndex: 120, backgroundColor: "#0B0F0D", display: "flex", flexDirection: "column" }}>
+      <FullScreenHeader title={photo.note ? "Edit Note" : "Add a Note"} onBack={onClose} />
+      <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: "20px 16px calc(env(safe-area-inset-bottom, 0px) + 32px)" } as React.CSSProperties}>
+        <textarea
+          value={text}
+          onChange={e => setText(e.target.value)}
+          autoFocus
+          rows={6}
+          placeholder="Add a note about this photo..."
+          style={{
+            width: "100%", boxSizing: "border-box", padding: "14px 16px", borderRadius: 16,
+            border: "1px solid rgba(255,255,255,0.14)", backgroundColor: "rgba(255,255,255,0.06)",
+            color: "white", fontSize: 17, lineHeight: 1.45, outline: "none", resize: "none", fontFamily: "inherit",
+          }}
+        />
+        <button
+          onClick={async () => { setSaving(true); await onSave(photo, text); setSaving(false); onClose() }}
+          disabled={saving}
+          style={{
+            marginTop: 16, width: "100%", padding: "15px 0", borderRadius: 14, border: "none",
+            backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 16, fontWeight: 800,
+            cursor: saving ? "default" : "pointer", opacity: saving ? 0.7 : 1,
+          }}
+        >
+          {saving ? "Saving..." : "Save note"}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function MovePhotoPage({ photo, albums, albumLabel, onMove, onClose }: {
+  photo: Photo
+  albums: Album[]
+  albumLabel: { singular: string; plural: string }
+  onMove: (photo: Photo, albumId: string | null) => void
+  onClose: () => void
+}) {
+  const word = albumLabel.singular.toLowerCase()
+  const row: React.CSSProperties = {
+    display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%",
+    padding: "16px 20px", background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,0.07)",
+    color: "white", fontSize: 17, textAlign: "left", cursor: "pointer",
+  }
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`Move to a ${word}`} style={{ position: "fixed", inset: 0, zIndex: 120, backgroundColor: "#0B0F0D", display: "flex", flexDirection: "column" }}>
+      <FullScreenHeader title={`Move to a ${albumLabel.singular}`} onBack={onClose} />
+      <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: "8px 0 calc(env(safe-area-inset-bottom, 0px) + 32px)" } as React.CSSProperties}>
+        {albums.map(item => (
+          <button key={item.id} onClick={() => { onMove(photo, item.id); onClose() }} style={row}>
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{albumDisplayName(item)}</span>
+            {photo.album_id === item.id && (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            )}
+          </button>
+        ))}
+        {photo.album_id && (
+          <button onClick={() => { onMove(photo, null); onClose() }} style={{ ...row, color: "rgba(255,255,255,0.6)" }}>
+            Remove from {word}
+          </button>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function lightroomDay(iso: string) {
@@ -3635,7 +3812,7 @@ function DestinationRow({ dest, photo, assignedSlots, placingSlot, onPlace }: {
   )
 }
 
-// ── Placement sheet — "Add to Site" destination picker ──
+// ── Use on Page — "Add to Site" destination picker ──
 function PlacementSheet({ photo, assignedSlots, destinations, loading, placingSlot, confirm, onPlace, onConfirmReplace, onCancelConfirm, onClose }: {
   photo: Photo
   assignedSlots: string[]
@@ -3648,25 +3825,14 @@ function PlacementSheet({ photo, assignedSlots, destinations, loading, placingSl
   onCancelConfirm: () => void
   onClose: () => void
 }) {
-  const [open, setOpen] = useState(false)
-
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => setOpen(true))
-    return () => cancelAnimationFrame(raf)
-  }, [])
-
-  function handleClose() {
-    setOpen(false)
-    setTimeout(onClose, 320)
-  }
-
+  // Full-screen page, like every other task in the dashboard (no slide-ups, Dec 11).
+  // It sits above the full-screen photo, so it opens right where the owner tapped.
   return (
-    <>
-      <div onClick={handleClose} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.72)", zIndex: 90, backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", opacity: open ? 1 : 0, transition: "opacity 320ms ease" }} />
-      <div className={`placement-sheet${open ? " placement-sheet-open" : ""}`} style={{ padding: "18px 20px calc(env(safe-area-inset-bottom, 0px) + 26px)" }}>
-        <div style={{ width: 38, height: 4, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.16)", margin: "0 auto 18px" }} />
-        <div style={{ marginBottom: 18 }}>
-          <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 18, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)", marginBottom: 14 }}>
+    <div role="dialog" aria-modal="true" aria-label="Use on page" style={{ position: "fixed", inset: 0, zIndex: 120, backgroundColor: "#0B0F0D", display: "flex", flexDirection: "column" }}>
+      <FullScreenHeader title="Use on Page" onBack={onClose} />
+      <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", padding: "20px 16px calc(env(safe-area-inset-bottom, 0px) + 32px)" } as React.CSSProperties}>
+        <div style={{ marginBottom: 22 }}>
+          <div style={{ width: "100%", aspectRatio: "4 / 3", borderRadius: 18, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.05)", marginBottom: 18 }}>
             {isVideoMedia(photo.url, photo.mime_type) ? (
               <VideoPreviewTile src={photo.url} poster={photo.poster_url} photoId={photo.id} />
             ) : (
@@ -3674,10 +3840,7 @@ function PlacementSheet({ photo, assignedSlots, destinations, loading, placingSl
               <img src={photo.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             )}
           </div>
-          <div style={{ minWidth: 0 }}>
-            <p style={{ margin: 0, ...TYPE.caption, color: `${SIGNAL_GREEN}cc` }}>ADD TO SITE</p>
-            <h3 style={{ margin: 0, ...TYPE.title, color: "white" }}>Where do you want this photo?</h3>
-          </div>
+          <h3 style={{ margin: 0, ...TYPE.title, color: "white" }}>Where do you want this photo?</h3>
         </div>
 
         {confirm ? (() => {
@@ -3728,7 +3891,7 @@ function PlacementSheet({ photo, assignedSlots, destinations, loading, placingSl
           )
         })()}
       </div>
-    </>
+    </div>
   )
 }
 

@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Native pinch without black, native full-screen photo, Use on Page full screen (approved by Shawn)
+
+- Shawn's two screen recordings of build 115: the grid shows instantly, scrolling, the clock, long press and Projects all work. Still wrong: black gaps while pinching, swipe down shrank the photo over black (not over the grid), Use on page from an open photo opened behind it, and he asked slide-up vs full screen (he went full screen in Mambo Studio).
+- Approved and built:
+  1. Pinch (`FoundPhotoGrid.swift`): the grid zooms as one picture under the fingers and fades into the next size when one is passed (one fading copy at a time). It only ever zooms in, so no edge or gap shows. Settles on the nearest size. The first 150 small previews load as soon as Photos opens, and every square shows its small preview instantly while a sharper one loads.
+  2. Native full-screen photo (`FoundPhotoViewer.swift`, new): grows out of its square, swipe left/right between photos, pinch and double-tap to zoom, tap to hide the buttons, swipe down shrinks it over the grid and flies it back into its square. Videos play natively (muted at start; play/pause, timeline, time, sound). Same bottom buttons (Gallery, Favorite, Use on Page, Share, Delete) and ••• menu (Save to my iPhone, Move to a project, Add/Edit note) as a native menu. The page does the work; the photo steps aside while the page shows its own full-screen pages.
+  3. Use on Page is a full-screen page with a back arrow (no slide-up, per the Dec 11 rule) and opens above the photo, so it no longer opens behind it. Website and PWA get this too.
+  4. New full-screen pages for the native photo: Add/Edit note, Move to a project.
+- Website/PWA and Projects keep the web viewer. Older app builds keep the web viewer.
+- Needs a new app build after merge. Swift not compiled here (reviewed by a separate agent). Not viewed on an iPhone.
+- Shawn's test after the build installs: pinch slowly and fast (no black), open a photo, swipe between photos, pinch/double-tap to zoom, swipe down (grid behind, flies into its square), play a video, tap each bottom button and each ••• item; Use on Page opens full screen on top.
+
 ## December 14 — Native photo grid: blank screen fix
 
 - Shawn's first test of build 114: Photos showed an empty black area. The grid was placed under a see-through page, and the page stayed solid (or the grid never appeared).
