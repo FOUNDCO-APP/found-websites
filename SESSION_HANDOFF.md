@@ -1,4 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Edit My Site: cleanup after Shawn's iPhone check of step 2
+
+- Shawn's iPhone check of the new page screens: About and Contact good. Five fixes asked; built (`SiteEditor.tsx`):
+  1. "Your site": the "No logo? Use my business name instead" line moved inside the Finish box, which is more compact, and the "Edit page by page" link is gone. Business details is no longer pushed under the dock.
+  2. Services: each service is one tappable row (name + one line), not a big card with Edit / Remove. Tapping a row opens a full-screen page with the name, description, Save and "Remove this service". A green "Add a service" button sits at the top, with space above the list for the search box.
+  3. Gallery: same new style. A photo preview at the top, "Page photos" rows (they replaced the small thumbnails whose camera buttons spilled over), and "On your gallery · N" with a cleaner X on each photo.
+  4. Home has one editor now. Pages ⌄ > Home opens a Home page in the new style: Headline, Line under the headline, Main photo, Main button (its own full-screen page), Special or news, AI rewrite, and a "Bottom of your homepage" group (Headline, Short hook, Bottom photo). The old long Home editor is removed.
+  5. The old "Edit page by page" tile screen is removed. Web address and Tools on your site moved into Business details.
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test: Your site (Rosa's: no-logo line inside the box), Pages ⌄ > Home, Services (tap a service, edit, Save; add one; remove one), Gallery, and Business details > Web address.
+
 ## December 14 — Edit My Site step 2: page screens like "Your site" (approved by Shawn)
 
 - Shawn approved the page mockups (https://claude.ai/artifact/6GktXazxhmhRq83uvqz1PV) and asked the team whether "Post a special or news" should become a big block at the top. Team decision: no. The special stays as the first row. The live preview keeps the top spot, and a big block would sit empty when nothing is posted and push the list down on small phones.

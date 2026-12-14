@@ -2,6 +2,10 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 14, 2026 — Edit My Site cleanup
+
+- One Home editor in the new style (old one removed), Main button on its own page, old "Edit page by page" screen removed (Web address and Tools moved to Business details), Services as compact rows with a full-screen edit page, Gallery in the new style, and the no-logo choice moved inside a smaller Finish box.
+
 ## December 14, 2026 — Edit My Site step 2: page screens
 
 - About, Contact, Services and Menu/Products screens rebuilt to match "Your site": an edge-to-edge page preview (new `PagePreview`), then "What do you want to change on ...?" rows (reusing `renderJobList`) that open the existing full-screen editors. The team kept the special as the first row on "Your site", not a hero block.
