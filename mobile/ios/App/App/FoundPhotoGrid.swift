@@ -272,6 +272,8 @@ final class ZoomCollectionView: UICollectionView {
     var columns: Int { zoomLayout.columns }
     /// The opacity this copy is heading to (it may still be fading there).
     var targetAlpha: CGFloat = 1
+    /// Counts fades, so a finished old fade never hides a copy prepared since.
+    var fadeGeneration = 0
     /// The opacity on screen right now, mid-fade included.
     var visibleAlpha: CGFloat { isHidden ? 0 : CGFloat(layer.presentation()?.opacity ?? layer.opacity) }
 
@@ -590,17 +592,21 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
             UISelectionFeedbackGenerator().selectionChanged()
         }
         var keep: [ZoomCollectionView] = [shown]
+        var covered = Double(shown.columns) >= pinchValue
         if Double(shown.columns) < pinchValue,
            let bigger = Self.options.first(where: { $0 > shown.columns }),
            let cover = grid(withColumns: bigger) {
             // The shown size has shrunk below the screen: the next size covers the edges underneath.
             keep.append(cover)
+            covered = true
         } else if pinchValue < Double(shown.columns),
                   let smaller = Self.options.last(where: { $0 < shown.columns }) {
             // Pinching out: lay the next bigger squares out before they're needed.
             _ = grid(withColumns: smaller)
         }
-        for grid in grids where !grid.isHidden { place(grid) }
+        // The bottom copy never shrinks below the screen (no copy under it to cover the edges).
+        let bottom: ZoomCollectionView = covered ? (keep.max { $0.columns < $1.columns } ?? shown) : shown
+        for grid in grids where !grid.isHidden { place(grid, minScale: grid === bottom ? 1 : nil) }
         for grid in grids {
             setAlpha(keep.contains { $0 === grid } ? 1 : 0, of: grid)
         }
@@ -624,6 +630,7 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
             return nil
         }
         free.layer.removeAllAnimations()
+        free.fadeGeneration += 1
         free.alpha = 0
         free.isHidden = false
         free.zoomLayout.columns = columns
@@ -636,7 +643,20 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
     /// (under the others) shows at once, since the copy on top still covers it.
     private func setAlpha(_ alpha: CGFloat, of grid: ZoomCollectionView) {
         guard grid.targetAlpha != alpha else { return }
+        if alpha == 0 && grid !== shown && grid.columns > shown.columns {
+            // Under the shown copy: it stays until the shown copy fully covers it, then goes
+            // at once (fading it would let the dark background show through both).
+            guard shown.visibleAlpha >= 0.99, shown.transform.a >= 0.999 else { return }
+            grid.layer.removeAnimation(forKey: "opacity")
+            grid.fadeGeneration += 1
+            grid.targetAlpha = 0
+            grid.alpha = 0
+            grid.isHidden = true
+            return
+        }
         grid.targetAlpha = alpha
+        grid.fadeGeneration += 1
+        let generation = grid.fadeGeneration
         if alpha > 0 { grid.isHidden = false }
         let atBottom = grids.allSatisfy { $0 === grid || $0.visibleAlpha < 0.01 || $0.columns < grid.columns }
         if alpha == 1 && atBottom {
@@ -648,7 +668,7 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
                        options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut],
                        animations: { grid.alpha = alpha },
                        completion: { [weak grid] _ in
-                           guard let grid = grid, grid.targetAlpha == 0, grid.visibleAlpha < 0.01 else { return }
+                           guard let grid = grid, grid.fadeGeneration == generation, grid.targetAlpha == 0 else { return }
                            grid.isHidden = true
                        })
     }
@@ -657,18 +677,18 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
     private func stack() {
         let order = grids.sorted { $0.columns > $1.columns }
         let current = subviews.compactMap { $0 as? ZoomCollectionView }
-        guard current.map(ObjectIdentifier.init) != order.map(ObjectIdentifier.init) else { return }
+        guard current.map({ ObjectIdentifier($0) }) != order.map({ ObjectIdentifier($0) }) else { return }
         for grid in order { bringSubviewToFront(grid) }
     }
 
     /// Scales one copy so its squares are the size the fingers ask for, with the photo that
     /// was under the fingers still under them. A copy bigger than the screen never shows an
     /// edge; the top of the grid never pulls away from the top of the screen.
-    private func place(_ grid: ZoomCollectionView) {
+    private func place(_ grid: ZoomCollectionView, minScale: CGFloat? = nil) {
         guard let anchor = anchor,
               let frame = grid.zoomLayout.itemFrame(at: anchor.indexPath, width: bounds.width) else { return }
         let size = bounds.size
-        let s = CGFloat(Double(grid.columns) / pinchValue)
+        let s = max(CGFloat(Double(grid.columns) / pinchValue), minScale ?? 0)
         let ax = frame.minX + anchor.fx * frame.width
         let ay = frame.minY + anchor.fy * frame.height
         let cx = size.width / 2, cy = size.height / 2
@@ -697,7 +717,8 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         let landing = grid(withColumns: nearestOption(to: projected)) ?? shown
         shown = landing
         if landing.isHidden { landing.isHidden = false }
-        place(landing)
+        let hasCover = grids.contains { $0 !== landing && !$0.isHidden && $0.targetAlpha > 0 && $0.columns > landing.columns }
+        place(landing, minScale: hasCover ? nil : 1)
         let scale = landing.transform.a
         // A copy covering the edges stays until the landing size fills the screen; the rest fade.
         for grid in grids where grid !== landing {
@@ -755,6 +776,8 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         if let pending = pendingSections {
             pendingSections = nil
             update(sections: pending)
+            // Let the reload replace the old squares before they're touched again.
+            landing.layoutIfNeeded()
         }
         // Sharper pictures when the squares are big.
         for indexPath in landing.indexPathsForVisibleItems {
