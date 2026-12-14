@@ -700,10 +700,12 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         let offsetY = min(max(0, ay - cy - (finger.y - cy) / s), maxY)
         var tx = finger.x - cx - s * (ax - cx)
         var ty = finger.y - cy - s * (ay - offsetY - cy)
-        let slackX = (s - 1) * size.width / 2, slackY = (s - 1) * size.height / 2
+        let slackX = abs(s - 1) * size.width / 2, slackY = (s - 1) * size.height / 2
+        // Sideways: the same limit on both sides of full size, so passing a size never
+        // snaps the grid sideways in one frame (a smaller grid stays inside the screen).
+        tx = min(max(tx, -slackX), slackX)
         if offsetY <= 0.5 { ty = min(ty, slackY) }
         if s >= 1 {
-            tx = min(max(tx, -slackX), slackX)
             ty = min(max(ty, -slackY), slackY)
         }
         if abs(grid.contentOffset.y - offsetY) > 0.25 || grid.contentOffset.x != 0 {
