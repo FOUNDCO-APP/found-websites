@@ -30,7 +30,7 @@ import { ANNOUNCEMENT_PHOTO_HREF, isHighlightPhotoHref, resolveHighlightHref } f
 import { publishAnnouncementPhoto } from "./highlightActions"
 
 type Config = Record<string, unknown>
-type Photo = { id: string; url: string; website_section: string | null; in_gallery?: boolean; media_type?: "photo" | "video"; mime_type?: string | null; poster_url?: string | null; thumb_url?: string | null }
+type Photo = { id: string; url: string; website_section: string | null; in_gallery?: boolean; media_type?: "photo" | "video"; mime_type?: string | null; poster_url?: string | null; thumb_url?: string | null; album_id?: string | null }
 type Section = "hero" | "about" | "services" | "tagline"
 type PhotoSlot = SitePhotoSlot
 type AnnouncementStyle = "default" | "light" | "dark" | "accent" | "image" | "artwork"
@@ -955,7 +955,12 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
   // as eligible for gallery - the two are independent now, so reusing a
   // great photo in both places is expected, not a conflict.
   const unassigned = localPhotos.filter(p => !p.website_section)
-  const galleryEligible = localPhotos.filter(p => !p.in_gallery)
+  // Photos inside a Job reach the website through that Job, so the Gallery
+  // picker only offers loose photos.
+  const galleryEligible = localPhotos.filter(p => !p.in_gallery && !p.album_id)
+  // Found's example pictures fill the Gallery until the owner has 3 of their own.
+  const OWN_GALLERY_GOAL = 3
+  const showingExamples = stockImages.length > 0 && galleryPhotos.length < OWN_GALLERY_GOAL
   const pickerPhotos = localPhotos.filter(photo => !photoPickerSlot || canPlaceStockPhoto(photo.url, photoPickerSlot))
   const services = (config.services as Array<{name:string;description:string}>) ?? []
   const heroImage = heroPhotos[0]?.url ?? (config.hero_video_url as string) ?? (config.hero_image_url as string) ?? null
@@ -1344,7 +1349,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
   const finishItems: { label: string; onClick: () => void }[] = [
     ...(!heroImage ? [{ label: "Add a main photo", onClick: () => setPhotoPickerSlot("hero") }] : []),
     ...(!logoUrl && !logoNameOnly ? [{ label: "Add your logo", onClick: () => setView("businessInfo") }] : []),
-    ...(galleryPhotos.length < 3 ? [{ label: galleryPhotos.length === 0 ? "Add 3 photos" : `Add ${3 - galleryPhotos.length} more photo${3 - galleryPhotos.length === 1 ? "" : "s"}`, onClick: () => setView("photos") }] : []),
+    ...(galleryPhotos.length < OWN_GALLERY_GOAL ? [{ label: galleryPhotos.length === 0 ? "Add 3 of your photos" : `Add ${OWN_GALLERY_GOAL - galleryPhotos.length} more of your photos`, onClick: () => { setPickedForGallery([]); setView("galleryPicker") } }] : []),
     ...(!isFoodCatalog && services.length === 0 ? [{ label: "Add your services", onClick: () => setView("services") }] : []),
   ]
   const contactSummary = [businessInfo.phone ? formatPhoneDisplay(businessInfo.phone) : "", [businessInfo.city, businessInfo.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")
@@ -1369,7 +1374,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           { icon: "wrench" as JobIcon, label: servicesPageLabel, sub: services.length ? `${services.length} on your site` : "Add what you offer", onClick: () => setView("services") },
           ...(showCatalog ? [{ icon: "tag" as JobIcon, label: catalogTileLabel, sub: catalogItemCount ? `${catalogItemCount} ${catalogItemCount === 1 ? "product" : "products"}` : "Add what you sell", onClick: () => setView("catalog") }] : []),
         ]),
-    { icon: "grid", label: "Gallery", sub: galleryPhotos.length || stockImages.length ? [galleryPhotos.length ? `${galleryPhotos.length} of your photos` : "", stockImages.length ? `${stockImages.length} samples` : ""].filter(Boolean).join(" · ") : "No photos yet", onClick: () => setView("photos") },
+    { icon: "grid", label: "Gallery", sub: [galleryPhotos.length ? `${galleryPhotos.length} of your photos` : "None of your photos yet", showingExamples ? "showing Found's examples" : ""].filter(Boolean).join(" · "), onClick: () => setView("photos") },
     { icon: "phone", label: "Contact", sub: contactSummary || "How customers reach you", onClick: () => setView("contact") },
   ]
   const settingsJobs: { icon: JobIcon; label: string; sub: string; onClick: () => void }[] = [
@@ -1783,15 +1788,20 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         return <PagePreview photoUrl={cover?.url} posterUrl={cover?.poster_url} photoId={cover?.id} title="Gallery" sub={galleryPhotos.length ? `${galleryPhotos.length} photo${galleryPhotos.length === 1 ? "" : "s"} on your site` : "No photos yet"} href={`${publicSiteOrigin}/gallery`} onPhoto={() => setPhotoPickerSlot("gallery_hero")} />
       })()}
       <div id="site-photos" style={{ padding: "16px 20px 0" }}>
+        {galleryEligible.length > 0 && (
+          <p style={{ margin: "0 0 12px", ...TYPE.subhead, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.45 }}>
+            You have <strong style={{ color: "white" }}>{galleryEligible.length} photo{galleryEligible.length === 1 ? "" : "s"}</strong> you took that {galleryEligible.length === 1 ? "isn't" : "aren't"} on your website yet.
+          </p>
+        )}
         <button onClick={() => { setPickedForGallery([]); setView("galleryPicker") }} style={{ width: "100%", minHeight: 50, borderRadius: 14, border: "none", backgroundColor: GREEN, color: BLACK, fontSize: 16, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer" }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={BLACK} strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          Add photos
+          {galleryEligible.length > 0 ? "Choose photos" : "Add photos"}
         </button>
 
-        <div style={{ marginTop: 24 }}><PageSectionLabel>{`Your photos · ${galleryPhotos.length}`}</PageSectionLabel></div>
+        <div style={{ marginTop: 24 }}><PageSectionLabel>{`Your photos on the website · ${galleryPhotos.length}`}</PageSectionLabel></div>
         {galleryPhotos.length === 0 ? (
           <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.5 }}>
-            {photos.length === 0 ? "Take photos with the FoundCo camera, then add them here." : "None yet. Tap Add photos to show your own work."}
+            {photos.length === 0 ? "Take photos with the FoundCo camera, then add them here." : "None yet. Tap Choose photos to show your own work."}
           </p>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4 }}>
@@ -1807,18 +1817,18 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           </div>
         )}
 
-        {stockImages.length > 0 && (
+        {showingExamples && (
           <>
-            <div style={{ marginTop: 24 }}><PageSectionLabel>{`Sample photos · ${stockImages.length}`}</PageSectionLabel></div>
+            <div style={{ marginTop: 24 }}><PageSectionLabel>{`Example pictures from Found · ${stockImages.length}`}</PageSectionLabel></div>
             <p style={{ margin: "-2px 0 10px", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.5 }}>
-              These fill your gallery until you add your own. Remove any that don&apos;t fit your business.
+              Found put these here so your Gallery isn&apos;t empty. They&apos;re not your photos. Once 3 of your own photos are on your Gallery, these go away by themselves.
             </p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4 }}>
               {stockImages.map((url, i) => (
                 <div key={i} style={{ position: "relative", borderRadius: 10, overflow: "hidden", aspectRatio: "1" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.85 }} />
-                  <span style={{ position: "absolute", left: 6, bottom: 6, padding: "2px 7px", borderRadius: 6, backgroundColor: "rgba(0,0,0,0.6)", color: "white", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>SAMPLE</span>
+                  <span style={{ position: "absolute", left: 6, bottom: 6, padding: "2px 7px", borderRadius: 6, backgroundColor: "rgba(0,0,0,0.6)", color: "white", fontSize: 10, fontWeight: 700, letterSpacing: "0.04em" }}>EXAMPLE</span>
                   <button
                     onClick={() => {
                       const previous = stockImages
@@ -1834,7 +1844,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
                         }
                       })
                     }}
-                    aria-label="Remove this sample photo"
+                    aria-label="Remove this example picture"
                     style={{ position: "absolute", top: 6, right: 6, width: 30, height: 30, borderRadius: "50%", backgroundColor: "rgba(0,0,0,0.62)", border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
                   >
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -1858,15 +1868,15 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
       {view === "galleryPicker" && (
       <>
-      <BackHeader label="Add photos" onBack={() => setView("photos")} />
+      <BackHeader label="Choose photos" onBack={() => setView("photos")} />
       <div style={{ padding: "16px 20px 0" }}>
         {galleryEligible.length === 0 ? (
           <p style={{ margin: "8px 0 0", ...TYPE.subhead, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.5 }}>
-            {photos.length === 0 ? "No photos yet. Take some with the FoundCo camera and they'll show up here." : "All your photos are already on your gallery."}
+            {photos.length === 0 ? "No photos yet. Take some with the FoundCo camera and they'll show up here." : galleryPhotos.length ? "All your photos are already on your website." : "Your photos are all inside Jobs. Photos in a Job show on your website through that Job."}
           </p>
         ) : (
           <>
-            <p style={{ margin: "0 0 12px", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.5 }}>Tap as many as you like. Photos already used on other pages can go here too.</p>
+            <p style={{ margin: "0 0 12px", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, lineHeight: 1.5 }}>{galleryPhotos.length < OWN_GALLERY_GOAL ? `Tap the photos of your work you want customers to see. Pick at least ${OWN_GALLERY_GOAL - galleryPhotos.length} and the example pictures Found put on your Gallery go away.` : "Tap as many as you like. Newest photos are first."}</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4 }}>
               {galleryEligible.map(p => {
                 const selected = pickedForGallery.includes(p.id)
@@ -1887,7 +1897,7 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
               onClick={() => { pickedForGallery.forEach(id => handleToggleGallery(id, true)); setPickedForGallery([]); setView("photos") }}
               style={{ position: "sticky", bottom: "calc(var(--found-dock-h, 84px) + 12px)", width: "100%", minHeight: 50, marginTop: 16, borderRadius: 14, border: "none", backgroundColor: pickedForGallery.length ? GREEN : "#22302A", color: pickedForGallery.length ? BLACK : "rgba(255,255,255,0.45)", fontSize: 16, fontWeight: 700, cursor: pickedForGallery.length ? "pointer" : "default" }}
             >
-              {pickedForGallery.length ? `Add ${pickedForGallery.length} photo${pickedForGallery.length === 1 ? "" : "s"} to Gallery` : "Select photos"}
+              {pickedForGallery.length ? `Put ${pickedForGallery.length} photo${pickedForGallery.length === 1 ? "" : "s"} on my website` : "Tap photos to choose"}
             </button>
           </>
         )}
