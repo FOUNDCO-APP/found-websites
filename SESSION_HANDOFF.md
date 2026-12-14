@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Face ID / Touch ID sign-in in the FoundCo app (approved by Shawn)
+
+- Shawn's order for today: 1) Face ID / Touch ID sign-in, 2) new-lead push notifications, 3) time and place on job photos.
+- Built (website only, no app build: the Face ID plugin has been in the app since Dec 11): `src/lib/nativeBiometric.ts`, `login/page.tsx`.
+  1. After a normal password sign-in in the app, Found asks once: "Sign in with Face ID next time?" (Use Face ID / Not now). "Not now" is remembered for that email on this phone.
+  2. The email and password are saved in the iPhone Keychain, locked so only Face ID / Touch ID can read them. Found's server never stores anything new.
+  3. Next time the app opens the sign-in screen, Face ID runs by itself; a "Sign in with Face ID" button sits above the email form too. Touch ID phones get Touch ID wording.
+  4. If the password was changed, the saved login is cleared and the owner is asked to sign in with the new password (Face ID can be turned on again then).
+- Website and PWA unchanged (no plugin there). Signing in with a code or reset does not offer Face ID yet.
+- Not viewed on an iPhone.
+- Shawn's test: in the FoundCo app, sign out, sign in with email + password, tap Use Face ID; sign out again: Face ID should pop up right away and sign you in.
+
 ## December 14 — Top photo is the one place to change a page's photo (approved by Shawn)
 
 - Shawn: on Gallery, the "Gallery header photo" row did the same thing as the camera on the top photo. He wants owners to learn the top photo like a Facebook cover photo.

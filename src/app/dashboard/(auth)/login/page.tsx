@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import FoundWordmark from "@/components/FoundWordmark"
+import { biometricKind, declinedFor, forgetSavedLogin, hasSavedLogin, readSavedLogin, rememberDeclined, saveLogin, type BiometricKind } from "@/lib/nativeBiometric"
 
 const GREEN = "#32D074"
 const BLACK = "#080A09"
@@ -61,7 +62,7 @@ async function postJson(url: string, body: unknown) {
   })
   let data: { ok?: boolean; error?: unknown } = {}
   try { data = await res.json() } catch {}
-  return { ok: res.ok && data?.ok === true, error: typeof data?.error === "string" ? data.error : "" }
+  return { ok: res.ok && data?.ok === true, status: res.status, error: typeof data?.error === "string" ? data.error : "" }
 }
 
 function LoginForm() {
@@ -76,6 +77,60 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
   const codeInput = useRef<HTMLInputElement>(null)
   const searchParams = useSearchParams()
+  // Face ID / Touch ID (FoundCo iPhone app only)
+  const [bioKind, setBioKind] = useState<BiometricKind | null>(null)
+  const [bioSaved, setBioSaved] = useState(false)
+  const [offerSave, setOfferSave] = useState<{ email: string; password: string } | null>(null)
+  const autoPrompted = useRef(false)
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      const kind = await biometricKind()
+      if (cancelled || !kind) return
+      const saved = await hasSavedLogin()
+      if (cancelled) return
+      setBioKind(kind)
+      setBioSaved(saved)
+      // Opening the app: go straight to Face ID once, like a banking app.
+      if (saved && !autoPrompted.current && !searchParams.get("error")) {
+        autoPrompted.current = true
+        void signInWithBiometric()
+      }
+    })()
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  async function signInWithBiometric() {
+    setError("")
+    setLoading(true)
+    const saved = await readSavedLogin()
+    if (!saved) { setLoading(false); return } // cancelled
+    try {
+      const result = await postJson("/api/auth/login", { email: saved.email, password: saved.password })
+      if (result.ok) { window.location.href = "/select"; return }
+      if (result.status === 400 || result.status === 401) {
+        await forgetSavedLogin()
+        setBioSaved(false)
+        setEmail(saved.email)
+        setError(`Your password has changed. Sign in with the new one to turn ${bioKind ?? "Face ID"} back on.`)
+      } else {
+        setError(result.error || "Sign-in failed. Please try again.")
+      }
+    } catch {
+      setError("Couldn't connect. Please try again.")
+    }
+    setLoading(false)
+  }
+
+  async function finishOffer(accept: boolean) {
+    if (!offerSave) return
+    setLoading(true)
+    if (accept) await saveLogin(offerSave.email, offerSave.password)
+    else rememberDeclined(offerSave.email)
+    window.location.href = "/select"
+  }
 
   useEffect(() => {
     const e = searchParams.get("error")
@@ -106,7 +161,11 @@ function LoginForm() {
     try {
       const result = await postJson("/api/auth/login", { email: email.trim(), password })
       if (!result.ok) setError(result.error || "Sign-in failed. Please try again.")
-      else window.location.href = "/select"
+      else if (bioKind && !bioSaved && !declinedFor(email)) {
+        // Signed in: offer Face ID for next time before going in.
+        setOfferSave({ email: email.trim(), password })
+        return
+      } else window.location.href = "/select"
     } catch {
       setError("Couldn't connect. Please try again.")
     } finally {
@@ -193,7 +252,26 @@ function LoginForm() {
         <FoundWordmark height={20} color="white" />
       </div>
 
-      {codeSent ? (
+      {offerSave && bioKind ? (
+        // ── Offer Face ID / Touch ID for next time ───────────────────────
+        <div>
+          <div style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: "rgba(50,208,116,0.12)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 22 }}>
+            <BiometricGlyph kind={bioKind} size={34} />
+          </div>
+          <h1 style={{ margin: "0 0 12px", fontSize: 30, fontWeight: 300, color: "white", letterSpacing: "-0.03em", lineHeight: 1.05 }}>
+            Sign in with {bioKind} next time?
+          </h1>
+          <p style={{ margin: "0 0 30px", fontSize: 15, color: "rgba(255,255,255,0.5)", lineHeight: 1.6 }}>
+            Your iPhone keeps your password locked. Only your {bioKind === "Touch ID" ? "fingerprint" : "face"} can open it, and Found never sees it.
+          </p>
+          <button type="button" disabled={loading} onClick={() => void finishOffer(true)} style={primaryButton(!loading)}>
+            Use {bioKind}
+          </button>
+          <div style={{ marginTop: 22, textAlign: "center" }}>
+            <button type="button" disabled={loading} onClick={() => void finishOffer(false)} style={quietButton}>Not now</button>
+          </div>
+        </div>
+      ) : codeSent ? (
         // ── Enter the code ────────────────────────────────────────────────
         <div>
           <p style={{ margin: "0 0 6px", fontSize: 10, fontWeight: 900, color: GREEN, letterSpacing: "0.22em", textTransform: "uppercase" }}>
@@ -263,6 +341,25 @@ function LoginForm() {
               </p>
             )}
           </div>
+
+          {mode === "password" && bioKind && bioSaved && (
+            <div style={{ marginBottom: 26 }}>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void signInWithBiometric()}
+                style={{ ...primaryButton(!loading), display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}
+              >
+                <BiometricGlyph kind={bioKind} size={20} color={loading ? "rgba(255,255,255,0.2)" : BLACK} />
+                {loading ? "Signing in…" : `Sign in with ${bioKind}`}
+              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 22 }}>
+                <span style={{ flex: 1, height: 1, backgroundColor: "rgba(255,255,255,0.1)" }} />
+                <span style={{ fontSize: 12, color: "rgba(255,255,255,0.3)" }}>or use your password</span>
+                <span style={{ flex: 1, height: 1, backgroundColor: "rgba(255,255,255,0.1)" }} />
+              </div>
+            </div>
+          )}
 
           <form onSubmit={mode === "password" ? handlePasswordLogin : sendCode}>
             <div style={{ marginBottom: 12 }}>
@@ -355,4 +452,12 @@ function LoginForm() {
       )}
     </div>
   )
+}
+
+function BiometricGlyph({ kind, size, color = "#32D074" }: { kind: BiometricKind; size: number; color?: string }) {
+  const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: color, strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true }
+  if (kind === "Touch ID") {
+    return <svg {...p}><path d="M12 11v3a6 6 0 0 1-1 3.5"/><path d="M8 11a4 4 0 0 1 8 0v1.5a10 10 0 0 1-.8 4"/><path d="M5 9.5a7.5 7.5 0 0 1 14 2.5v.5"/><path d="M17.3 5A9.5 9.5 0 0 0 4 7"/></svg>
+  }
+  return <svg {...p}><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9v1.5"/><path d="M15 9v1.5"/><path d="M12 9v4h-1"/><path d="M9.5 16a3.5 3.5 0 0 0 5 0"/></svg>
 }
