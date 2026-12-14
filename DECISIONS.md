@@ -1,5 +1,8 @@
 ## December 12, 2026 — FoundCo permanent prices and app-store payments (Approved)
 
+### [2026-12-14] Full-screen photo is native in the FoundCo app; Use on Page is a full-screen page
+Approved by Shawn after his build 115 recordings. In the app, a photo opened from the native grid uses a native full-screen viewer (grid visible behind on swipe down, flies back into its square, native video). The page keeps doing the actions. Use on Page follows the Dec 11 rule: a full-screen page with a back arrow, never a slide-up, everywhere (app, website, PWA). The pinch zooms the whole grid and crossfades between sizes; it never shows gaps.
+
 ## [2026-12-14] Photos grid is native in the FoundCo app
 Shawn approved using Apple's UICollectionView for the Photos grid in the iPhone app instead of polishing the web grid. Focus is the native app and Apple quality; the PWA is no longer the priority. Website keeps the web grid.
 

@@ -20,7 +20,14 @@ import WebKit
 /// hide()  removes the grid and gives the page back its normal look.
 /// reveal({ id })  scrolls the photo into view if needed; resolves { x, y, width, height }.
 /// setHidden({ id })  hides one square (while the viewer flies the photo out of it); null shows all.
-/// Events: photoTapped { id, x, y, width, height }, photoLongPressed { id }.
+/// openViewer({ items, index, actions, menu })  the native full-screen photo (FoundPhotoViewer.swift),
+///   growing out of the photo's square. items: [{ id, thumb, full, video, day, time, favorite,
+///   gallery, placeLabel, note }]; actions: bottom buttons; menu: [{ id, label, icon }] for •••.
+/// updateViewer({ items })  new hearts, notes or a deleted photo.
+/// suspendViewer({ suspended })  the page shows one of its own full-screen pages over it.
+/// closeViewer()  closes it right away.
+/// Events: photoTapped { id, x, y, width, height }, photoLongPressed { id },
+///   viewerAction { action, id }, viewerChanged { id }, viewerClosed { id }.
 @objc(FoundPhotoGridPlugin)
 public class FoundPhotoGridPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "FoundPhotoGridPlugin"
@@ -30,10 +37,15 @@ public class FoundPhotoGridPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setInteractive", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hide", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reveal", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setHidden", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "setHidden", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openViewer", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "updateViewer", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "suspendViewer", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "closeViewer", returnType: CAPPluginReturnPromise)
     ]
 
     private var grid: FoundPhotoGridView?
+    private var viewer: FoundPhotoViewerView?
     /// Shown by the page (Photos screen open).
     private var active = false
     /// Something of the page (the viewer, a sheet, a menu) sits over the grid's space.
@@ -118,8 +130,71 @@ public class FoundPhotoGridPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    @objc func openViewer(_ call: CAPPluginCall) {
+        let items = (call.options["items"] as? [[String: Any]] ?? []).map(ViewerItem.init(json:))
+        let index = call.getInt("index") ?? 0
+        let actions = call.options["actions"] as? [String] ?? []
+        let menu = (call.options["menu"] as? [[String: Any]] ?? []).compactMap(ViewerMenuEntry.init(json:))
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let web = self.hostWebView, !items.isEmpty else {
+                call.reject("The photo viewer isn't available.", "UNAVAILABLE")
+                return
+            }
+            self.viewer?.dismissImmediately()
+            let viewer = FoundPhotoViewerView(frame: web.bounds, items: items, index: index, actions: actions, menu: menu)
+            viewer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            viewer.sourceRect = { [weak self, weak viewer] id in
+                guard let self = self, let viewer = viewer, let grid = self.grid, self.active, !grid.isHidden,
+                      let rect = grid.reveal(id: id) else { return nil }
+                return grid.convert(rect, to: viewer)
+            }
+            viewer.sourceImage = { [weak self] id in self?.grid?.image(for: id) }
+            viewer.setSourceHidden = { [weak self] id in self?.grid?.hiddenId = id }
+            viewer.onAction = { [weak self] action, id in
+                self?.notifyListeners("viewerAction", data: ["action": action, "id": id])
+            }
+            viewer.onChange = { [weak self] id in
+                self?.notifyListeners("viewerChanged", data: ["id": id])
+            }
+            viewer.onClose = { [weak self, weak viewer] id in
+                guard let self = self else { return }
+                if self.viewer === viewer { self.viewer = nil }
+                self.notifyListeners("viewerClosed", data: ["id": id])
+            }
+            web.addSubview(viewer)
+            self.viewer = viewer
+            viewer.present()
+            call.resolve()
+        }
+    }
+
+    @objc func updateViewer(_ call: CAPPluginCall) {
+        let items = (call.options["items"] as? [[String: Any]] ?? []).map(ViewerItem.init(json:))
+        DispatchQueue.main.async { [weak self] in
+            self?.viewer?.update(items: items)
+            call.resolve()
+        }
+    }
+
+    @objc func suspendViewer(_ call: CAPPluginCall) {
+        let suspended = call.getBool("suspended") ?? false
+        DispatchQueue.main.async { [weak self] in
+            self?.viewer?.setSuspended(suspended)
+            call.resolve()
+        }
+    }
+
+    @objc func closeViewer(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            self?.viewer?.dismissImmediately()
+            call.resolve()
+        }
+    }
+
     /// Called when the page leaves Photos, reloads or navigates.
     func hideGrid() {
+        viewer?.dismissImmediately()
+        viewer = nil
         guard active else { return }
         active = false
         covered = false
@@ -194,6 +269,8 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
     /// The sizes, like the iPhone Photos app: pinch out for bigger squares, in for smaller.
     static let options: [Int] = [1, 2, 3, 4, 5, 7, 9, 13]
     private static let columnsKey = "found.photoGridColumns"
+    /// How many small previews load as soon as Photos opens, so pinching never shows empty squares.
+    private static let prefetchLimit = 150
 
     var onTap: ((String, CGRect) -> Void)?
     var onLongPress: ((String) -> Void)?
@@ -215,21 +292,24 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
     private let collectionView: UICollectionView
     private var sections: [GridSection] = []
 
-    // Pinch state.
-    private var pinchStartColumns: Double = 3
-    private var effectiveColumns: Double = 3
+    // Pinch, like the iPhone Photos app: the grid zooms as one picture under the fingers and
+    // fades into the next size when one is passed. It only ever zooms in past the screen
+    // edges, so the screen is always full: no gaps, no black.
+    private var pinchStart: Double = 3
+    /// How many columns the fingers ask for right now (fractional).
+    private var pinchValue: Double = 3
     private var anchor: (indexPath: IndexPath, fx: CGFloat, fy: CGFloat)?
-    private var fingerY: CGFloat = 0
-    private var settleLink: CADisplayLink?
-    private var settleFrom: Double = 0
-    private var settleTo: Double = 0
-    private var settleStart: CFTimeInterval = 0
-    private let settleDuration: CFTimeInterval = 0.34
+    /// Where the fingers are, in this view.
+    private var finger: CGPoint = .zero
+    /// The size that was on screen before the last one passed, fading out on top.
+    private var ghost: (view: UIView, columns: Int, scale: CGFloat, translation: CGPoint, finger: CGPoint)?
+    private let fadeDuration: TimeInterval = 0.16
+    private let settleDuration: TimeInterval = 0.32
 
     init(frame: CGRect, columns: Int?) {
         let saved = UserDefaults.standard.integer(forKey: FoundPhotoGridView.columnsKey)
         let start = [saved, columns ?? 0].first { FoundPhotoGridView.options.contains($0) } ?? 3
-        let zoom = ZoomGridLayout(columns: Double(start))
+        let zoom = ZoomGridLayout(columns: start)
         layout = zoom
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: zoom)
         super.init(frame: frame)
@@ -278,6 +358,33 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         } else {
             collectionView.reloadData()
         }
+        prefetch()
+    }
+
+    /// Loads the small previews ahead of time, so every square has its picture the moment
+    /// a pinch or a scroll shows it.
+    private func prefetch() {
+        var count = 0
+        for section in sections {
+            for item in section.items {
+                guard count < Self.prefetchLimit else { return }
+                count += 1
+                if let thumb = GridCell.thumbSource(item) {
+                    ImageLoader.shared.prefetch(thumb, maxPixels: ImageLoader.thumbPixels)
+                }
+            }
+        }
+    }
+
+    /// The picture currently showing for a photo (for the viewer to grow out of).
+    func image(for id: String) -> UIImage? {
+        for case let cell as GridCell in collectionView.visibleCells where cell.itemId == id {
+            if let image = cell.currentImage { return image }
+        }
+        guard let indexPath = indexPath(for: id) else { return nil }
+        let item = sections[indexPath.section].items[indexPath.item]
+        guard let thumb = GridCell.thumbSource(item) else { return nil }
+        return ImageLoader.shared.cached(ImageLoader.key(thumb, pixels: ImageLoader.thumbPixels))
     }
 
     /// Scrolls the photo into view when needed and returns its square (in this view).
@@ -326,8 +433,7 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
 
     private func configure(_ cell: GridCell, at indexPath: IndexPath) {
         let item = sections[indexPath.section].items[indexPath.item]
-        let side = layout.layoutAttributesForItem(at: indexPath)?.frame.width ?? 120
-        cell.configure(item, wantsFull: layout.settledColumns <= 2, side: side)
+        cell.configure(item, wantsFull: layout.columns <= 2)
         cell.contentView.alpha = item.id == hiddenId ? 0 : 1
     }
 
@@ -354,31 +460,46 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
     @objc private func handlePinch(_ pinch: UIPinchGestureRecognizer) {
         switch pinch.state {
         case .began:
-            stopSettle()
+            // Any settle still running ends where it is.
+            collectionView.layer.removeAllAnimations()
+            collectionView.transform = .identity
+            removeGhost()
             // Stop any scroll in progress so only the pinch moves the grid.
             collectionView.panGestureRecognizer.isEnabled = false
             collectionView.panGestureRecognizer.isEnabled = true
             collectionView.setContentOffset(collectionView.contentOffset, animated: false)
-            pinchStartColumns = layout.effectiveColumns
-            effectiveColumns = pinchStartColumns
-            let point = pinch.location(in: collectionView)
-            fingerY = point.y - collectionView.contentOffset.y
-            anchor = anchorAt(point)
+            pinchStart = Double(layout.columns)
+            pinchValue = pinchStart
+            finger = pinch.location(in: self)
+            anchor = anchorAt(pinch.location(in: collectionView))
         case .changed:
-            let point = pinch.location(in: collectionView)
-            fingerY = point.y - collectionView.contentOffset.y
+            guard anchor != nil else { return }
+            finger = pinch.location(in: self)
             let lo = Double(Self.options.first!), hi = Double(Self.options.last!)
-            var value = pinchStartColumns / max(Double(pinch.scale), 0.01)
+            var value = pinchStart / max(Double(pinch.scale), 0.01)
             // A soft stop past the biggest and smallest sizes.
             if value < lo { value = lo - (lo - value) * 0.15 }
             if value > hi { value = hi + (value - hi) * 0.15 }
-            effectiveColumns = value
-            apply(columns: min(max(value, lo), hi))
+            pinchValue = value
+            let shown = Self.columnsToShow(for: value, current: layout.columns)
+            if shown != layout.columns { switchLayout(to: shown, fade: fadeDuration) }
+            applyZoom()
         case .ended, .cancelled, .failed:
+            guard anchor != nil else { return }
             settle()
         default:
             break
         }
+    }
+
+    /// The size to lay out while the fingers ask for `value` columns: the one with at least
+    /// that many columns (so it only ever zooms in and fills the screen). A small margin
+    /// stops it flicking back and forth on the line between two sizes.
+    private static func columnsToShow(for value: Double, current: Int) -> Int {
+        var columns = current
+        while value > Double(columns), let next = options.first(where: { $0 > columns }) { columns = next }
+        while let previous = options.last(where: { $0 < columns }), value < Double(previous) * 0.97 { columns = previous }
+        return columns
     }
 
     // A pinch can start while one finger is already scrolling; scrolling then stops.
@@ -401,74 +522,142 @@ final class FoundPhotoGridView: UIView, UICollectionViewDataSource, UICollection
         return dx * dx + dy * dy
     }
 
-    /// Lays the grid out at a fractional size (every square glides between the two nearest
-    /// sizes) and keeps the photo under the fingers in the same place.
-    private func apply(columns: Double) {
+    /// The anchor photo's point under the fingers, in the grid's own (unzoomed) coordinates.
+    private func anchorContentPoint() -> CGPoint? {
+        guard let anchor = anchor, let frame = layout.layoutAttributesForItem(at: anchor.indexPath)?.frame else { return nil }
+        return CGPoint(x: frame.minX + anchor.fx * frame.width, y: frame.minY + anchor.fy * frame.height)
+    }
+
+    /// A zoom (about the grid's center) that puts `point` under `target` at `scale`.
+    /// With clamp, it never lets an edge of the grid come into view.
+    private func zoomTransform(mapping point: CGPoint, to target: CGPoint, scale: CGFloat, clamp: Bool) -> CGAffineTransform {
+        let size = collectionView.bounds.size
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        var tx = target.x - center.x - scale * (point.x - center.x)
+        var ty = target.y - center.y - scale * (point.y - center.y)
+        if clamp {
+            let mx = max(0, (scale - 1) * size.width / 2), my = max(0, (scale - 1) * size.height / 2)
+            tx = min(max(tx, -mx), mx)
+            ty = min(max(ty, -my), my)
+        }
+        return CGAffineTransform(translationX: tx, y: ty).scaledBy(x: scale, y: scale)
+    }
+
+    /// Zooms the grid to what the fingers ask for, keeping the photo under them in place.
+    private func applyZoom() {
+        guard let q = anchorContentPoint() else { return }
+        let size = collectionView.bounds.size
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let scale = CGFloat(Double(layout.columns) / pinchValue)
         UIView.performWithoutAnimation {
-            layout.effectiveColumns = columns
-            layout.invalidateLayout()
+            // Scroll so the photo needs as little sliding as possible, then zoom on the fingers.
+            let wantY = center.y + (finger.y - center.y) / scale
+            let maxY = max(0, collectionView.contentSize.height + bottomInset - size.height)
+            let offset = min(max(0, q.y - wantY), maxY)
+            collectionView.contentOffset = CGPoint(x: 0, y: offset)
             collectionView.layoutIfNeeded()
-            if let anchor = anchor, let frame = layout.layoutAttributesForItem(at: anchor.indexPath)?.frame {
-                let pointY = frame.minY + anchor.fy * frame.height
-                let maxY = max(0, collectionView.contentSize.height + bottomInset - collectionView.bounds.height)
-                let target = min(max(0, pointY - fingerY), maxY)
-                collectionView.contentOffset = CGPoint(x: 0, y: target)
-            }
-            // Cells keep their size up to date as they grow and shrink.
-            for indexPath in collectionView.indexPathsForVisibleItems {
-                (collectionView.cellForItem(at: indexPath) as? GridCell)?.updateSide(layout.layoutAttributesForItem(at: indexPath)?.frame.width ?? 0)
-            }
+            collectionView.transform = zoomTransform(mapping: CGPoint(x: q.x, y: q.y - offset), to: finger, scale: scale, clamp: true)
+            updateGhost(target: finger, value: pinchValue)
         }
     }
 
+    /// The ghost keeps following the fingers from wherever it was when it was made.
+    private func updateGhost(target: CGPoint, value: Double) {
+        guard let ghost = ghost else { return }
+        let size = collectionView.bounds.size
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let scale = CGFloat(Double(ghost.columns) / value)
+        let k = scale / ghost.scale
+        let tx = target.x - center.x + k * (center.x + ghost.translation.x - ghost.finger.x)
+        let ty = target.y - center.y + k * (center.y + ghost.translation.y - ghost.finger.y)
+        ghost.view.transform = CGAffineTransform(translationX: tx, y: ty).scaledBy(x: scale, y: scale)
+    }
+
+    /// Passing a size: a still picture of the old size fades out on top while the new size
+    /// takes over underneath, both following the fingers.
+    private func switchLayout(to columns: Int, fade: TimeInterval) {
+        removeGhost()
+        let size = collectionView.bounds.size
+        if let snapshot = collectionView.snapshotView(afterScreenUpdates: false) {
+            snapshot.isUserInteractionEnabled = false
+            snapshot.bounds = CGRect(origin: .zero, size: size)
+            snapshot.center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let current = collectionView.transform
+            snapshot.transform = current
+            insertSubview(snapshot, aboveSubview: collectionView)
+            ghost = (view: snapshot, columns: layout.columns, scale: current.a,
+                     translation: CGPoint(x: current.tx, y: current.ty), finger: finger)
+            UIView.animate(withDuration: fade, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+                snapshot.alpha = 0
+            } completion: { [weak self, weak snapshot] _ in
+                if let self = self, self.ghost?.view === snapshot { self.ghost = nil }
+                snapshot?.removeFromSuperview()
+            }
+        }
+        UIView.performWithoutAnimation {
+            layout.columns = columns
+            collectionView.layoutIfNeeded()
+        }
+    }
+
+    private func removeGhost() {
+        ghost?.view.layer.removeAllAnimations()
+        ghost?.view.removeFromSuperview()
+        ghost = nil
+    }
+
+    /// Letting go: settle on whichever size is closest (by square size, what the eye sees).
     private func settle() {
-        // Settle on whichever size is closest, by square size (what the eye sees).
-        let current = min(max(effectiveColumns, Double(Self.options.first!)), Double(Self.options.last!))
-        let target = Self.options.min { abs(1 / Double($0) - 1 / current) < abs(1 / Double($1) - 1 / current) } ?? 3
-        settleFrom = layout.effectiveColumns
-        settleTo = Double(target)
-        settleStart = CACurrentMediaTime()
-        let link = CADisplayLink(target: self, selector: #selector(settleStep))
-        if #available(iOS 15.0, *) {
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        let value = min(max(pinchValue, Double(Self.options.first!)), Double(Self.options.last!))
+        let target = Self.options.min { abs(1 / Double($0) - 1 / value) < abs(1 / Double($1) - 1 / value) } ?? 3
+        if target != layout.columns {
+            switchLayout(to: target, fade: settleDuration * 0.8)
+            applyZoom()
         }
-        link.add(to: .main, forMode: .common)
-        settleLink = link
+        guard let q = anchorContentPoint() else {
+            collectionView.transform = .identity
+            finishSettle()
+            return
+        }
+        // Where the photo ends up with the grid back at its normal size.
+        let size = collectionView.bounds.size
+        let maxY = max(0, collectionView.contentSize.height + bottomInset - size.height)
+        let current = collectionView.contentOffset.y
+        let final = min(max(0, q.y - finger.y), maxY)
+        // Scroll there now, and move the zoom by the same amount so nothing jumps.
+        let transform = collectionView.transform
+        let scale = transform.a
+        UIView.performWithoutAnimation {
+            collectionView.contentOffset = CGPoint(x: 0, y: final)
+            collectionView.layoutIfNeeded()
+            collectionView.transform = CGAffineTransform(translationX: transform.tx, y: transform.ty + scale * (final - current)).scaledBy(x: scale, y: scale)
+        }
+        let landing = CGPoint(x: q.x, y: q.y - final)
+        UIView.animate(withDuration: settleDuration, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+            self.collectionView.transform = .identity
+            self.updateGhost(target: landing, value: Double(target))
+        } completion: { [weak self] _ in
+            self?.finishSettle()
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.5)
     }
 
-    @objc private func settleStep() {
-        let t = min(1, (CACurrentMediaTime() - settleStart) / settleDuration)
-        // Ease out like a spring with no overshoot.
-        let eased = 1 - pow(1 - t, 3)
-        // Interpolate in square size, so it eases evenly.
-        let inverse = (1 / settleFrom) + ((1 / settleTo) - (1 / settleFrom)) * eased
-        apply(columns: 1 / inverse)
-        if t >= 1 {
-            stopSettle()
-            layout.settledColumns = Int(settleTo.rounded())
-            UserDefaults.standard.set(layout.settledColumns, forKey: Self.columnsKey)
-            anchor = nil
-            // Sharper pictures when the squares are big.
-            for indexPath in collectionView.indexPathsForVisibleItems {
-                if let cell = collectionView.cellForItem(at: indexPath) as? GridCell { configure(cell, at: indexPath) }
-            }
+    private func finishSettle() {
+        anchor = nil
+        UserDefaults.standard.set(layout.columns, forKey: Self.columnsKey)
+        // Sharper pictures when the squares are big.
+        for indexPath in collectionView.indexPathsForVisibleItems {
+            if let cell = collectionView.cellForItem(at: indexPath) as? GridCell { configure(cell, at: indexPath) }
         }
-    }
-
-    private func stopSettle() {
-        settleLink?.invalidate()
-        settleLink = nil
     }
 }
 
 // MARK: - Layout
 
-/// A grid whose size can sit between two sizes: each square's position and size is blended
-/// between the two nearest sizes, so a pinch glides every square to its new spot.
+/// A plain square grid: `columns` across, 2pt gaps, a header line per section.
 final class ZoomGridLayout: UICollectionViewLayout {
     var sections: [(hasHeader: Bool, count: Int)] = [] { didSet { invalidateLayout() } }
-    var effectiveColumns: Double
-    var settledColumns: Int
+    var columns: Int { didSet { if columns != oldValue { invalidateLayout() } } }
 
     private let gap: CGFloat = 2
     private let headerHeight: CGFloat = 34
@@ -479,15 +668,18 @@ final class ZoomGridLayout: UICollectionViewLayout {
     private var height: CGFloat = 0
     private var cachedWidth: CGFloat = 0
 
-    init(columns: Double) {
-        effectiveColumns = columns
-        settledColumns = Int(columns)
+    init(columns: Int) {
+        self.columns = columns
         super.init()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    private func frames(columns: Int, width: CGFloat) -> (cells: [[CGRect]], headers: [CGRect?], height: CGFloat) {
+    override func prepare() {
+        super.prepare()
+        guard let collectionView = collectionView else { return }
+        let width = collectionView.bounds.width
+        cachedWidth = width
         let c = CGFloat(columns)
         let side = (width - gap * (c - 1)) / c
         var y: CGFloat = 0
@@ -511,37 +703,9 @@ final class ZoomGridLayout: UICollectionViewLayout {
             let lines = (section.count + columns - 1) / columns
             y += lines > 0 ? CGFloat(lines) * (side + gap) : 0
         }
-        return (cells, headers, y)
-    }
-
-    override func prepare() {
-        super.prepare()
-        guard let collectionView = collectionView else { return }
-        let width = collectionView.bounds.width
-        cachedWidth = width
-        let options = FoundPhotoGridView.options
-        let value = effectiveColumns
-        // The two sizes on either side, and how far between them (by square size).
-        var lower = options.first!, upper = options.first!
-        for option in options where Double(option) <= value { lower = option }
-        upper = options.first { Double($0) >= value } ?? options.last!
-        let a = frames(columns: lower, width: width)
-        if lower == upper {
-            cellFrames = a.cells; headerFrames = a.headers; height = a.height
-            return
-        }
-        let b = frames(columns: upper, width: width)
-        let t = CGFloat((1 / Double(lower) - 1 / value) / (1 / Double(lower) - 1 / Double(upper)))
-        func mix(_ p: CGRect, _ q: CGRect) -> CGRect {
-            CGRect(x: p.minX + (q.minX - p.minX) * t, y: p.minY + (q.minY - p.minY) * t,
-                   width: p.width + (q.width - p.width) * t, height: p.height + (q.height - p.height) * t)
-        }
-        cellFrames = zip(a.cells, b.cells).map { pair in zip(pair.0, pair.1).map { mix($0.0, $0.1) } }
-        headerFrames = zip(a.headers, b.headers).map { (p, q) -> CGRect? in
-            guard let p = p, let q = q else { return nil }
-            return mix(p, q)
-        }
-        height = a.height + (b.height - a.height) * t
+        cellFrames = cells
+        headerFrames = headers
+        height = y
     }
 
     override var collectionViewContentSize: CGSize {
@@ -620,8 +784,16 @@ final class GridCell: UICollectionViewCell {
     private var item: GridItem?
     private var loadedKey: String?
     private var task: ImageLoader.LoadTask?
-    private var side: CGFloat = 0
     private var wantsFull = false
+
+    var currentImage: UIImage? { imageView.image }
+
+    /// The small preview every square shows first (also what the viewer grows out of).
+    static func thumbSource(_ item: GridItem) -> ImageLoader.Source? {
+        if let path = item.localPath { return .file(URL(fileURLWithPath: path), isVideo: item.isVideo) }
+        if let thumb = item.thumb { return .remote(thumb) }
+        return nil
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -660,55 +832,58 @@ final class GridCell: UICollectionViewCell {
         task?.cancel()
         task = nil
         imageView.image = nil
+        imageView.alpha = 1
         loadedKey = nil
         itemId = nil
         item = nil
         contentView.alpha = 1
     }
 
-    func configure(_ item: GridItem, wantsFull: Bool, side: CGFloat) {
+    func configure(_ item: GridItem, wantsFull: Bool) {
         let changedItem = item.id != itemId
         self.item = item
         itemId = item.id
         self.wantsFull = wantsFull
-        self.side = side
-        if changedItem { imageView.image = nil; loadedKey = nil }
+        if changedItem {
+            task?.cancel()
+            imageView.image = nil
+            imageView.alpha = 1
+            loadedKey = nil
+        }
         setNeedsLayout()
         load()
     }
 
-    func updateSide(_ newSide: CGFloat) {
-        side = newSide
-        setNeedsLayout()
-    }
-
     private func load() {
         guard let item = item else { return }
+        let thumb = Self.thumbSource(item)
         let source: ImageLoader.Source?
-        if let path = item.localPath {
-            source = .file(URL(fileURLWithPath: path), isVideo: item.isVideo)
-        } else if wantsFull, !item.isVideo, let full = item.full {
+        let pixels: CGFloat
+        if wantsFull, item.localPath == nil, !item.isVideo, let full = item.full {
+            // Big squares (1 or 2 across) show the full picture.
             source = .remote(full)
-        } else if let thumb = item.thumb {
-            source = .remote(thumb)
+            pixels = ImageLoader.fullPixels
         } else {
-            source = nil
+            source = thumb
+            pixels = ImageLoader.thumbPixels
         }
         guard let source = source else { return }
-        let pixels = max(side, 120) * max(traitCollection.displayScale, 2)
-        // Load at the size it shows, rounded up, so pinching doesn't reload every frame.
-        let bucket: CGFloat = pixels <= 360 ? 360 : pixels <= 720 ? 720 : 1600
-        let key = "\(source.key)#\(Int(bucket))"
+        let key = ImageLoader.key(source, pixels: pixels)
         guard key != loadedKey else { return }
         task?.cancel()
-        let id = item.id
-        // Keep the smaller picture on screen while the sharper one arrives.
         if let cached = ImageLoader.shared.cached(key) {
             imageView.image = cached
             loadedKey = key
             return
         }
-        task = ImageLoader.shared.load(source, maxPixels: bucket, key: key) { [weak self] image in
+        // Show the small preview right away (it's usually loaded already) while the right
+        // picture arrives, so a square is never empty.
+        if imageView.image == nil, let thumb = thumb,
+           let preview = ImageLoader.shared.cached(ImageLoader.key(thumb, pixels: ImageLoader.thumbPixels)) {
+            imageView.image = preview
+        }
+        let id = item.id
+        task = ImageLoader.shared.load(source, maxPixels: pixels, key: key) { [weak self] image in
             guard let self = self, self.itemId == id, let image = image else { return }
             let first = self.imageView.image == nil
             self.imageView.image = image
@@ -745,12 +920,19 @@ final class ImageLoader {
         func cancel() { cancelled = true; dataTask?.cancel() }
     }
 
+    /// Small previews (the server makes them 480px wide) and full pictures.
+    static let thumbPixels: CGFloat = 400
+    static let fullPixels: CGFloat = 2400
+
+    static func key(_ source: Source, pixels: CGFloat) -> String { "\(source.key)#\(Int(pixels))" }
+
     private let cache = NSCache<NSString, UIImage>()
+    private var prefetching = Set<String>()
     private let session: URLSession
     private let decodeQueue = DispatchQueue(label: "app.foundco.grid-decode", qos: .userInitiated, attributes: .concurrent)
 
     private init() {
-        cache.totalCostLimit = 160 * 1024 * 1024
+        cache.totalCostLimit = 200 * 1024 * 1024
         let config = URLSessionConfiguration.default
         config.urlCache = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 400 * 1024 * 1024, directory: nil)
         config.requestCachePolicy = .returnCacheDataElseLoad
@@ -759,6 +941,16 @@ final class ImageLoader {
     }
 
     func cached(_ key: String) -> UIImage? { cache.object(forKey: key as NSString) }
+
+    /// Loads a picture into memory ahead of time (main thread).
+    func prefetch(_ source: Source, maxPixels: CGFloat) {
+        let key = Self.key(source, pixels: maxPixels)
+        guard cached(key) == nil, !prefetching.contains(key) else { return }
+        prefetching.insert(key)
+        _ = load(source, maxPixels: maxPixels, key: key) { [weak self] _ in
+            self?.prefetching.remove(key)
+        }
+    }
 
     func load(_ source: Source, maxPixels: CGFloat, key: String, completion: @escaping (UIImage?) -> Void) -> LoadTask {
         let task = LoadTask()

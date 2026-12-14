@@ -13,8 +13,8 @@ import {
 
 // Leaves the space under the Photos tabs open and shows Apple's own photo grid there
 // (FoundCo iPhone app only). The header, tabs and bottom bar stay part of the page. When the
-// page opens something over that space (the full-screen viewer, sheets, menus) the grid
-// steps aside. If the grid can't start, onUnavailable switches back to the web grid.
+// page opens something over that space (its own full-screen pages, menus) the grid steps
+// aside. Tapping a photo opens Apple's full-screen photo (the page calls openNativeViewer). If the grid can't start, onUnavailable switches back to the web grid.
 export default function NativePhotoGridHost({ sections, onTap, onLongPress, onUnavailable }: {
   sections: NativeGridSection[]
   onTap: (id: string) => void
@@ -106,18 +106,12 @@ export default function NativePhotoGridHost({ sections, onTap, onLongPress, onUn
         .then(() => scheduleCheck())
         .catch(() => { if (!disposed) onUnavailableRef.current?.() })
     })
-    let tapTimer: ReturnType<typeof setTimeout> | null = null
 
     const handles: Array<Promise<{ remove: () => Promise<void> }>> = [
       onNativeGridTap(data => {
         rememberNativeGridRect(data.id, data)
-        // The viewer opens over the grid; step the grid aside right away so it never
-        // covers the photo growing out of its square. Re-check shortly in case nothing opened.
-        interactive = false
-        void setNativeGridInteractive(false).catch(() => {})
+        // Opens Apple's full-screen photo over the grid (the page decides).
         onTapRef.current(data.id)
-        if (tapTimer) clearTimeout(tapTimer)
-        tapTimer = setTimeout(scheduleCheck, 450)
       }),
       onNativeGridLongPress(data => onLongPressRef.current?.(data.id)),
     ]
@@ -125,7 +119,6 @@ export default function NativePhotoGridHost({ sections, onTap, onLongPress, onUn
     return () => {
       disposed = true
       cancelAnimationFrame(first)
-      if (tapTimer) clearTimeout(tapTimer)
       if (pending) cancelAnimationFrame(pending)
       observer.disconnect()
       document.removeEventListener("transitionend", scheduleCheck, true)

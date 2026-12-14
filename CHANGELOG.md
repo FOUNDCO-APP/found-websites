@@ -2,6 +2,14 @@
 
 - Swipe between photos follows the thumb; swipe down flies the photo back into its grid square (and opening grows out of it); pinch glides through 1/2/3/4/5/7 across; iPhone-size top buttons. Not viewed on an iPhone.
 
+
+## December 14, 2026 - Native pinch, native full-screen photo, Use on Page full screen
+
+- `FoundPhotoGrid.swift`: pinch now zooms the grid as one piece and crossfades into the next column count (no per-photo blending, no gaps); settles to the nearest size; previews prefetched (150) and shown instantly as placeholders; layout simplified to whole column counts.
+- `FoundPhotoViewer.swift` (new, added to the Xcode project): native full-screen photo with open/close hero animation from the grid square, paging, zoom, swipe-down dismiss over the grid, native video controls, native ••• menu. Plugin methods openViewer/updateViewer/suspendViewer/closeViewer; events viewerAction/viewerChanged/viewerClosed.
+- Photos page: native grid taps open the native viewer; actions run in the page; the viewer is suspended while Use on Page, delete confirm, note or move pages are open. New full-screen Note and Move pages. Use on Page converted from a slide-up to a full-screen page (zIndex above the web viewer, fixing it opening behind).
+- Verified: TypeScript and production build. Swift not compiled here. Not viewed on an iPhone.
+
 ## December 14, 2026 - Native photo grid in the FoundCo app
 - New `FoundPhotoGrid` Capacitor plugin: UICollectionView grid with blended pinch layout, image cache, long press, scroll-to-top; `FoundWebView` passes touches in the open space to it.
 - Photos page uses it in the app for All Photos/Gallery (not Select mode); viewer opens from and returns to native squares.

@@ -9,7 +9,9 @@
 - [ ] Send the same instructions to the Android conversation once the iPhone side is confirmed.
 - [x] Photos grid like iPhone Photos: server previews for all businesses, pinch to resize, actions inside the photo.
 - [x] Apple's native photo grid in the FoundCo app (Dec 14, needs app build and iPhone test).
+- [x] Native pinch without black + native full-screen photo + Use on Page full screen (Dec 14, needs app build; Shawn to test).
 - [ ] Native grid, second pass: Select mode, Projects/job photos, pull to refresh (after Shawn confirms the first pass).
+- [ ] Remaining slide-ups on Photos (web viewer's Move sheet, Upgrade sheet) to full-screen pages per the Dec 11 rule.
 - [ ] Delete a photo's preview / video's still picture when it is deleted.
 - [ ] Decide limits for what a business that is not activated can use.
 
