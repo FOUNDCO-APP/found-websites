@@ -2,6 +2,10 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 14, 2026 - Page top photo as the only photo control
+
+- Removed duplicate page-photo rows (Home main, About, Contact, Services, Gallery header) in Edit My Site; the top photo's camera button is now a labeled "Change photo" / "Add photo" pill. Home's Bottom photo row kept.
+
 ## December 14, 2026 - Gallery photo picker polish
 
 - Select all / My favorites / Clear, date groups, favorite and video marks, tap animation with app vibration; adding several photos shows one confirmation instead of one per photo.
