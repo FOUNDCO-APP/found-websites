@@ -1,4 +1,11 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Pinch: back to build 116, blend follows the fingers (Shawn's recording of build 117)
+
+- Shawn: build 117 (squares sliding) felt worse than 116. His recording compared ours with Apple Photos: in ours the squares flew apart with black between them; Apple zooms the whole screen toward the fingers and, mid-pinch, shows the two sizes blended, with the blend following the fingers.
+- Fix (`FoundPhotoGrid.swift`): the slide from build 117 is removed; back to build 116 (whole grid zooms toward the fingers). The change from 116: the fade between two sizes no longer runs on a 0.16 s timer; it follows the pinch (fully faded after 30% more pinch; pause and it holds, pinch back and it returns). Letting go finishes the blend. Also fixed: a settle finishing late could cancel a new pinch.
+- Apple doesn't publish the Photos grid itself; this is built from the public pieces (UICollectionView, transforms, snapshots).
+- Needs a new app build after merge. Swift not compiled here. Not viewed on an iPhone.
+
 ## December 14 — Pinch glides like Apple Photos (Shawn's recording of build 116)
 
 - Shawn: everything works; the pinch still felt a little jerky. In his recording, each time the grid passed a size, a still copy of the old arrangement faded over the new one, so two grids showed at once for a moment.
