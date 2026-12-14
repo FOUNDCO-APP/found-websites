@@ -1539,7 +1539,6 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         {renderJobList([
           { icon: "pencil", label: "Headline", sub: String(config.hero_title || "Add a headline"), onClick: () => startEdit("hero_title", String(config.hero_title ?? "")) },
           { icon: "pencil", label: "Line under the headline", sub: String(config.hero_subtitle || "Add the short line customers read first"), onClick: () => startEdit("hero_subtitle", String(config.hero_subtitle ?? "")) },
-          { icon: "photo", label: "Main photo", sub: heroImage ? "The first thing customers see" : "Add a photo", onClick: () => setPhotoPickerSlot("hero") },
           { icon: "tag", label: "Main button", sub: mainButtonLabel, onClick: () => openSub("mainButton") },
           { icon: "megaphone", label: "Special or news", sub: specialSub, onClick: () => openSub("special") },
           { icon: "spark", label: "Let AI rewrite the top", sub: regenerating === "hero" ? "Writing…" : "Headline and the line under it", onClick: () => { if (!regenerating) handleRegenerate("hero") } },
@@ -1673,7 +1672,6 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
         {renderJobList([
           { icon: "pencil", label: "Our story", sub: String(config.about_text || "").trim() || "Tell customers who you are", onClick: () => startEdit("about_text", String(config.about_text ?? "")) },
           { icon: "megaphone", label: "Line under the page title", sub: String(config.about_hero_subtitle || aboutHeroSubtitleDefault), onClick: () => startEdit("about_hero_subtitle", String(config.about_hero_subtitle || aboutHeroSubtitleDefault)) },
-          { icon: "photo", label: "About photo", sub: aboutPhotos[0] ? "Change the photo at the top" : "Add a photo", onClick: () => setPhotoPickerSlot("about") },
           { icon: "spark", label: "Let AI rewrite my story", sub: regenerating === "about" ? "Writing…" : "Uses what you've told us", onClick: () => { if (!regenerating) handleRegenerate("about") } },
         ])}
       </div>
@@ -1690,7 +1688,6 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           { icon: "phone", label: "Phone, email & address", sub: contactSummary || "How customers reach you", onClick: () => setView("businessInfo") },
           { icon: "pencil", label: "Page title", sub: String(config.contact_title || "Contact Us"), onClick: () => startEdit("contact_title", String(config.contact_title ?? "")) },
           { icon: "megaphone", label: "Welcome line", sub: String(config.contact_subtitle || "We'd love to hear from you."), onClick: () => startEdit("contact_subtitle", String(config.contact_subtitle ?? "")) },
-          { icon: "photo", label: "Contact photo", sub: contactPhotos[0] ? "Change the photo at the top" : "Add a photo", onClick: () => setPhotoPickerSlot("contact") },
         ])}
         <div style={{ marginTop: 22 }}>
           <PageSectionLabel>Message form</PageSectionLabel>
@@ -1765,7 +1762,6 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
           <PageSectionLabel>This page</PageSectionLabel>
           {renderJobList([
             { icon: "pencil", label: "Intro line", sub: "Shared with your homepage's supporting line", onClick: () => startEdit("hero_subtitle", String(config.hero_subtitle ?? "")) },
-            { icon: "photo", label: `${servicesPageLabel} photo`, sub: servicesPhotos[0] ? "Change the photo at the top" : "Add a photo", onClick: () => setPhotoPickerSlot("services") },
           ])}
         </div>
       </div>
@@ -1875,14 +1871,6 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
             </div>
           </>
         )}
-
-        <div style={{ marginTop: 24 }}><PageSectionLabel>Page</PageSectionLabel></div>
-        {renderJobList(photoSlots.filter(item => item.slot === "gallery_hero").map(item => ({
-          icon: "photo" as JobIcon,
-          label: "Gallery header photo",
-          sub: item.photos.length ? "The photo at the top of this page" : "No photo yet · add one",
-          onClick: () => setPhotoPickerSlot(item.slot),
-        })))}
       </div>
       </>
       )}
@@ -2821,7 +2809,7 @@ function PagePreview({ photoUrl, posterUrl, photoId, title, sub, href, onPhoto }
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, #1a2a1a 0%, #0d1a0d 60%, #080A09 100%)" }} />
       )}
       <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, rgba(8,10,9,0) 25%, rgba(8,10,9,0.72) 72%, ${BLACK} 100%)`, pointerEvents: "none" }} />
-      <PhotoEditBadge onClick={onPhoto} />
+      <PhotoEditBadge onClick={onPhoto} label={photoUrl ? "Change photo" : "Add photo"} />
       <div style={{ position: "absolute", left: 20, right: 20, bottom: 12, display: "flex", alignItems: "flex-end", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 22, lineHeight: 1.15, fontWeight: 800, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
@@ -2840,22 +2828,24 @@ function PageSectionLabel({ children }: { children: React.ReactNode }) {
   return <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 10 }}>{children}</div>
 }
 
-function PhotoEditBadge({ onClick }: { onClick: () => void }) {
+function PhotoEditBadge({ onClick, label }: { onClick: () => void; label?: string }) {
   return (
     <button
       onClick={onClick}
-      aria-label="Change photo"
+      aria-label={label || "Change photo"}
       style={{
-        position: "absolute", top: 12, right: 12, width: 40, height: 40, borderRadius: "50%",
+        position: "absolute", top: 12, right: 12, height: 40, borderRadius: 999, gap: 7,
+        ...(label ? { padding: "0 14px 0 12px", color: "white", fontSize: 14, fontWeight: 700 } : { width: 40 }),
         backgroundColor: "rgba(8,10,9,0.68)", border: "1px solid rgba(255,255,255,0.28)",
         display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
-        backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", padding: 0,
+        backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", ...(label ? {} : { padding: 0 }),
       }}
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/>
         <circle cx="12" cy="13" r="4"/>
       </svg>
+      {label}
     </button>
   )
 }

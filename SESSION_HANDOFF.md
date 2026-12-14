@@ -1,4 +1,12 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 14 — Top photo is the one place to change a page's photo (approved by Shawn)
+
+- Shawn: on Gallery, the "Gallery header photo" row did the same thing as the camera on the top photo. He wants owners to learn the top photo like a Facebook cover photo.
+- Built (`SiteEditor.tsx`): removed the duplicate photo rows on Home (Main photo), About, Contact, Services and Gallery (and Gallery's empty "Page" heading). The camera on each page's top photo now reads "Change photo" (or "Add photo" when empty), like a cover photo button.
+- Kept: Home's "Bottom photo" row (a different photo, no camera of its own) and the "Change my main photo" shortcut on My website.
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test: Edit My Site > Home, About, Contact, Services, Gallery: no photo row in the list; tap "Change photo" on the top photo to change it.
+
 ## December 14 — Gallery photo picker: quick picks, dates, one confirmation (approved by Shawn)
 
 - Shawn's iPhone check of the new "Choose photos" page: much better; wanted Select all / favorites and more polish. Also: adding 7 photos showed the "View site" confirmation once per photo.
