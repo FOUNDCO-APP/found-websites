@@ -3,7 +3,7 @@ import { InnerPageBar, TabPageHeader } from "@/components/dashboard/InnerPageBar
 
 import { useState, useEffect } from "react"
 import { createPortal } from "react-dom"
-import { GREEN, BLACK, TYPE, TEXT_OPACITY } from "@/lib/dashboard/typography"
+import { GREEN, BLACK } from "@/lib/dashboard/typography"
 
 type Contact = {
   id: string
@@ -118,45 +118,71 @@ function draftEmail(slug: TemplateSlug, companyName: string, vocab: Vocab): { su
   }
 }
 
-// ─── Template icons ──────────────────────────────────────────────
-function TemplateIcon({ slug, color }: { slug: string; color: string }) {
-  const s = { stroke: color, fill: "none", strokeWidth: 1.75, strokeLinecap: "round" as const, strokeLinejoin: "round" as const }
-  switch (slug) {
-    case "slow_week":      return <svg width="16" height="16" viewBox="0 0 24 24" {...s}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-    case "new_service":    return <svg width="16" height="16" viewBox="0 0 24 24" {...s}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-    case "seasonal":       return <svg width="16" height="16" viewBox="0 0 24 24" {...s}><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-    case "holiday":        return <svg width="16" height="16" viewBox="0 0 24 24" {...s}><path d="M20 12v10H4V12"/><path d="M22 7H2v5h20V7z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
-    case "thank_you":      return <svg width="16" height="16" viewBox="0 0 24 24" {...s}><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-    case "re_engagement":  return <svg width="16" height="16" viewBox="0 0 24 24" {...s}><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/></svg>
-    case "announcement":   return <svg width="16" height="16" viewBox="0 0 24 24" {...s}><path d="M18 8a2 2 0 0 1 0 4"/><path d="M10 8v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-5"/><path d="M12 8H4l-2 4 2 4h8l6-4-6-4z"/></svg>
-    case "birthday":       return <svg width="16" height="16" viewBox="0 0 24 24" {...s}><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><line x1="2" y1="21" x2="22" y2="21"/><path d="M7 8v1"/><path d="M12 8v1"/><path d="M17 8v1"/></svg>
-    case "follow_up":      return <svg width="16" height="16" viewBox="0 0 24 24" {...s}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-    default:               return <svg width="16" height="16" viewBox="0 0 24 24" {...s}><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-  }
+
+// ─── Shared look ──────────────────────────────────────────────────────────────
+const BG = "#080A09"
+const GROUP_BG = "#121614"
+const DIVIDER = "1px solid rgba(255,255,255,0.07)"
+const GRAY = "rgba(255,255,255,0.55)"
+
+const groupCard: React.CSSProperties = { backgroundColor: GROUP_BG, borderRadius: 16, overflow: "hidden" }
+const sectionTitle: React.CSSProperties = { margin: 0, fontSize: 20, lineHeight: "26px", fontWeight: 700, color: "white" }
+const fieldLabel: React.CSSProperties = { display: "block", margin: "0 0 6px", fontSize: 13, lineHeight: "18px", fontWeight: 500, color: GRAY }
+const inputStyle: React.CSSProperties = {
+  width: "100%", boxSizing: "border-box", height: 50, backgroundColor: "rgba(255,255,255,0.06)",
+  border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "0 14px",
+  fontSize: 17, lineHeight: "22px", color: "white", outline: "none", fontFamily: "inherit",
+}
+const primaryButton = (disabled = false): React.CSSProperties => ({
+  width: "100%", height: 54, borderRadius: 16, backgroundColor: GREEN, color: BLACK,
+  fontSize: 17, fontWeight: 700, border: "none", fontFamily: "inherit",
+  cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.4 : 1,
+})
+
+function Chevron() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><polyline points="9 18 15 12 9 6"/></svg>
 }
 
-// ─── Slide-up sheet ───────────────────────────────────────────────────────────
-function Sheet({ open, onClose, title, children }: {
-  open: boolean; onClose: () => void; title: string; children: React.ReactNode
+function peopleLabel(n: number) {
+  return `${n} ${n === 1 ? "person" : "people"}`
+}
+
+// ─── Full-screen page (replaces the old slide-up sheet) ──────────────────────
+function FullScreenPage({ open, title, onBack, right, footer, zIndex = 9990, children }: {
+  open: boolean; title: string; onBack: () => void
+  right?: React.ReactNode; footer?: React.ReactNode; zIndex?: number; children: React.ReactNode
 }) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => { setMounted(true) }, [])
+  useEffect(() => {
+    if (!open) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = prev }
+  }, [open])
   if (!mounted || !open) return null
 
   return createPortal(
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 9998, backgroundColor: "rgba(0,0,0,0.6)", display: "flex", alignItems: "flex-end" }}>
-      <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxHeight: "82vh", overflowY: "auto", backgroundColor: "#1C1C1E", borderRadius: "20px 20px 0 0", paddingBottom: "env(safe-area-inset-bottom, 20px)" }}>
-        <div style={{ display: "flex", justifyContent: "center", padding: "12px 0 4px" }}>
-          <div style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.2)" }} />
-        </div>
-        <div style={{ padding: "8px 20px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ ...TYPE.title, fontWeight: 700, color: "white" }}>{title}</span>
-          <button onClick={onClose} style={{ background: "rgba(255,255,255,0.08)", border: "none", borderRadius: "50%", width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    <div role="dialog" aria-modal="true" aria-label={title}
+      style={{ position: "fixed", inset: 0, zIndex, backgroundColor: BG, display: "flex", flexDirection: "column" }}>
+      <div style={{ flexShrink: 0, paddingTop: "calc(env(safe-area-inset-top) + 8px)", paddingLeft: 8, paddingRight: 8 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "60px 1fr 60px", alignItems: "center", minHeight: 44 }}>
+          <button onClick={onBack} aria-label="Back"
+            style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
+          <span style={{ textAlign: "center", fontSize: 17, fontWeight: 700, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
+          <div style={{ display: "flex", justifyContent: "flex-end" }}>{right}</div>
         </div>
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: "12px 20px 24px" }}>
         {children}
       </div>
+      {footer && (
+        <div style={{ flexShrink: 0, padding: "12px 20px calc(env(safe-area-inset-bottom) + 14px)", backgroundColor: BG, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+          {footer}
+        </div>
+      )}
     </div>,
     document.body
   )
@@ -197,8 +223,9 @@ export default function MarketingClient({
   companyId: string; companyName: string; companySlug: string; industry: string | null
   contacts: Contact[]; campaigns: Campaign[]; rootDomain: string
 }) {
-  const [step, setStep] = useState<"home" | "compose" | "sent">("home")
-  const [showTemplates, setShowTemplates]   = useState(false)
+  const [step, setStep] = useState<"home" | "sent">("home")
+  const [showCompose, setShowCompose]       = useState(false)
+  const [showAllIdeas, setShowAllIdeas]     = useState(false)
   const [showAudience, setShowAudience]     = useState(false)
   const [showConfirm, setShowConfirm]       = useState(false)
   const [selectedSlug, setSelectedSlug]     = useState<TemplateSlug | null>(null)
@@ -242,36 +269,30 @@ export default function MarketingClient({
 
   const recipientCount = segments[filter].count
   const selectedTemplate = templates.find(t => t.slug === selectedSlug)
+  const canReview = !!subject.trim() && !!body.trim()
+  const visibleIdeas = showAllIdeas ? templates : templates.slice(0, 3)
+
+  function startCompose(slug: TemplateSlug | null, name: string | null, subj: string, msg: string) {
+    setSelectedSlug(slug)
+    setCustomTemplateName(name)
+    setSubject(subj)
+    setBody(msg)
+    setFilter("all")
+    setError(null)
+    setShowCompose(true)
+  }
 
   function pickTemplate(t: Template) {
     const draft = draftEmail(t.slug, companyName, vocab)
-    setSelectedSlug(t.slug)
-    setCustomTemplateName(null)
-    setSubject(draft.subject)
-    setBody(draft.body)
-    setFilter("all")
-    setShowTemplates(false)
-    setStep("compose")
+    startCompose(t.slug, null, draft.subject, draft.body)
   }
 
   function pickSavedTemplate(t: { name: string; subject: string | null; body: string }) {
-    setSelectedSlug(null)
-    setCustomTemplateName(t.name)
-    setSubject(t.subject ?? "")
-    setBody(t.body)
-    setFilter("all")
-    setShowTemplates(false)
-    setStep("compose")
+    startCompose(null, t.name, t.subject ?? "", t.body)
   }
 
   function pickScratch() {
-    setSelectedSlug(null)
-    setCustomTemplateName(null)
-    setSubject("")
-    setBody("")
-    setFilter("all")
-    setShowTemplates(false)
-    setStep("compose")
+    startCompose(null, null, "", "")
   }
 
   async function handleSaveTemplate() {
@@ -310,13 +331,14 @@ export default function MarketingClient({
         body: JSON.stringify({ companyId, templateSlug: selectedSlug, subject, body, companySlug, rootDomain, filter }),
       })
       const data = await res.json()
-      if (!res.ok) { setError(data.error ?? "Send failed."); setShowConfirm(false); return }
+      if (!res.ok) { setError(data.error ?? "Send failed."); return }
       setSentCount(data.sent ?? 0)
       setShowConfirm(false)
+      setShowAudience(false)
+      setShowCompose(false)
       setStep("sent")
     } catch {
       setError("Something went wrong. Please try again.")
-      setShowConfirm(false)
     } finally {
       setSending(false)
     }
@@ -324,6 +346,9 @@ export default function MarketingClient({
 
   function reset() {
     setStep("home")
+    setShowCompose(false)
+    setShowAudience(false)
+    setShowConfirm(false)
     setSelectedSlug(null)
     setCustomTemplateName(null)
     setSubject("")
@@ -331,7 +356,6 @@ export default function MarketingClient({
     setFilter("all")
     setError(null)
     setSentCount(0)
-    setShowConfirm(false)
   }
 
   async function handleLinkShare() {
@@ -347,30 +371,138 @@ export default function MarketingClient({
     try { await shareOrDownloadQR(subscribeUrl, companySlug) } finally { setQrWorking(false) }
   }
 
-  // Shared styles
-  const card: React.CSSProperties = { borderRadius: 16, backgroundColor: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.07)" }
-  const inputStyle: React.CSSProperties = { width: "100%", boxSizing: "border-box", backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "13px 14px", ...TYPE.footnote, color: "white", outline: "none", resize: "none" as const }
   const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(subscribeUrl)}&margin=16`
+  const startedFrom = customTemplateName ?? selectedTemplate?.label ?? null
 
-  // Audience filter sheet (shared between compose + confirm sheet)
-  const audienceSheet = (
-    <Sheet open={showAudience} onClose={() => setShowAudience(false)} title="Who are you sending to?">
-      <div style={{ padding: "0 20px 24px" }}>
-        {(Object.entries(segments) as [FilterKey, typeof segments[FilterKey]][]).map(([key, seg]) => (
-          <button key={key} onClick={() => { setFilter(key); setShowAudience(false) }}
-            style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "14px 0", background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,0.06)", cursor: "pointer", textAlign: "left" as const }}>
-            <div style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${filter === key ? GREEN : "rgba(255,255,255,0.2)"}`, backgroundColor: filter === key ? GREEN : "transparent", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              {filter === key && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={BLACK} strokeWidth="3" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>}
-            </div>
-            <div style={{ flex: 1 }}>
-              <p style={{ margin: "0 0 2px", ...TYPE.subhead, fontWeight: 600, color: "white" }}>{seg.label}</p>
-              <p style={{ margin: 0, ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{seg.description}</p>
-            </div>
-            <span style={{ ...TYPE.title, fontWeight: 700, color: seg.count > 0 ? "white" : `rgba(255,255,255,0.25)` }}>{seg.count}</span>
-          </button>
-        ))}
+  // ─── Full-screen pages: compose, audience, review ─────────────────────────
+  const composePage = (
+    <FullScreenPage
+      open={showCompose}
+      title="New email"
+      onBack={() => { setShowCompose(false); setError(null) }}
+      right={
+        <button onClick={() => setShowSaveModal(true)} disabled={!canReview}
+          style={{ minHeight: 44, padding: "0 6px", background: "none", border: "none", color: GREEN, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: canReview ? "pointer" : "default", opacity: canReview ? 1 : 0.35 }}>
+          Save
+        </button>
+      }
+      footer={
+        <button onClick={() => { setError(null); setShowConfirm(true) }} disabled={!canReview} style={primaryButton(!canReview)}>
+          Review
+        </button>
+      }
+    >
+      {startedFrom && (
+        <p style={{ margin: "0 0 14px", fontSize: 14, color: GRAY }}>Started from {startedFrom}</p>
+      )}
+
+      <span style={fieldLabel}>To</span>
+      <button onClick={() => setShowAudience(true)}
+        style={{ ...groupCard, width: "100%", minHeight: 54, display: "flex", alignItems: "center", gap: 10, padding: "0 16px", marginBottom: 18, border: "none", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 16, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <strong style={{ fontWeight: 600 }}>{segments[filter].label}</strong>
+          <span style={{ color: GRAY }}> · {peopleLabel(recipientCount)}</span>
+        </span>
+        <Chevron />
+      </button>
+
+      <label htmlFor="marketing-subject" style={fieldLabel}>Subject</label>
+      <input id="marketing-subject" style={{ ...inputStyle, marginBottom: 18 }} type="text" value={subject} onChange={e => setSubject(e.target.value)} placeholder="Email subject" />
+
+      <label htmlFor="marketing-body" style={fieldLabel}>Message</label>
+      <textarea id="marketing-body" style={{ ...inputStyle, height: "auto", minHeight: 280, padding: "13px 14px", resize: "none" }} value={body} onChange={e => setBody(e.target.value)} placeholder="Your message" />
+      <p style={{ margin: "8px 0 0", fontSize: 13, color: GRAY }}>Type {"{firstName}"} and each person sees their own first name.</p>
+
+      {error && <p style={{ margin: "12px 0 0", fontSize: 14, color: "#F43F5E", fontWeight: 600 }}>{error}</p>}
+    </FullScreenPage>
+  )
+
+  const audiencePage = (
+    <FullScreenPage open={showAudience} title="Who gets it?" onBack={() => setShowAudience(false)} zIndex={9994}>
+      <div style={groupCard}>
+        {(Object.entries(segments) as [FilterKey, typeof segments[FilterKey]][]).map(([key, seg], i, arr) => {
+          const selected = filter === key
+          return (
+            <button key={key} onClick={() => { setFilter(key); setShowAudience(false) }} aria-pressed={selected}
+              style={{ width: "100%", minHeight: 60, display: "flex", alignItems: "center", gap: 12, padding: "10px 16px", background: "none", border: "none", borderBottom: i < arr.length - 1 ? DIVIDER : "none", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
+              <span style={{ width: 22, flexShrink: 0, display: "flex", justifyContent: "center" }}>
+                {selected && <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+              </span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 600, color: "white" }}>{seg.label}</span>
+                <span style={{ display: "block", fontSize: 14, color: GRAY }}>{seg.description}</span>
+              </span>
+              <span style={{ fontSize: 16, fontWeight: 600, color: seg.count > 0 ? "white" : "rgba(255,255,255,0.3)" }}>{seg.count}</span>
+            </button>
+          )
+        })}
       </div>
-    </Sheet>
+    </FullScreenPage>
+  )
+
+  const sendDisabled = sending || recipientCount === 0
+  const reviewPage = (
+    <FullScreenPage
+      open={showConfirm}
+      title="Review"
+      onBack={() => { if (!sending) setShowConfirm(false) }}
+      zIndex={9992}
+      footer={
+        <button onClick={handleSend} disabled={sendDisabled} style={primaryButton(sendDisabled)}>
+          {sending ? "Sending…" : recipientCount === 0 ? "No one to send to" : `Send to ${peopleLabel(recipientCount)}`}
+        </button>
+      }
+    >
+      <div style={{ ...groupCard, marginBottom: 24 }}>
+        <button onClick={() => { if (!sending) setShowAudience(true) }}
+          style={{ width: "100%", minHeight: 56, display: "flex", alignItems: "center", gap: 10, padding: "8px 16px", background: "none", border: "none", borderBottom: DIVIDER, cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 13, color: GRAY }}>To</span>
+            <span style={{ display: "block", fontSize: 16, fontWeight: 600, color: "white" }}>{segments[filter].label} · {peopleLabel(recipientCount)}</span>
+          </span>
+          <Chevron />
+        </button>
+        <div style={{ padding: "10px 16px" }}>
+          <span style={{ display: "block", fontSize: 13, color: GRAY }}>Subject</span>
+          <span style={{ display: "block", fontSize: 16, fontWeight: 600, color: "white", wordBreak: "break-word" }}>{subject}</span>
+        </div>
+      </div>
+      <h2 style={{ ...sectionTitle, marginBottom: 10 }}>Message</h2>
+      <div style={{ ...groupCard, padding: "14px 16px" }}>
+        <p style={{ margin: 0, fontSize: 16, lineHeight: "23px", color: "rgba(255,255,255,0.85)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{body}</p>
+      </div>
+      {error && <p style={{ margin: "12px 0 0", fontSize: 14, color: "#F43F5E", fontWeight: 600 }}>{error}</p>}
+    </FullScreenPage>
+  )
+
+  // Save-as-template dialog (opened from the compose page)
+  const saveModal = showSaveModal && createPortal(
+    <div onClick={() => setShowSaveModal(false)} style={{ position: "fixed", inset: 0, zIndex: 10000, backgroundColor: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 24px" }}>
+      <div role="dialog" aria-modal="true" aria-label="Save as template" onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 340, backgroundColor: GROUP_BG, borderRadius: 16, padding: "22px 20px" }}>
+        <p style={{ margin: "0 0 14px", fontSize: 20, fontWeight: 700, color: "white" }}>Save as template</p>
+        <label htmlFor="marketing-template-name" style={fieldLabel}>Template name</label>
+        <input
+          id="marketing-template-name"
+          type="text"
+          value={saveName}
+          onChange={e => setSaveName(e.target.value)}
+          placeholder="Spring special"
+          autoFocus
+          style={{ ...inputStyle, marginBottom: 16 }}
+        />
+        <div style={{ display: "flex", gap: 10 }}>
+          <button onClick={() => { setShowSaveModal(false); setSaveName("") }}
+            style={{ flex: 1, height: 48, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.06)", border: "none", color: "white", fontSize: 16, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>
+            Cancel
+          </button>
+          <button onClick={handleSaveTemplate} disabled={savingTpl || !saveName.trim()}
+            style={{ flex: 1, height: 48, borderRadius: 12, backgroundColor: GREEN, color: BLACK, border: "none", fontSize: 16, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", opacity: (!saveName.trim() || savingTpl) ? 0.4 : 1 }}>
+            {savingTpl ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
   )
 
   // ═══ SENT ════════════════════════════════════════════════════════
@@ -379,81 +511,15 @@ export default function MarketingClient({
       <main style={{ padding: "0 20px 40px" }}>
         <InnerPageBar bleed={20} title="Sent" onBack={reset} />
         <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "60vh" }}>
-        <div style={{ width: 64, height: 64, borderRadius: "50%", backgroundColor: `${GREEN}18`, border: `1px solid ${GREEN}35`, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 20 }}>
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-        </div>
-        <p style={{ margin: "0 0 6px", ...TYPE.largeTitle, color: "white" }}>{sentCount} sent</p>
-        <p style={{ margin: "0 0 28px", ...TYPE.body, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Your email is on its way.</p>
-        <button onClick={reset} style={{ padding: "12px 28px", borderRadius: 999, backgroundColor: `${GREEN}18`, color: GREEN, border: `1px solid ${GREEN}35`, ...TYPE.subhead, fontWeight: 700, cursor: "pointer" }}>
-          Write Another
-        </button>
-        </div>
-      </main>
-    )
-  }
-
-  // ═══ COMPOSE ═════════════════════════════════════════════════════
-  if (step === "compose") {
-    return (
-      <main style={{ padding: "0 20px 20px" }}>
-        <InnerPageBar bleed={20} title="New email" subtitle={customTemplateName ?? selectedTemplate?.label ?? null} onBack={reset} />
-        <div style={{ height: 16 }} />
-
-        {/* TO: row */}
-        <button onClick={() => setShowAudience(true)}
-          style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "13px 16px", marginBottom: 12, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer" }}>
-          <span style={{ ...TYPE.caption, fontWeight: 700, color: `rgba(255,255,255,0.35)`, flexShrink: 0, letterSpacing: "0.08em" }}>TO</span>
-          <span style={{ flex: 1, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, textAlign: "left" as const }}>
-            <strong style={{ color: "white" }}>{recipientCount} {recipientCount === 1 ? "person" : "people"}</strong>
-            <span style={{ color: `rgba(255,255,255,0.35)` }}> · {segments[filter].label}</span>
-          </span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="2" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
-        </button>
-
-        <p style={{ margin: "0 0 6px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Subject</p>
-        <input style={{ ...inputStyle, marginBottom: 16 }} type="text" value={subject} onChange={e => setSubject(e.target.value)} placeholder="Email subject" />
-
-        <p style={{ margin: "0 0 6px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-          Message <span style={{ color: `rgba(255,255,255,0.22)` }}>— tap to edit · use {"{firstName}"} to personalize</span>
-        </p>
-        <textarea style={{ ...inputStyle, minHeight: 240 }} value={body} onChange={e => setBody(e.target.value)} placeholder="Your message…" />
-
-        {error && <p style={{ margin: "8px 0 0", ...TYPE.caption, color: "#F43F5E", fontWeight: 700 }}>{error}</p>}
-
-        <button onClick={() => { setError(null); setShowConfirm(true) }}
-          disabled={!subject.trim() || !body.trim()}
-          style={{ marginTop: 16, width: "100%", padding: "15px 0", borderRadius: 14, backgroundColor: GREEN, color: BLACK, ...TYPE.subhead, fontWeight: 900, border: "none", cursor: (!subject.trim() || !body.trim()) ? "default" : "pointer", opacity: (!subject.trim() || !body.trim()) ? 0.4 : 1 }}>
-          Send →
-        </button>
-
-        <button onClick={() => setShowSaveModal(true)} disabled={!subject.trim() || !body.trim()}
-          style={{ marginTop: 10, width: "100%", padding: "12px 0", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.footnote, fontWeight: 600, cursor: "pointer", opacity: (!subject.trim() || !body.trim()) ? 0.3 : 1 }}>
-          Save as template
-        </button>
-
-        {audienceSheet}
-
-        {/* Confirm sheet */}
-        <Sheet open={showConfirm} onClose={() => !sending && setShowConfirm(false)} title="Ready to send?">
-          <div style={{ padding: "0 20px 28px" }}>
-            <div style={{ padding: "14px 16px", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", marginBottom: 14 }}>
-              <p style={{ margin: "0 0 2px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Subject</p>
-              <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 600, color: "white" }}>{subject}</p>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderRadius: 12, backgroundColor: `${GREEN}0D`, border: `1px solid ${GREEN}20`, marginBottom: 20 }}>
-              <span style={{ width: 7, height: 7, borderRadius: "50%", backgroundColor: GREEN, flexShrink: 0 }} />
-              <span style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-                Sending to <strong style={{ color: "white" }}>{recipientCount} {recipientCount === 1 ? "person" : "people"}</strong>
-                <span style={{ color: `rgba(255,255,255,0.35)` }}> · {segments[filter].label}</span>
-              </span>
-            </div>
-            {error && <p style={{ margin: "0 0 12px", ...TYPE.caption, color: "#F43F5E", fontWeight: 700 }}>{error}</p>}
-            <button onClick={handleSend} disabled={sending || recipientCount === 0}
-              style={{ width: "100%", padding: "16px 0", borderRadius: 14, backgroundColor: GREEN, color: BLACK, ...TYPE.subhead, fontWeight: 900, border: "none", cursor: (sending || recipientCount === 0) ? "default" : "pointer", opacity: (sending || recipientCount === 0) ? 0.5 : 1 }}>
-              {sending ? "Sending…" : recipientCount === 0 ? "No recipients" : `Send to ${recipientCount} ${recipientCount === 1 ? "person" : "people"} →`}
-            </button>
+          <div style={{ width: 64, height: 64, borderRadius: "50%", backgroundColor: `${GREEN}18`, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 20 }}>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
           </div>
-        </Sheet>
+          <p style={{ margin: "0 0 6px", fontSize: 28, fontWeight: 800, color: "white" }}>{sentCount} sent</p>
+          <p style={{ margin: "0 0 28px", fontSize: 16, color: "rgba(255,255,255,0.7)" }}>Your email is on its way.</p>
+          <button onClick={reset} style={{ ...primaryButton(), maxWidth: 320 }}>
+            Write another
+          </button>
+        </div>
       </main>
     )
   }
@@ -462,150 +528,112 @@ export default function MarketingClient({
   return (
     <main style={{ padding: "0 20px 40px" }}>
       <TabPageHeader bleed={20} gutter={20} title="Email" />
-      <p style={{ margin: "16px 0 4px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
-        <span style={{ color: "white", fontWeight: 700 }}>{contacts.length}</span> subscribers
-        &nbsp;·&nbsp;
-        <span style={{ color: "white", fontWeight: 700 }}>{campaigns.length}</span> campaigns sent
-      </p>
-      <p style={{ margin: "0 0 20px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
-        Customers can join from your website, or you can share this QR code.
+
+      <h1 style={{ margin: "18px 0 6px", fontSize: 28, lineHeight: "34px", fontWeight: 800, color: "white" }}>Email your customers</h1>
+      <p style={{ margin: "0 0 20px", fontSize: 16, lineHeight: "22px", color: "rgba(255,255,255,0.7)" }}>
+        <strong style={{ color: "white", fontWeight: 700 }}>{contacts.length}</strong> on your list
+        {" · "}
+        <strong style={{ color: "white", fontWeight: 700 }}>{campaigns.length}</strong> {campaigns.length === 1 ? "email" : "emails"} sent
       </p>
 
-      {/* Hero card — no icon, just headline + button */}
-      <div style={{ ...card, padding: "22px 22px 20px", marginBottom: 16 }}>
-        <p style={{ margin: "0 0 4px", ...TYPE.title, fontWeight: 800, color: "white" }}>Email your customers</p>
-        <p style={{ margin: "0 0 18px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-          Choose a template and send to your list in under a minute.
-        </p>
-        <button onClick={() => setShowTemplates(true)}
-          style={{ width: "100%", padding: "15px 0", borderRadius: 14, backgroundColor: GREEN, color: BLACK, ...TYPE.subhead, fontWeight: 900, border: "none", cursor: "pointer" }}>
-          Write an Email →
-        </button>
+      <button onClick={pickScratch} style={{ ...primaryButton(), marginBottom: 30 }}>
+        Write an email
+      </button>
+
+      {/* Ideas (built-in templates) */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+        <h2 style={sectionTitle}>Start from an idea</h2>
+        {templates.length > 3 && (
+          <button onClick={() => setShowAllIdeas(v => !v)}
+            style={{ minHeight: 44, padding: "0 2px", background: "none", border: "none", color: GREEN, fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>
+            {showAllIdeas ? "Show less" : `See all ${templates.length}`}
+          </button>
+        )}
+      </div>
+      <div style={{ ...groupCard, marginBottom: 30 }}>
+        {visibleIdeas.map((t, i) => (
+          <button key={t.slug} onClick={() => pickTemplate(t)}
+            style={{ width: "100%", minHeight: 64, display: "flex", alignItems: "center", gap: 12, padding: "10px 16px", background: "none", border: "none", borderBottom: i < visibleIdeas.length - 1 ? DIVIDER : "none", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 16, fontWeight: 600, color: "white" }}>{t.label}</span>
+              <span style={{ display: "block", fontSize: 14, color: GRAY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.hint}</span>
+            </span>
+            <Chevron />
+          </button>
+        ))}
       </div>
 
-      {/* Grow your list — QR */}
-      <div style={{ ...card, padding: "22px 22px 20px", marginBottom: 16 }}>
-        <p style={{ margin: "0 0 16px", ...TYPE.footnote, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase" as const, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-          Grow Your List
-        </p>
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
+      {/* Saved templates */}
+      {savedTemplates.length > 0 && (
+        <>
+          <h2 style={{ ...sectionTitle, marginBottom: 10 }}>Your templates</h2>
+          <div style={{ ...groupCard, marginBottom: 30 }}>
+            {savedTemplates.map((t, i) => (
+              <div key={t.id} style={{ display: "flex", alignItems: "center", borderBottom: i < savedTemplates.length - 1 ? DIVIDER : "none" }}>
+                <button onClick={() => pickSavedTemplate(t)}
+                  style={{ flex: 1, minWidth: 0, minHeight: 56, display: "flex", alignItems: "center", padding: "8px 4px 8px 16px", background: "none", border: "none", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 16, fontWeight: 600, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.name}</span>
+                    {t.subject && <span style={{ display: "block", fontSize: 14, color: GRAY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.subject}</span>}
+                  </span>
+                </button>
+                <button onClick={() => handleDeleteSavedTemplate(t.id)} aria-label={`Delete ${t.name}`}
+                  style={{ width: 44, height: 44, marginRight: 6, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,0.35)" }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Sent campaigns */}
+      {campaigns.length > 0 && (
+        <>
+          <h2 style={{ ...sectionTitle, marginBottom: 10 }}>Sent</h2>
+          <div style={{ ...groupCard, marginBottom: 30 }}>
+            {campaigns.slice(0, 5).map((c, i, arr) => (
+              <div key={c.id} style={{ minHeight: 60, padding: "10px 16px", borderBottom: i < arr.length - 1 ? DIVIDER : "none", display: "flex", flexDirection: "column", justifyContent: "center" }}>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 600, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.subject}</span>
+                <span style={{ display: "block", fontSize: 14, color: GRAY }}>
+                  {[
+                    c.sent_at ? new Date(c.sent_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null,
+                    c.recipient_count ? peopleLabel(c.recipient_count) : null,
+                  ].filter(Boolean).join(" · ")}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Grow your list */}
+      <h2 style={{ ...sectionTitle, marginBottom: 4 }}>Grow your list</h2>
+      <p style={{ margin: "0 0 12px", fontSize: 14, color: GRAY }}>Customers can join from your website, or scan this code.</p>
+      <div style={{ ...groupCard, padding: "20px 16px 16px" }}>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
           <div style={{ backgroundColor: "white", borderRadius: 14, padding: 12 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={qrImgUrl} alt="Subscribe QR code" width={160} height={160} style={{ display: "block" }} />
           </div>
         </div>
-        <p style={{ margin: "0 0 16px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, textAlign: "center" as const }}>
-          Customers scan this to join your list.
-        </p>
+        <p style={{ margin: "0 0 14px", fontSize: 13, color: GRAY, textAlign: "center", wordBreak: "break-all" }}>{subscribeUrl}</p>
         <div style={{ display: "flex", gap: 10 }}>
           <button onClick={handleQR} disabled={qrWorking}
-            style={{ flex: 1, padding: "11px 0", borderRadius: 10, backgroundColor: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", color: "white", ...TYPE.footnote, fontWeight: 700, cursor: "pointer", opacity: qrWorking ? 0.5 : 1 }}>
-            {qrWorking ? "Working…" : "Share QR"}
+            style={{ flex: 1, height: 48, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.08)", border: "none", color: "white", fontSize: 16, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", opacity: qrWorking ? 0.5 : 1 }}>
+            {qrWorking ? "Working…" : "Share QR code"}
           </button>
           <button onClick={handleLinkShare}
-            style={{ flex: 1, padding: "11px 0", borderRadius: 10, backgroundColor: linkState === "copied" ? `${GREEN}18` : "rgba(255,255,255,0.07)", border: `1px solid ${linkState === "copied" ? `${GREEN}35` : "rgba(255,255,255,0.1)"}`, color: linkState === "copied" ? GREEN : "white", ...TYPE.footnote, fontWeight: 700, cursor: "pointer", transition: "all 0.2s" }}>
-            {linkState === "copied" ? "Copied!" : "Share Link"}
+            style={{ flex: 1, height: 48, borderRadius: 12, backgroundColor: linkState === "copied" ? `${GREEN}22` : "rgba(255,255,255,0.08)", border: "none", color: linkState === "copied" ? GREEN : "white", fontSize: 16, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", transition: "all 0.2s" }}>
+            {linkState === "copied" ? "Copied" : "Share link"}
           </button>
         </div>
-        <p style={{ margin: "10px 0 0", ...TYPE.caption, color: `rgba(255,255,255,0.15)`, textAlign: "center" as const, wordBreak: "break-all" as const }}>
-          {subscribeUrl}
-        </p>
       </div>
 
-      {/* Past campaigns */}
-      {campaigns.length > 0 && (
-        <div>
-          <p style={{ margin: "0 0 8px", ...TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase" as const, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>Sent</p>
-          <div style={{ ...card, overflow: "hidden" }}>
-            {campaigns.slice(0, 5).map((c, i) => (
-              <div key={c.id} style={{ padding: "13px 16px", borderBottom: i < Math.min(campaigns.length, 5) - 1 ? "1px solid rgba(255,255,255,0.05)" : "none", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ margin: "0 0 2px", ...TYPE.footnote, fontWeight: 600, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const }}>{c.subject}</p>
-                  <p style={{ margin: 0, ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
-                    {c.sent_at ? new Date(c.sent_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}
-                    {c.recipient_count ? ` · ${c.recipient_count} sent` : ""}
-                  </p>
-                </div>
-                <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: GREEN, marginTop: 7, flexShrink: 0 }} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Template picker sheet */}
-      <Sheet open={showTemplates} onClose={() => setShowTemplates(false)} title="Pick a template">
-        <div style={{ padding: "0 20px 24px" }}>
-          {/* Saved custom templates */}
-          {savedTemplates.length > 0 && (
-            <>
-              <p style={{ margin: "0 0 6px", ...TYPE.caption, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" as const, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>Your Templates</p>
-              {savedTemplates.map(t => (
-                <div key={t.id} style={{ display: "flex", alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                  <button onClick={() => pickSavedTemplate(t)}
-                    style={{ flex: 1, display: "flex", alignItems: "center", gap: 10, padding: "13px 0", background: "none", border: "none", cursor: "pointer", textAlign: "left" as const }}>
-                    <div style={{ width: 7, height: 7, borderRadius: "50%", backgroundColor: GREEN, flexShrink: 0 }} />
-                    <span style={{ ...TYPE.subhead, fontWeight: 600, color: "white" }}>{t.name}</span>
-                  </button>
-                  <button onClick={() => handleDeleteSavedTemplate(t.id)}
-                    style={{ padding: "13px 0 13px 10px", background: "none", border: "none", cursor: "pointer", color: `rgba(255,255,255,0.2)` }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
-                  </button>
-                </div>
-              ))}
-              <p style={{ margin: "18px 0 6px", ...TYPE.caption, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" as const, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>Built-in Templates</p>
-            </>
-          )}
-
-          {templates.map((t, i) => (
-            <button key={t.slug} onClick={() => pickTemplate(t)}
-              style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "14px 0", background: "none", border: "none", borderBottom: i < templates.length - 1 ? "1px solid rgba(255,255,255,0.06)" : "none", cursor: "pointer", textAlign: "left" as const }}>
-              <div style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: `${t.color}18`, border: `1px solid ${t.color}30`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <TemplateIcon slug={t.slug} color={t.color} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <p style={{ margin: "0 0 2px", ...TYPE.subhead, fontWeight: 600, color: "white" }}>{t.label}</p>
-                <p style={{ margin: 0, ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{t.hint}</p>
-              </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="2" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
-          ))}
-
-          {/* Write from scratch */}
-          <button onClick={pickScratch}
-            style={{ marginTop: 10, width: "100%", padding: "13px 0", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.footnote, fontWeight: 600, cursor: "pointer" }}>
-            Write from scratch
-          </button>
-        </div>
-      </Sheet>
-
-      {/* Save template modal */}
-      {showSaveModal && createPortal(
-        <div onClick={() => setShowSaveModal(false)} style={{ position: "fixed", inset: 0, zIndex: 10000, backgroundColor: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 24px" }}>
-          <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 340, backgroundColor: "#2C2C2E", borderRadius: 16, padding: "24px 20px" }}>
-            <p style={{ margin: "0 0 14px", ...TYPE.title, fontWeight: 700, color: "white" }}>Save template</p>
-            <input
-              type="text"
-              value={saveName}
-              onChange={e => setSaveName(e.target.value)}
-              placeholder="Template name…"
-              autoFocus
-              style={{ width: "100%", boxSizing: "border-box", backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10, padding: "12px 14px", ...TYPE.footnote, color: "white", outline: "none", marginBottom: 14, fontFamily: "inherit" }}
-            />
-            <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => { setShowSaveModal(false); setSaveName("") }}
-                style={{ flex: 1, padding: "11px 0", borderRadius: 10, backgroundColor: "rgba(255,255,255,0.06)", border: "none", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.footnote, fontWeight: 600, cursor: "pointer" }}>
-                Cancel
-              </button>
-              <button onClick={handleSaveTemplate} disabled={savingTpl || !saveName.trim()}
-                style={{ flex: 1, padding: "11px 0", borderRadius: 10, backgroundColor: GREEN, color: BLACK, border: "none", ...TYPE.footnote, fontWeight: 800, cursor: "pointer", opacity: (!saveName.trim() || savingTpl) ? 0.4 : 1 }}>
-                {savingTpl ? "Saving…" : "Save"}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {composePage}
+      {audiencePage}
+      {reviewPage}
+      {saveModal}
     </main>
   )
 }

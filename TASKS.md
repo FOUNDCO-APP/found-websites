@@ -2,7 +2,8 @@
 
 ## December 15 — Trust: website forms protected
 - [x] Apple review prep Batch 1: privacy/terms/support rewritten, plan prices and claims fixed, in-app upgrade offers hidden, Get paid via Safari, delete/cancel confirms (Dec 15).
-- [ ] Apple review prep Batch 2: remaining slide-ups to full pages (Home lead card, Contacts, Estimates My Services, Marketing, Schedule), phone formatting, tap targets, sentence-case labels.
+- [x] Apple review prep Batch 2: Contacts, Schedule, Email customers, Home lead card, My Services, Locations, sentence-case labels (Dec 15). Shawn to check on iPhone.
+- [ ] Remaining slide-ups: dock camera picker, photo annotation, two in Edit My Site, card-update form, Safari hand-off sheet.
 - [x] Clients list Recent/A–Z rows and receipt back bar + discount line (Dec 15). Shawn to check on iPhone.
 - [x] Plan & Billing, Team, Business Info and client page redesigned from approved mockups (Dec 15). Shawn to check on iPhone.
 - [x] Reply page full screen with names filled in (Dec 15, approved by Shawn). Mockup: https://claude.ai/artifact/8gohu47QYnvpqvQFesuxv9
