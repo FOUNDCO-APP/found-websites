@@ -29,6 +29,7 @@ export default function TeamClient({ initialMembers }: { initialMembers: TeamMem
         return
       }
       setEmail("")
+      setShowInvite(false)
       showToast("Invite sent")
       const fresh = await getTeamMembers()
       setMembers(fresh)
@@ -48,89 +49,104 @@ export default function TeamClient({ initialMembers }: { initialMembers: TeamMem
     showToast("Access removed")
   }
 
-  const inputStyle = {
-    width: "100%", boxSizing: "border-box" as const,
-    background: "rgba(255,255,255,0.06)",
-    border: "1px solid rgba(255,255,255,0.1)",
-    borderRadius: 12, padding: "12px 14px",
-    color: "white", fontSize: 15, outline: "none",
-    fontFamily: "inherit",
-  }
-  const card = {
-    borderRadius: 16,
-    border: "1px solid rgba(255,255,255,0.07)",
-    backgroundColor: "rgba(255,255,255,0.03)",
-    padding: "18px 18px",
-  }
-
+  const [showInvite, setShowInvite] = useState(false)
   const activeMembers = members.filter(m => m.status === "active")
+  const muted = `rgba(255,255,255,${TEXT_OPACITY.tertiary})`
+  const addedLabel = (iso: string) => {
+    const d = new Date(iso)
+    return Number.isNaN(d.getTime()) ? "Active" : `Active · added ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+  }
+  const initials = (e: string) => e.split("@")[0].replace(/[^a-zA-Z]/g, " ").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?"
 
   return (
     <main style={{ padding: "0 20px 60px" }}>
       {confirmElement}
       <TabPageHeader bleed={20} gutter={20} title="Team" />
-      <p style={{ margin: "16px 0 28px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-        Add crew members who can capture job photos. They can't see your leads, contacts, estimates, or edit your website.
-      </p>
 
-      <div style={{ ...card, marginBottom: 20 }}>
-        <p style={{ margin: "0 0 10px", ...TYPE.subhead, fontWeight: 600, color: "white" }}>Invite someone</p>
-        <div style={{ display: "flex", gap: 10 }}>
+      <section style={{ marginTop: 18, marginBottom: 24 }}>
+        <h1 style={{ margin: "0 0 10px", fontSize: 28, fontWeight: 800, letterSpacing: "-0.5px", color: "white" }}>Your crew</h1>
+        <p style={{ margin: 0, fontSize: 16, lineHeight: 1.45, color: `rgba(255,255,255,0.7)` }}>
+          Team members can take photos for jobs. They can't see your requests, estimates, customers or billing, and can't change your website.
+        </p>
+      </section>
+
+      {!showInvite ? (
+        <button
+          onClick={() => { setShowInvite(true); setError(null) }}
+          style={{ width: "100%", height: 54, border: "none", borderRadius: 16, backgroundColor: GREEN, color: BLACK, fontSize: 17, fontWeight: 700, fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", marginBottom: 26 }}
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          Invite someone
+        </button>
+      ) : (
+        <div style={{ borderRadius: 16, backgroundColor: "#121614", padding: 16, marginBottom: 26, display: "flex", flexDirection: "column", gap: 12 }}>
+          <label htmlFor="team-invite-email" style={{ fontSize: 16, fontWeight: 700, color: "white" }}>Their email</label>
           <input
+            id="team-invite-email"
             value={email}
             onChange={e => setEmail(e.target.value)}
-            placeholder="their@email.com"
+            placeholder="name@email.com"
             type="email"
-            style={inputStyle}
+            autoFocus
+            autoCapitalize="none"
+            autoCorrect="off"
+            style={{ width: "100%", boxSizing: "border-box", height: 50, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "0 14px", color: "white", fontSize: 17, outline: "none", fontFamily: "inherit" }}
             onKeyDown={e => { if (e.key === "Enter" && email.trim() && !inviting) handleInvite() }}
           />
-          <button
-            onClick={handleInvite}
-            disabled={!email.trim() || inviting}
-            style={{
-              flexShrink: 0, padding: "0 22px", borderRadius: 12, border: "none",
-              backgroundColor: email.trim() ? GREEN : "rgba(255,255,255,0.07)",
-              color: email.trim() ? BLACK : "rgba(255,255,255,0.3)",
-              ...TYPE.subhead, fontWeight: 800, cursor: email.trim() ? "pointer" : "default",
-            }}
-          >
-            {inviting ? "Sending…" : "Invite"}
-          </button>
-        </div>
-        {error && (
-          <p style={{ margin: "10px 0 0", ...TYPE.caption, color: "#FF3B30" }}>{error}</p>
-        )}
-        <p style={{ margin: "10px 0 0", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
-          They'll get an email with a one-tap link straight to the camera - no password needed.
-        </p>
-      </div>
-
-      <p style={{ margin: "0 0 8px", ...TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
-        On your team
-      </p>
-
-      {activeMembers.length === 0 ? (
-        <div style={{ ...card, textAlign: "center", padding: "32px 20px" }}>
-          <p style={{ margin: 0, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-            Nobody added yet.
-          </p>
-        </div>
-      ) : (
-        activeMembers.map(m => (
-          <div key={m.id} style={{ ...card, marginBottom: 10, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div>
-              <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 600, color: "white" }}>{m.email}</p>
-              <p style={{ margin: "2px 0 0", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Camera &amp; job photos only</p>
-            </div>
+          {error && <p style={{ margin: 0, fontSize: 14, color: "#FF6B61" }}>{error}</p>}
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.4, color: muted }}>They get an email with a one-tap link straight to the camera. No password needed.</p>
+          <div style={{ display: "flex", gap: 10 }}>
             <button
-              onClick={() => handleRevoke(m.id)}
-              style={{ background: "none", border: "1px solid rgba(255,59,48,0.25)", borderRadius: 9, padding: "6px 14px", color: "#FF3B30", ...TYPE.caption, fontWeight: 700, cursor: "pointer", flexShrink: 0, marginLeft: 12 }}
-            >
-              Remove
-            </button>
+              onClick={() => { setShowInvite(false); setEmail(""); setError(null) }}
+              style={{ flex: 1, height: 48, borderRadius: 14, border: "none", backgroundColor: "rgba(255,255,255,0.08)", color: "white", fontSize: 16, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}
+            >Cancel</button>
+            <button
+              onClick={handleInvite}
+              disabled={!email.trim() || inviting}
+              style={{ flex: 1, height: 48, borderRadius: 14, border: "none", backgroundColor: email.trim() ? GREEN : "rgba(255,255,255,0.07)", color: email.trim() ? BLACK : "rgba(255,255,255,0.3)", fontSize: 16, fontWeight: 700, fontFamily: "inherit", cursor: email.trim() ? "pointer" : "default" }}
+            >{inviting ? "Sending…" : "Send invite"}</button>
           </div>
-        ))
+        </div>
       )}
+
+      <section style={{ marginBottom: 26 }}>
+        <h2 style={{ margin: "0 0 10px", fontSize: 20, fontWeight: 700, color: "white" }}>
+          {activeMembers.length === 1 ? "1 person" : `${activeMembers.length} people`}
+        </h2>
+        {activeMembers.length === 0 ? (
+          <div style={{ borderRadius: 16, backgroundColor: "#121614", padding: "22px 16px", textAlign: "center" }}>
+            <p style={{ margin: 0, fontSize: 15, color: muted }}>Nobody on your crew yet.</p>
+          </div>
+        ) : (
+          <div style={{ borderRadius: 16, backgroundColor: "#121614" }}>
+            {activeMembers.map((m, i) => (
+              <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", borderTop: i === 0 ? "none" : "1px solid rgba(255,255,255,0.07)" }}>
+                <div aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "#1E2622", color: GREEN, fontWeight: 700, fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{initials(m.email)}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.email}</p>
+                  <p style={{ margin: "2px 0 0", fontSize: 14, color: muted }}>{addedLabel(m.created_at)}</p>
+                </div>
+                <button
+                  onClick={() => handleRevoke(m.id)}
+                  aria-label={`Remove ${m.email}`}
+                  style={{ width: 40, height: 40, borderRadius: 20, border: "none", backgroundColor: "rgba(255,69,58,0.12)", color: "#FF6B61", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
+                >
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section style={{ borderRadius: 16, border: "1px solid rgba(255,255,255,0.08)", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "white" }}>How it works</h2>
+        {["You invite them by email.", "They tap the link and land on the camera.", "Their photos show up in your jobs."].map((t, i) => (
+          <div key={t} style={{ display: "flex", gap: 12, fontSize: 15, lineHeight: 1.4, color: "rgba(255,255,255,0.75)" }}>
+            <span style={{ color: GREEN, fontWeight: 700 }}>{i + 1}</span>{t}
+          </div>
+        ))}
+      </section>
 
       {toast && (
         <div style={{

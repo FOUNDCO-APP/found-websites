@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 15 — Plan & Billing, Team, Business Info and client page redesigned (Jony/Steve-led, approved by Shawn)
+
+- Shawn: Plan & Billing read like a data dump, Team looked cramped, Business Info was bland, and the client page was a slide-up with a raw phone number. Team checked first: Team is in real use (MBJ, a paying client, has 2 active workers), so it stays and was redesigned, not removed.
+- Mockups approved: https://claude.ai/artifact/J5wjP8Ruawo17CWuGwB4zi
+- Built (website only, no app build, no database changes):
+  1. Plan & Billing (`billing/page.tsx`): one hero card (plan, price or "Free" if comped, status badge, "Next bill DATE on CARD", a "See what's included" fold-out with Compare all plans). Then "Card on file" row with an Update pill (`BillingCardUpdateSheet` trigger restyled; the card form itself unchanged), then Receipts as date / amount / Paid rows. Add-ons, upgrade offers and the activate block stay below. The old 2x2 grid, the duplicate plan card for active plans and the change/cancel card are gone; "Text us, we'll help" is a small line at the bottom.
+  2. Team (`TeamClient.tsx`): "Your crew" plus one plain sentence on what team members can and can't see, a big green "Invite someone" button that opens the email field in place, members as rows (initials, email, "Active · added DATE", remove button that still asks first), and a short 1-2-3 "How it works". Same invite/remove actions.
+  3. Business Info (`business-info/page.tsx`): logo (or initials) and name centered with Change logo, then name / phone (formatted) / email / address rows with icons. Every row opens Edit My Site's Logo & contact screen directly (`/site?open=contact`, new `startOnContact` prop; Back returns to Business Info). Delete stays at the bottom.
+  4. Client page (`PeopleClient.tsx`): full screen instead of a slide-up. Name, "Since MONTH · visits", slim Call / Text / Email chips, phone as (520) 555-0118 with email and job address (opens Maps), History list. Pinned "New estimate" only when the business has estimates (opens the estimate builder filled in from their latest request).
+- Not viewed on an iPhone.
+- Shawn's test: More > Plan & Billing, Team (invite and remove a test email), Business Info (tap Phone, Back), Clients > tap a client.
+
 ## December 15 — Reply page is full screen (Jony-led, approved by Shawn)
 
 - Shawn: the Email/Text reply on a request was a slide-up (breaks the Dec 11 no-slide-ups rule), showed raw {firstName}, one template said "[Add your services/details here]", and the phone read 5204255542.

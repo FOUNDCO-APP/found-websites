@@ -5,6 +5,7 @@ import { useState, useMemo, useEffect } from "react"
 import { createPortal } from "react-dom"
 import { GREEN, BLACK, TYPE, TEXT_OPACITY } from "@/lib/dashboard/typography"
 import LeadContactSheet from "./LeadContactSheet"
+import { formatPhoneDisplay } from "@/lib/formatPhone"
 import type { PersonRecord, LeadItem } from "@/app/dashboard/(app)/people/page"
 
 type EmailSend = {
@@ -84,25 +85,58 @@ function reservationSummary(lead: LeadItem): string {
   return parts.join(" · ") || lead.message || "Reservation"
 }
 
-// ─── Detail sheet ────────────────────────────────────────────────────────────
+// ─── Client page (full screen, Dec 11 no-slide-ups rule) ───────────────────
 
-function PersonDetailSheet({
+function timelineTitle(entry: TimelineEntry): { title: string; sub: string } {
+  if (entry.kind === "email") {
+    return { title: entry.data.subject || "Email sent", sub: `Email sent · ${formatDate(entry.data.created_at)}` }
+  }
+  const lead = entry.data
+  const date = formatDate(lead.created_at ?? "")
+  if (isOrder(lead)) {
+    const total = lead.partial_answers?.total_cents
+    return { title: `Order${total ? ` · ${formatCents(total)}` : ""}`, sub: `${orderSummary(lead)} · ${date}` }
+  }
+  if (isReservation(lead)) return { title: "Reservation", sub: `${reservationSummary(lead)} · ${date}` }
+  const service = typeof lead.partial_answers?.service === "string" ? lead.partial_answers.service : null
+  const isEstimate = lead.type === "estimate_request" || lead.source === "estimate_form"
+  return {
+    title: isEstimate ? "Estimate request" : "Inquiry",
+    sub: `${service || lead.message || "Website form"} · ${date}`,
+  }
+}
+
+function PersonDetailPage({
   person,
   industry,
   companyName,
+  canEstimate,
   onClose,
 }: {
   person: PersonRecord
   industry: string | null
   companyName: string
+  canEstimate: boolean
   onClose: () => void
 }) {
   const [showContact, setShowContact] = useState(false)
   const [contactChannel, setContactChannel] = useState<"email" | "sms">("email")
   const [emailSends, setEmailSends] = useState<EmailSend[]>([])
   const displayName = person.name || "Unknown Guest"
-  const color = avatarColor(person.name)
   const mostRecentLead = person.leads[0]
+  const address = person.leads
+    .map(l => l.partial_answers?.job_address)
+    .find((v): v is string => typeof v === "string" && v.trim().length > 0) ?? null
+  const initials = displayName.split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?"
+  const sinceLabel = person.firstSeen
+    ? `Since ${new Date(person.firstSeen).toLocaleDateString("en-US", { month: "short", year: "numeric" })} · ${visitSummary(person)}`
+    : visitSummary(person)
+
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = prev }
+  }, [])
 
   useEffect(() => {
     if (!person.email) return
@@ -112,188 +146,84 @@ function PersonDetailSheet({
       .catch(() => {})
   }, [person.email])
 
-  // Merge leads + email sends into a single sorted timeline
   const timeline: TimelineEntry[] = useMemo(() => {
     const entries: TimelineEntry[] = [
       ...person.leads.map(l => ({ kind: "lead" as const, data: l })),
       ...emailSends.map(e => ({ kind: "email" as const, data: e })),
     ]
     return entries.sort(
-      (a, b) =>
-        new Date(b.data.created_at ?? 0).getTime() -
-        new Date(a.data.created_at ?? 0).getTime()
+      (a, b) => new Date(b.data.created_at ?? 0).getTime() - new Date(a.data.created_at ?? 0).getTime()
     )
   }, [person.leads, emailSends])
 
-  function openEmail() { setContactChannel("email"); setShowContact(true) }
-  function openSms() { setContactChannel("sms"); setShowContact(true) }
+  const chip = { flex: 1, height: 40, borderRadius: 20, border: "none", backgroundColor: "#1A221D", color: GREEN, fontSize: 15, fontWeight: 650, fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none", cursor: "pointer" } as const
+  const muted = "rgba(255,255,255,0.6)"
+  const showEstimate = canEstimate && !!mostRecentLead
 
   return createPortal(
     <>
-      <div
-        onClick={onClose}
-        style={{
-          position: "fixed", inset: 0, zIndex: 9990,
-          backgroundColor: "rgba(0,0,0,0.6)",
-          backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
-          animation: "pickerFade 0.18s ease",
-        }}
-      />
-      <div style={{
-        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 9991,
-        backgroundColor: "#0D100E",
-        borderRadius: "24px 24px 0 0",
-        borderTop: "1px solid rgba(255,255,255,0.06)",
-        maxHeight: "88vh",
-        display: "flex", flexDirection: "column",
-        animation: "sheetUp 0.22s cubic-bezier(0.32,0.72,0,1)",
-      }}>
-        <div style={{ width: 32, height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.1)", margin: "16px auto 0" }} />
-
-        {/* Header */}
-        <div style={{ padding: "20px 20px 16px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{
-              width: 52, height: 52, borderRadius: 16, flexShrink: 0,
-              backgroundColor: `${color}22`, border: `1.5px solid ${color}44`,
-              display: "flex", alignItems: "center", justifyContent: "center",
-            }}>
-              <span style={{ fontSize: "1.375rem", fontWeight: 300, color, lineHeight: 1 }}>
-                {displayName[0].toUpperCase()}
-              </span>
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={{ margin: 0, color: "white", ...TYPE.headline, fontWeight: 600 }}>{displayName}</p>
-              {person.phone && (
-                <p style={{ margin: "2px 0 0", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, ...TYPE.subhead }}>{person.phone}</p>
-              )}
-              {person.email && (
-                <p style={{ margin: "1px 0 0", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.footnote }}>{person.email}</p>
-              )}
-            </div>
-            <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", padding: 8, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, flexShrink: 0 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-              </svg>
-            </button>
-          </div>
-
-          {/* Action buttons */}
-          {(person.phone || person.email) ? (
-            <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
-              {person.phone && (
-                <a href={`tel:${person.phone}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "12px 0", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", textDecoration: "none" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81a19.79 19.79 0 01-3.07-8.64A2 2 0 012 .95h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 8.85a16 16 0 006.29 6.29l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/>
-                  </svg>
-                  <span style={{ ...TYPE.caption, fontWeight: 700, color: "white" }}>Call</span>
-                </a>
-              )}
-              {person.phone && (
-                <button onClick={openSms} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "12px 0", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-                  </svg>
-                  <span style={{ ...TYPE.caption, fontWeight: 700, color: "white" }}>Text</span>
-                </button>
-              )}
-              {person.email && (
-                <button onClick={openEmail} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "12px 0", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-                    <polyline points="22,6 12,13 2,6"/>
-                  </svg>
-                  <span style={{ ...TYPE.caption, fontWeight: 700, color: "white" }}>Email</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            <p style={{ margin: "14px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,0.3)`, textAlign: "center" }}>
-              No contact info on file
-            </p>
-          )}
+      <div role="dialog" aria-modal="true" aria-label={displayName} style={{ position: "fixed", inset: 0, zIndex: 9990, backgroundColor: "#080A09", color: "white", display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "calc(env(safe-area-inset-top) + 8px) 12px 6px" }}>
+          <button onClick={onClose} aria-label="Back" style={{ width: 44, height: 44, background: "none", border: "none", color: GREEN, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+          <span style={{ fontSize: 17, fontWeight: 700 }}>{industry === "food" ? "Guest" : "Client"}</span>
+          <span style={{ width: 44 }} />
         </div>
 
-        {/* Timeline */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 40px" }}>
-          <p style={{ margin: "0 0 14px", ...TYPE.caption, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-            History
-          </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {timeline.map(entry => {
-              if (entry.kind === "email") {
-                const e = entry.data
-                return (
-                  <div key={`email-${e.id}`} style={{ display: "flex", gap: 12, padding: "14px 16px", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
-                    <div style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: "rgba(120,160,255,0.12)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(140,180,255,0.8)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-                        <polyline points="22,6 12,13 2,6"/>
-                      </svg>
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                        <span style={{ ...TYPE.subhead, fontWeight: 600, color: "rgba(140,180,255,0.9)" }}>Email sent</span>
-                        <span style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, flexShrink: 0 }}>
-                          {formatDate(e.created_at)}
-                        </span>
-                      </div>
-                      <p style={{ margin: "3px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {e.subject || "No subject"}
-                      </p>
-                    </div>
-                  </div>
-                )
-              }
+        <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: `10px 20px ${showEstimate ? 120 : 40}px` }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 22 }}>
+            <div aria-hidden="true" style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: "#1E2622", color: GREEN, fontWeight: 700, fontSize: 20, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{initials}</div>
+            <div style={{ minWidth: 0 }}>
+              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 800, letterSpacing: "-0.4px", lineHeight: 1.15 }}>{displayName}</h1>
+              <p style={{ margin: "3px 0 0", fontSize: 14, color: muted }}>{sinceLabel}</p>
+            </div>
+          </div>
 
-              const lead = entry.data
-              const isOrd = isOrder(lead)
-              const isRes = isReservation(lead)
-              const totalCents = lead.partial_answers?.total_cents
+          {(person.phone || person.email) && (
+            <div style={{ display: "flex", gap: 8, marginBottom: 22 }}>
+              {person.phone && <a href={`tel:${person.phone}`} style={chip}>Call</a>}
+              {person.phone && <button onClick={() => { setContactChannel("sms"); setShowContact(true) }} style={chip}>Text</button>}
+              {person.email && <button onClick={() => { setContactChannel("email"); setShowContact(true) }} style={chip}>Email</button>}
+            </div>
+          )}
+
+          {(person.phone || person.email || address) ? (
+            <div style={{ borderRadius: 16, backgroundColor: "#121614", marginBottom: 22 }}>
+              {[
+                person.phone ? { label: "Phone", value: formatPhoneDisplay(person.phone), href: `tel:${person.phone}` } : null,
+                person.email ? { label: "Email", value: person.email, href: `mailto:${person.email}` } : null,
+                address ? { label: "Address", value: address, href: `https://maps.apple.com/?q=${encodeURIComponent(address)}` } : null,
+              ].filter((r): r is { label: string; value: string; href: string } => !!r).map((r, i) => (
+                <a key={r.label} href={r.href} target={r.label === "Address" ? "_blank" : undefined} rel={r.label === "Address" ? "noreferrer" : undefined} style={{ display: "block", padding: "13px 16px", textDecoration: "none", borderTop: i === 0 ? "none" : "1px solid rgba(255,255,255,0.07)" }}>
+                  <span style={{ display: "block", fontSize: 13, color: muted }}>{r.label}</span>
+                  <span style={{ display: "block", fontSize: 16, fontWeight: 600, color: GREEN, overflowWrap: "anywhere" }}>{r.value}</span>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p style={{ margin: "0 0 22px", fontSize: 15, color: muted }}>No contact info on file.</p>
+          )}
+
+          <h2 style={{ margin: "0 0 10px", fontSize: 20, fontWeight: 700 }}>History</h2>
+          <div style={{ borderRadius: 16, backgroundColor: "#121614" }}>
+            {timeline.map((entry, i) => {
+              const { title, sub } = timelineTitle(entry)
               return (
-                <div key={`lead-${lead.id}`} style={{ display: "flex", gap: 12, padding: "14px 16px", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
-                  <div style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: isOrd ? `${GREEN}15` : isRes ? "rgba(100,200,255,0.1)" : "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    {isOrd && (
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M6 2l1.5 3L10 2l2 3 2-3 2.5 3L18 2v20l-2-1-2 1-2-1-2 1-2-1-2 1V2z"/>
-                        <path d="M8 10h8"/><path d="M8 14h6"/>
-                      </svg>
-                    )}
-                    {isRes && (
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(100,200,255,0.8)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="3" y="4" width="18" height="18" rx="2"/>
-                        <path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>
-                      </svg>
-                    )}
-                    {!isOrd && !isRes && (
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-                      </svg>
-                    )}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                      <span style={{ ...TYPE.subhead, fontWeight: 600, color: "white" }}>
-                        {isOrd ? "Order" : isRes ? "Reservation" : "Inquiry"}
-                      </span>
-                      <span style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, flexShrink: 0 }}>
-                        {formatDate(lead.created_at ?? "")}
-                      </span>
-                    </div>
-                    <p style={{ margin: "3px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {isOrd
-                        ? `${orderSummary(lead)}${totalCents ? ` · ${formatCents(totalCents)}` : ""}`
-                        : isRes
-                          ? reservationSummary(lead)
-                          : lead.message || "Contact form submission"
-                      }
-                    </p>
-                  </div>
+                <div key={`${entry.kind}-${entry.data.id}`} style={{ padding: "13px 16px", borderTop: i === 0 ? "none" : "1px solid rgba(255,255,255,0.07)" }}>
+                  <p style={{ margin: 0, fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</p>
+                  <p style={{ margin: "2px 0 0", fontSize: 14, color: muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</p>
                 </div>
               )
             })}
           </div>
         </div>
+
+        {showEstimate && (
+          <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "14px 20px calc(env(safe-area-inset-bottom) + 14px)", background: "linear-gradient(180deg, rgba(8,10,9,0) 0%, #080A09 30%)" }}>
+            <a href={`/estimates?fromLead=${mostRecentLead.id}`} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: 54, borderRadius: 16, backgroundColor: GREEN, color: BLACK, fontSize: 17, fontWeight: 700, textDecoration: "none" }}>New estimate</a>
+          </div>
+        )}
       </div>
 
       {showContact && mostRecentLead && (
@@ -316,10 +246,12 @@ function PersonCard({
   person,
   industry,
   companyName,
+  canEstimate,
 }: {
   person: PersonRecord
   industry: string | null
   companyName: string
+  canEstimate: boolean
 }) {
   const [showDetail, setShowDetail] = useState(false)
   const displayName = person.name || "Unknown Guest"
@@ -382,10 +314,11 @@ function PersonCard({
       </button>
 
       {showDetail && (
-        <PersonDetailSheet
+        <PersonDetailPage
           person={person}
           industry={industry}
           companyName={companyName}
+          canEstimate={canEstimate}
           onClose={() => setShowDetail(false)}
         />
       )}
@@ -401,12 +334,14 @@ export default function PeopleClient({
   tabLabelSingular,
   industry,
   companyName,
+  canEstimate = false,
 }: {
   people: PersonRecord[]
   tabLabel: string
   tabLabelSingular: string
   industry: string | null
   companyName: string
+  canEstimate?: boolean
 }) {
   const [search, setSearch] = useState("")
 
@@ -494,6 +429,7 @@ export default function PeopleClient({
               person={person}
               industry={industry}
               companyName={companyName}
+              canEstimate={canEstimate}
             />
           ))}
         </div>

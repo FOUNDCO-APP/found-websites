@@ -68,9 +68,10 @@ type Props = {
   includedAddonSlug: string | null
   disabledAddons: string[]
   enableDomainConnectProbe?: boolean
+  startOnContact?: boolean
 }
 
-export default function SiteEditor({ company, config: initialConfig, photos, stockImages: initialStockImages, mediaPhotos, primaryIntent: initialIntent, industryCategory, activeAddons, plan, subscriptionStatus, bookingCtaLabel, vibe, layoutOverride: initialLayoutOverride, primaryColor: initialPrimaryColor, navbarDark: initialNavbarDark, includedAddonSlug, disabledAddons, enableDomainConnectProbe = false }: Props) {
+export default function SiteEditor({ company, config: initialConfig, photos, stockImages: initialStockImages, mediaPhotos, primaryIntent: initialIntent, industryCategory, activeAddons, plan, subscriptionStatus, bookingCtaLabel, vibe, layoutOverride: initialLayoutOverride, primaryColor: initialPrimaryColor, navbarDark: initialNavbarDark, includedAddonSlug, disabledAddons, enableDomainConnectProbe = false, startOnContact = false }: Props) {
   const editorTouchStartY = useRef(0)
   const [config, setConfig] = useState<Config>(initialConfig ?? {})
   const [editing, setEditing] = useState<string | null>(null)
@@ -170,7 +171,9 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
 
   // Edit My Site is a hub: pick a page/section, edit just that, come back.
   // Not one long scrolling page. See DESIGN_DECISIONS.md [2026-07-27].
-  const [view, setView] = useState<View>("hub")
+  const [view, setView] = useState<View>(startOnContact ? "businessInfo" : "hub")
+  // Opened straight from Business Info: Back on Logo & contact returns there.
+  const cameFromBusinessInfo = useRef(startOnContact)
   const [pickedForGallery, setPickedForGallery] = useState<string[]>([])
   const [nameOnlyChosen, setNameOnlyChosen] = useState(false)
   // Back from a page returns to wherever the owner came from: the
@@ -180,7 +183,14 @@ export default function SiteEditor({ company, config: initialConfig, photos, sto
   useEffect(() => {
     if (view === "hub" || view === "business") setReturnTo(view)
   }, [view])
-  const goBack = () => setView(returnTo)
+  const goBack = () => {
+    if (cameFromBusinessInfo.current && view === "businessInfo" && typeof window !== "undefined" && window.history.length > 1) {
+      window.history.back()
+      return
+    }
+    cameFromBusinessInfo.current = false
+    setView(returnTo)
+  }
   // Sub-screens (Special or news, Main button) open from the hub or from
   // the Home page; Back returns to whichever one opened them.
   const [subBack, setSubBack] = useState<View>("hub")

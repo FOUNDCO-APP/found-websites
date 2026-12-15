@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { redirect } from "next/navigation"
 import { getBusinessModel } from "@/lib/getBusinessModel"
 import PeopleClient from "@/components/dashboard/PeopleClient"
+import { getEffectiveAddons } from "@/lib/featureAccess"
 
 export type LeadItem = {
   id: string
@@ -130,11 +131,20 @@ export default async function PeoplePage() {
   if (!(await requireOwnerAccess(user?.id ?? "", user?.email ?? "", company))) redirect("/photos")
 
   const admin = createAdminClient()
-  const { data: leads } = await admin
-    .from("leads")
-    .select("id, name, email, phone, message, type, source, status, created_at, partial_answers")
-    .eq("company_id", company.id)
-    .order("created_at", { ascending: false })
+  const [{ data: leads }, { data: addonRows }] = await Promise.all([
+    admin
+      .from("leads")
+      .select("id, name, email, phone, message, type, source, status, created_at, partial_answers")
+      .eq("company_id", company.id)
+      .order("created_at", { ascending: false }),
+    admin.from("addon_subscriptions").select("addon_slug").eq("company_id", company.id).eq("active", true),
+  ])
+  const canEstimate = getEffectiveAddons(
+    company.plan,
+    (addonRows ?? []).map((r: { addon_slug: string }) => r.addon_slug),
+    company.included_addon_slug,
+    company.disabled_addons ?? [],
+  ).includes("quote_payments")
 
   const people = groupLeads(((leads ?? []) as LeadItem[]).filter(lead => lead.status !== "spam"))
   const bm = getBusinessModel(company.industry_category, null)
@@ -148,6 +158,7 @@ export default async function PeoplePage() {
       tabLabelSingular={tabLabelSingular}
       industry={company.industry_category ?? null}
       companyName={company.name ?? ""}
+      canEstimate={canEstimate}
     />
   )
 }
