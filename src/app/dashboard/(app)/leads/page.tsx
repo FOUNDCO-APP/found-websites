@@ -9,7 +9,8 @@ import { addContact } from "../contacts/actions"
 import LeadContactSheet from "@/components/dashboard/LeadContactSheet"
 import DashboardLaunchLoader from "@/components/dashboard/DashboardLaunchLoader"
 import { classifyRequest, dashboardInboxIntentFor, isOrderRequest, isReservationRequest } from "@/lib/dashboard/requestKinds"
-import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
+import { TabPageHeader, BackArrow } from "@/components/dashboard/InnerPageBar"
+import { formatPhoneDisplay } from "@/lib/formatPhone"
 
 type LeadRow = {
   id: string
@@ -1095,6 +1096,7 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
   const [temp, setTemp] = useState<"hot" | "warm" | "cold">((lead.temperature as "hot"|"warm"|"cold") ?? "warm")
   const [saving, setSaving] = useState(false)
   const [savingContact, setSavingContact] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   const isDone = lead.status === "closed"
   const isSpam = lead.status === "spam"
@@ -1170,290 +1172,378 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
     onClose()
   }
 
+  async function saveTemperature(next: "hot" | "warm" | "cold") {
+    setMenuOpen(false)
+    setTemp(next)
+    try {
+      const res = await fetch("/api/leads", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: lead.id, temperature: next }),
+      })
+      const data = await res.json()
+      if (data.lead) onSaved(data.lead)
+    } catch {}
+  }
+
+  const details = onlineOrder ? [] : requestDetails(lead)
+  const heroDetail = details.find(row => row.label === "Service") ?? null
+  const otherDetails = details.filter(row => row !== heroDetail)
+  const receivedLabel = lead.created_at ? formatReceived(lead.created_at) : ""
+  const sourceText = lead.source ? (sourceLabel(lead.source) ?? lead.source) : ""
+  const metaLine = [receivedLabel, sourceText].filter(Boolean).join(" · ")
+  const showEstimateCta = isEstimateRequest && !onlineOrder && !isDone && !isSpam
+  const canEdit = !isDone && !isSpam
+  const pageTitle = mode === "edit" ? "Edit details" : intentLabel.singular
+
+  // Bottom actions: one clear next step, pinned.
+  let primary: { label: string; onClick: () => void; icon?: React.ReactNode } | null = null
+  let secondary: { label: string; onClick: () => void } | null = null
+  if (mode === "view") {
+    if (isSpam) {
+      primary = { label: "Not spam, move to my list", onClick: () => onNotSpam(lead.id) }
+    } else if (isDone) {
+      secondary = { label: "Reopen", onClick: () => onReopen(lead.id) }
+    } else if (showEstimateCta) {
+      primary = { label: "Create Estimate", onClick: () => onCreateEstimate(lead.id), icon: <EstimateGlyph /> }
+      secondary = { label: "Mark as done", onClick: handleMarkDone }
+    } else {
+      primary = { label: "Mark as done", onClick: handleMarkDone, icon: <CheckGlyph /> }
+    }
+  }
+  const hasFooter = Boolean(primary || secondary)
+
   return (
     <>
-      <div onClick={onClose} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.65)", zIndex: 60, backdropFilter: "blur(4px)" }}/>
       <div style={{
-        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 70,
-        backgroundColor: "#101411",
-        borderTop: "1px solid rgba(255,255,255,0.1)",
-        borderRadius: "28px 28px 0 0",
-        padding: "14px 22px 36px",
-        maxHeight: "88dvh",
-        overflowY: "auto",
+        position: "fixed", inset: 0, zIndex: 70,
+        backgroundColor: FOUND_BLACK, color: "white",
+        display: "flex", flexDirection: "column",
       }}>
-        <div style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.15)", margin: "0 auto 22px" }}/>
+        {/* Top bar: back, title, more */}
+        <div style={{
+          display: "grid", gridTemplateColumns: "48px minmax(0, 1fr) 48px", alignItems: "center",
+          padding: "calc(env(safe-area-inset-top, 0px) + 4px) 6px 6px",
+          borderBottom: "1px solid rgba(255,255,255,0.06)", flexShrink: 0,
+        }}>
+          <button type="button" aria-label="Back" onClick={() => (mode === "edit" ? setMode("view") : onClose())} style={iconButtonStyle(SIGNAL_GREEN)}>
+            <BackArrow />
+          </button>
+          <h2 style={{ margin: 0, textAlign: "center", color: "white", ...TYPE.headline, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {pageTitle}
+          </h2>
+          {mode === "view" ? (
+            <button type="button" aria-label="More" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)} style={iconButtonStyle("white")}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+            </button>
+          ) : <span />}
+        </div>
 
-        {/* Done state — offer to save to contacts */}
-        {mode === "done" && (
-          <div style={{ textAlign: "center", paddingTop: 16, paddingBottom: 8 }}>
-            <div style={{
-              width: 60, height: 60, borderRadius: "50%",
-              backgroundColor: `${SIGNAL_GREEN}18`,
-              border: `1px solid ${SIGNAL_GREEN}33`,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              margin: "0 auto 20px",
+        {menuOpen && mode === "view" && (
+          <>
+            <div onClick={() => setMenuOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 1 }} />
+            <div role="menu" style={{
+              position: "absolute", zIndex: 2, right: 14, top: "calc(env(safe-area-inset-top, 0px) + 58px)",
+              width: 232, borderRadius: 16, overflow: "hidden",
+              backgroundColor: "rgba(34,38,36,0.97)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
+              boxShadow: "0 20px 40px rgba(0,0,0,0.5)", border: "1px solid rgba(255,255,255,0.08)",
             }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12"/>
-              </svg>
+              {canEdit && (
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setMode("edit") }} style={menuItemStyle()}>
+                  Edit details
+                </button>
+              )}
+              {canEdit && intentLabel.hasTemperature && (
+                <div style={{ padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                  <div style={{ color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 8, ...TYPE.footnote }}>Temperature</div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    {(["hot", "warm", "cold"] as const).map(t => (
+                      <button key={t} type="button" onClick={() => saveTemperature(t)} style={{
+                        flex: 1, height: 34, borderRadius: 10, cursor: "pointer",
+                        border: `1.5px solid ${temp === t ? TEMP_COLORS[t] : "rgba(255,255,255,0.12)"}`,
+                        backgroundColor: temp === t ? `${TEMP_COLORS[t]}22` : "transparent",
+                        color: temp === t ? TEMP_COLORS[t] : "rgba(255,255,255,0.6)", fontSize: 13, fontWeight: 700,
+                      }}>{t === "hot" ? "Hot" : t === "warm" ? "Warm" : "Cold"}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {isSpam ? (
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onNotSpam(lead.id) }} style={menuItemStyle()}>
+                  Not spam
+                </button>
+              ) : (
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onMarkSpam(lead.id) }} style={menuItemStyle("#FF6B6B")}>
+                  Mark as spam
+                </button>
+              )}
             </div>
-            <h2 style={{ margin: "0 0 8px", color: "white", ...TYPE.title }}>Marked as done</h2>
-            {(lead.phone || lead.email) && (
-              <>
-                <p style={{ margin: "0 0 24px", color: "white", opacity: TEXT_OPACITY.secondary, ...TYPE.subhead, lineHeight: 1.6 }}>
-                  Want to save {lead.name || "this person"} to your contacts?
-                </p>
-                <div style={{ display: "flex", gap: 10 }}>
+          </>
+        )}
+
+        <div style={{
+          flex: 1, overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch",
+          padding: `22px 20px ${hasFooter ? 150 : 40}px`,
+        } as React.CSSProperties}>
+          <div style={{ maxWidth: 640, margin: "0 auto" }}>
+
+            {/* Done state — offer to save to contacts */}
+            {mode === "done" && (
+              <div style={{ textAlign: "center", paddingTop: 40, paddingBottom: 8 }}>
+                <div style={{
+                  width: 60, height: 60, borderRadius: "50%",
+                  backgroundColor: `${SIGNAL_GREEN}18`, border: `1px solid ${SIGNAL_GREEN}33`,
+                  display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px",
+                }}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <h2 style={{ margin: "0 0 8px", color: "white", ...TYPE.title }}>Marked as done</h2>
+                {(lead.phone || lead.email) ? (
+                  <>
+                    <p style={{ margin: "0 0 24px", color: "white", opacity: TEXT_OPACITY.secondary, ...TYPE.subhead, lineHeight: 1.6 }}>
+                      Want to save {lead.name || "this person"} to your contacts?
+                    </p>
+                    <div style={{ display: "flex", gap: 10 }}>
+                      <button onClick={onClose} style={{
+                        flex: 1, padding: "14px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.1)",
+                        backgroundColor: "transparent", color: "rgba(255,255,255,0.5)", fontSize: 15, fontWeight: 600, cursor: "pointer",
+                      }}>Skip</button>
+                      <button onClick={handleSaveToContacts} disabled={savingContact} style={{
+                        flex: 2, padding: "14px 0", borderRadius: 14, border: "none",
+                        backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 15, fontWeight: 700,
+                        cursor: savingContact ? "default" : "pointer", opacity: savingContact ? 0.6 : 1,
+                      }}>{savingContact ? "Saving…" : "Save to Contacts"}</button>
+                    </div>
+                  </>
+                ) : (
                   <button onClick={onClose} style={{
-                    flex: 1, padding: "14px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.1)",
-                    backgroundColor: "transparent", color: "rgba(255,255,255,0.4)", fontSize: 14, fontWeight: 600, cursor: "pointer",
-                  }}>Skip</button>
-                  <button onClick={handleSaveToContacts} disabled={savingContact} style={{
-                    flex: 2, padding: "14px 0", borderRadius: 14, border: "none",
-                    backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 14, fontWeight: 700,
-                    cursor: savingContact ? "default" : "pointer", opacity: savingContact ? 0.6 : 1,
-                  }}>{savingContact ? "Saving…" : "Save to Contacts"}</button>
+                    marginTop: 16, padding: "14px 32px", borderRadius: 14, border: "none",
+                    backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 15, fontWeight: 700, cursor: "pointer",
+                  }}>Done</button>
+                )}
+              </div>
+            )}
+
+            {/* View mode */}
+            {mode === "view" && (
+              <>
+                <h1 style={{ margin: 0, color: "white", fontSize: 30, lineHeight: 1.1, fontWeight: 800, letterSpacing: "-0.02em", overflowWrap: "anywhere" }}>
+                  {lead.name || "Unknown"}
+                </h1>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10 }}>
+                  {intentLabel.hasTemperature && !isDone && !isSpam && (
+                    <span style={statusPillStyle(TEMP_COLORS[temp] ?? tempColor)}>
+                      <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: "currentColor" }} />
+                      {temp === "hot" ? "Hot" : temp === "cold" ? "Cold" : "Warm"}
+                    </span>
+                  )}
+                  {isDone && <span style={statusPillStyle(SIGNAL_GREEN)}>Done</span>}
+                  {isSpam && <span style={statusPillStyle("rgba(255,255,255,0.6)")}>Held as spam</span>}
+                  {metaLine && <span style={{ color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.subhead }}>{metaLine}</span>}
+                </div>
+
+                {/* Call / Text / Email — round, like iPhone Contacts */}
+                {!isSpam && (phoneHref || smsHref || (!onlineOrder && emailHref)) && (
+                  <div style={{ display: "flex", justifyContent: "space-around", gap: 10, margin: "24px 0 28px" }}>
+                    {phoneHref && (
+                      <a href={phoneHref} style={roundActionStyle}>
+                        <span style={roundIconStyle}>
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.1 1.22 2 2 0 012.11 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.09a16 16 0 006 6l.45-.45a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92z"/></svg>
+                        </span>
+                        Call
+                      </a>
+                    )}
+                    {smsHref && (
+                      <button type="button" onClick={() => { setContactChannel("sms"); setShowContactSheet(true) }} style={roundActionStyle}>
+                        <span style={roundIconStyle}>
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                        </span>
+                        Text
+                      </button>
+                    )}
+                    {!onlineOrder && emailHref && (
+                      <button type="button" onClick={() => { setContactChannel("email"); setShowContactSheet(true) }} style={roundActionStyle}>
+                        <span style={roundIconStyle}>
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
+                        </span>
+                        Email
+                      </button>
+                    )}
+                  </div>
+                )}
+                {isSpam && <div style={{ height: 24 }} />}
+
+                {/* Orders keep their ticket */}
+                {onlineOrder && (
+                  <>
+                    <SectionLabel>{shopOrder ? "Order" : "Kitchen ticket"}</SectionLabel>
+                    <div style={{ ...cardStyle, padding: 18 }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
+                        <div style={{ color: "white", ...TYPE.title }}>{orderTotal}</div>
+                        <button onClick={printKitchenTicket} style={{ padding: "10px 14px", borderRadius: 12, border: "none", backgroundColor: "white", color: FOUND_BLACK, fontSize: 14, fontWeight: 800, cursor: "pointer" }}>
+                          Print
+                        </button>
+                      </div>
+                      {(pickupTime || (shopOrder && fulfillment)) && (
+                        <div style={{ marginBottom: 12, padding: "10px 14px", borderRadius: 10, border: "2px solid rgba(255,255,255,0.18)", textAlign: "center", color: "white", ...TYPE.headline }}>
+                          {pickupTime ? `Pickup ${pickupTime}` : `${fulfillment === "shipping" ? "Shipping" : "Pickup"}${shippingAddress ? `: ${shippingAddress}` : ""}`}
+                        </div>
+                      )}
+                      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                        {items.map((item, index) => (
+                          <div key={`${item.name}-${index}`} style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "white", opacity: TEXT_OPACITY.secondary, ...TYPE.body }}>
+                            <span>{item.quantity || 1}x {item.name || "Item"}</span>
+                            <span>{formatCents(Number(item.unit_amount || 0) * Number(item.quantity || 1))}</span>
+                          </div>
+                        ))}
+                      </div>
+                      {orderNotes && (
+                        <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.1)", color: "white", opacity: TEXT_OPACITY.secondary, whiteSpace: "pre-wrap", ...TYPE.body }}>
+                          {orderNotes}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                {/* What they need */}
+                {details.length > 0 && (
+                  <>
+                    <SectionLabel>What they need</SectionLabel>
+                    <div style={cardStyle}>
+                      {heroDetail && (
+                        <div style={{ padding: "16px 18px 15px", borderBottom: otherDetails.length ? rowBorder : "none" }}>
+                          <div style={{ color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 3, ...TYPE.footnote }}>{heroDetail.label}</div>
+                          <div style={{ color: "white", fontSize: 22, lineHeight: 1.25, fontWeight: 700, letterSpacing: "-0.01em", overflowWrap: "anywhere" }}>{heroDetail.value}</div>
+                        </div>
+                      )}
+                      {otherDetails.map((row, index) => (
+                        <InfoRow
+                          key={row.label}
+                          label={row.label}
+                          value={row.value}
+                          href={/address/i.test(row.label) ? `https://maps.apple.com/?q=${encodeURIComponent(row.value)}` : undefined}
+                          last={index === otherDetails.length - 1}
+                          stacked={row.label === "Details"}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {/* In their words */}
+                {lead.message && !onlineOrder && (
+                  <>
+                    <SectionLabel>In their words</SectionLabel>
+                    <div style={{ ...cardStyle, padding: "16px 18px", color: "rgba(255,255,255,0.88)", whiteSpace: "pre-wrap", overflowWrap: "anywhere", ...TYPE.body }}>
+                      “{lead.message.trim()}”
+                    </div>
+                  </>
+                )}
+
+                {/* Contact */}
+                {(lead.phone || lead.email) && (
+                  <>
+                    <SectionLabel>Contact</SectionLabel>
+                    <div style={cardStyle}>
+                      {lead.phone && (
+                        <InfoRow label="Phone" value={formatPhoneDisplay(lead.phone)} href={isSpam ? undefined : phoneHref ?? undefined} last={!lead.email} />
+                      )}
+                      {lead.email && (
+                        <InfoRow label="Email" value={lead.email} href={isSpam ? undefined : emailHref ?? undefined} last />
+                      )}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
+            {/* Edit mode */}
+            {mode === "edit" && (
+              <>
+                {intentLabel.hasTemperature && (
+                  <div style={{ marginBottom: 18 }}>
+                    <div style={editLabelStyle}>Temperature</div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      {(["hot", "warm", "cold"] as const).map(t => (
+                        <button key={t} onClick={() => setTemp(t)} style={{
+                          flex: 1, padding: "11px 0", borderRadius: 12,
+                          border: `1.5px solid ${temp === t ? TEMP_COLORS[t] : "rgba(255,255,255,0.1)"}`,
+                          backgroundColor: temp === t ? `${TEMP_COLORS[t]}18` : "transparent",
+                          cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                        }}>
+                          <div style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: temp === t ? TEMP_COLORS[t] : "rgba(255,255,255,0.25)", flexShrink: 0 }}/>
+                          <span style={{ ...TYPE.subhead, fontWeight: 700, color: temp === t ? TEMP_COLORS[t] : "rgba(255,255,255,0.45)" }}>
+                            {t === "hot" ? "Hot" : t === "warm" ? "Warm" : "Cold"}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {[
+                  { label: "Name", val: name, set: setName, placeholder: "Full name", type: "text", auto: "name" },
+                  { label: "Phone", val: phone, set: setPhone, placeholder: "Phone number", type: "tel", auto: "tel" },
+                  { label: "Email", val: email, set: setEmail, placeholder: "Email address", type: "email", auto: "email" },
+                ].map(f => (
+                  <div key={f.label} style={{ marginBottom: 14 }}>
+                    <div style={editLabelStyle}>{f.label}</div>
+                    <input value={f.val} onChange={e => f.set(e.target.value)} placeholder={f.placeholder} type={f.type} autoComplete={f.auto}
+                      style={editInputStyle}
+                    />
+                  </div>
+                ))}
+
+                <div style={{ marginBottom: 22 }}>
+                  <div style={editLabelStyle}>Their message</div>
+                  <textarea value={message} onChange={e => setMessage(e.target.value)} placeholder="Add notes…" rows={4}
+                    style={{ ...editInputStyle, resize: "none", lineHeight: 1.6, fontFamily: "inherit" }}
+                  />
+                </div>
+
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button onClick={() => setMode("view")} style={{
+                    flex: 1, padding: "15px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.1)",
+                    backgroundColor: "transparent", color: "rgba(255,255,255,0.55)", fontSize: 15, fontWeight: 600, cursor: "pointer",
+                  }}>Cancel</button>
+                  <button onClick={handleSave} disabled={saving || !name.trim()} style={{
+                    flex: 2, padding: "15px 0", borderRadius: 14, border: "none",
+                    backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 15, fontWeight: 700,
+                    cursor: saving ? "default" : "pointer", opacity: saving || !name.trim() ? 0.6 : 1,
+                  }}>{saving ? "Saving…" : "Save changes"}</button>
                 </div>
               </>
             )}
-            {!lead.phone && !lead.email && (
-              <button onClick={onClose} style={{
-                marginTop: 16, padding: "14px 32px", borderRadius: 14, border: "none",
-                backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 14, fontWeight: 700, cursor: "pointer",
-              }}>Done</button>
-            )}
           </div>
-        )}
+        </div>
 
-        {/* View mode */}
-        {mode === "view" && (
-          <>
-            <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 24 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <h2 style={{ margin: "0 0 8px", color: "white", ...TYPE.title }}>
-                  {lead.name || "Unknown"}
-                </h2>
-                {intentLabel.hasTemperature && !isDone && !isSpam && (
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 100, backgroundColor: `${tempColor}18` }}>
-                    <div style={{ width: 5, height: 5, borderRadius: "50%", backgroundColor: tempColor }}/>
-                    <span style={{ color: tempColor, ...TYPE.caption }}>
-                      {lead.temperature ?? "warm"}
-                    </span>
-                  </div>
-                )}
-                {isDone && (
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 100, backgroundColor: `${SIGNAL_GREEN}12` }}>
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                    <span style={{ color: SIGNAL_GREEN, ...TYPE.caption }}>Done</span>
-                  </div>
-                )}
-                {isSpam && (
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 100, backgroundColor: "rgba(255,255,255,0.08)" }}>
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
-                    <span style={{ color: "rgba(255,255,255,0.5)", ...TYPE.caption }}>Spam</span>
-                  </div>
-                )}
-              </div>
-              {!isDone && !isSpam && (
-                <button onClick={() => setMode("edit")} style={{
-                  padding: "8px 16px", borderRadius: 100, border: "1px solid rgba(255,255,255,0.12)",
-                  backgroundColor: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.6)",
-                  fontSize: 14, fontWeight: 700, cursor: "pointer", flexShrink: 0,
+        {/* Pinned next step */}
+        {hasFooter && (
+          <div style={{
+            position: "absolute", left: 0, right: 0, bottom: 0,
+            padding: "18px 20px calc(env(safe-area-inset-bottom, 0px) + 14px)",
+            background: `linear-gradient(to top, ${FOUND_BLACK} 72%, rgba(8,10,9,0))`,
+          }}>
+            <div style={{ maxWidth: 640, margin: "0 auto", display: "grid", gap: 4 }}>
+              {primary && (
+                <button type="button" onClick={primary.onClick} style={{
+                  height: 54, borderRadius: 16, border: "none", backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK,
+                  fontSize: 17, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
                 }}>
-                  Edit
+                  {primary.icon}{primary.label}
+                </button>
+              )}
+              {secondary && (
+                <button type="button" onClick={secondary.onClick} style={{
+                  height: 46, borderRadius: 14, border: "none", backgroundColor: "transparent",
+                  color: "rgba(255,255,255,0.72)", fontSize: 16, fontWeight: 600, cursor: "pointer",
+                }}>
+                  {secondary.label}
                 </button>
               )}
             </div>
-
-            {onlineOrder && !isSpam && (
-              <div style={{ marginBottom: 18, padding: 18, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
-                  <div>
-                    <div style={{ color: SIGNAL_GREEN, marginBottom: 4, ...TYPE.caption }}>{shopOrder ? "Order Ticket" : "Kitchen Ticket"}</div>
-                    <div style={{ color: "white", ...TYPE.title }}>{orderTotal}</div>
-                  </div>
-                  <button onClick={printKitchenTicket} style={{ padding: "10px 14px", borderRadius: 12, border: "none", backgroundColor: "white", color: FOUND_BLACK, fontSize: 13, fontWeight: 900, cursor: "pointer" }}>
-                    Print
-                  </button>
-                </div>
-                {(pickupTime || (shopOrder && fulfillment)) && (
-                  <div style={{ marginBottom: 12, padding: "10px 14px", borderRadius: 10, border: "2px solid rgba(255,255,255,0.18)", textAlign: "center", color: "white", ...TYPE.headline }}>
-                    {pickupTime ? `Pickup ${pickupTime}` : `${fulfillment === "shipping" ? "Shipping" : "Pickup"}${shippingAddress ? `: ${shippingAddress}` : ""}`}
-                  </div>
-                )}
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {items.map((item, index) => (
-                    <div key={`${item.name}-${index}`} style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "white", opacity: TEXT_OPACITY.secondary, ...TYPE.body }}>
-                      <span>{item.quantity || 1}x {item.name || "Item"}</span>
-                      <span>{formatCents(Number(item.unit_amount || 0) * Number(item.quantity || 1))}</span>
-                    </div>
-                  ))}
-                </div>
-                {orderNotes && (
-                  <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.1)", color: "white", opacity: TEXT_OPACITY.secondary, whiteSpace: "pre-wrap", ...TYPE.body }}>
-                    {orderNotes}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Mark as Done / Reopen — TOP position for online orders */}
-            {onlineOrder && !isSpam && (
-              isDone ? (
-                <button onClick={() => onReopen(lead.id)} style={{ width: "100%", marginBottom: 16, padding: "14px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "transparent", color: "rgba(255,255,255,0.4)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
-                  Reopen
-                </button>
-              ) : (
-                <button onClick={handleMarkDone} style={{ width: "100%", marginBottom: 16, padding: "15px 0", borderRadius: 14, border: "none", backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 15, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                  Mark as Done
-                </button>
-              )
-            )}
-
-            {/* Call / Text (orders) — Call / Text / Email (regular leads) */}
-            {!isSpam && (phoneHref || smsHref || (!onlineOrder && emailHref)) && (
-              <div style={{ display: "flex", gap: 8, marginBottom: 24 }}>
-                {phoneHref && (
-                  <a href={phoneHref} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 0", borderRadius: 18, backgroundColor: `${SIGNAL_GREEN}15`, textDecoration: "none" }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.1 1.22 2 2 0 012.11 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.09a16 16 0 006 6l.45-.45a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92z"/></svg>
-                    <span style={{ fontSize: 13, fontWeight: 800, color: SIGNAL_GREEN }}>Call</span>
-                  </a>
-                )}
-                {smsHref && (
-                  <button onClick={() => { setContactChannel("sms"); setShowContactSheet(true) }} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 0", borderRadius: 18, backgroundColor: "rgba(255,255,255,0.05)", border: "none", cursor: "pointer" }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-                    <span style={{ fontSize: 13, fontWeight: 800, color: "rgba(255,255,255,0.6)" }}>Text</span>
-                  </button>
-                )}
-                {!onlineOrder && emailHref && (
-                  <button onClick={() => { setContactChannel("email"); setShowContactSheet(true) }} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 0", borderRadius: 18, backgroundColor: "rgba(255,255,255,0.05)", border: "none", cursor: "pointer" }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-                    <span style={{ fontSize: 13, fontWeight: 800, color: "rgba(255,255,255,0.6)" }}>Email</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-            {isEstimateRequest && !onlineOrder && !isDone && !isSpam && (
-              <button onClick={() => onCreateEstimate(lead.id)} style={{ width: "100%", marginBottom: 24, padding: "15px 0", borderRadius: 16, border: "none", backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 15, fontWeight: 850, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15h6"/></svg>
-                Create Estimate
-              </button>
-            )}
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 28 }}>
-              {!onlineOrder && requestDetails(lead).map(row => (
-                <DetailRow key={row.label} label={row.label} value={row.value} />
-              ))}
-              {lead.phone && <DetailRow label="Phone" value={lead.phone} />}
-              {lead.email && <DetailRow label="Email" value={lead.email} />}
-              {lead.created_at && (
-                <DetailRow label="Received" value={new Date(lead.created_at).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} />
-              )}
-              {lead.source && (
-                <DetailRow label="Source" value={sourceLabel(lead.source) ?? lead.source} />
-              )}
-              {lead.message && (
-                <div>
-                  <div style={{ color: "white", opacity: TEXT_OPACITY.tertiary, marginBottom: 8, ...TYPE.caption }}>Notes</div>
-                  <p style={{ margin: 0, color: "white", opacity: TEXT_OPACITY.secondary, whiteSpace: "pre-wrap", ...TYPE.body }}>
-                    {lead.message}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Mark as Done / Reopen — bottom position for regular leads only */}
-            {isSpam ? (
-              <button onClick={() => onNotSpam(lead.id)} style={{ width: "100%", marginBottom: 12, padding: "15px 0", borderRadius: 14, border: "none", backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 15, fontWeight: 800, cursor: "pointer" }}>
-                Not spam, move to my list
-              </button>
-            ) : (
-              <button onClick={() => onMarkSpam(lead.id)} style={{ width: "100%", marginBottom: 12, padding: "14px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "transparent", color: "rgba(255,255,255,0.42)", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
-                Mark as spam
-              </button>
-            )}
-
-            {!onlineOrder && !isSpam && (
-              isDone ? (
-                <button onClick={() => onReopen(lead.id)} style={{ width: "100%", padding: "14px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "transparent", color: "rgba(255,255,255,0.4)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
-                  Reopen
-                </button>
-              ) : (
-                <button onClick={handleMarkDone} style={{ width: "100%", padding: "15px 0", borderRadius: 14, border: "none", backgroundColor: `${SIGNAL_GREEN}18`, color: SIGNAL_GREEN, fontSize: 15, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                  Mark as Done
-                </button>
-              )
-            )}
-          </>
-        )}
-
-        {/* Edit mode */}
-        {mode === "edit" && (
-          <>
-            <div style={{ color: SIGNAL_GREEN, marginBottom: 18, ...TYPE.caption }}>Edit {intentLabel.singular}</div>
-
-            {intentLabel.hasTemperature && (
-              <div style={{ marginBottom: 16 }}>
-                <div style={{ color: "white", opacity: TEXT_OPACITY.secondary, marginBottom: 8, ...TYPE.caption }}>Temperature</div>
-                <div style={{ display: "flex", gap: 8 }}>
-                  {(["hot","warm","cold"] as const).map(t => (
-                    <button key={t} onClick={() => setTemp(t)} style={{
-                      flex: 1, padding: "10px 0", borderRadius: 12,
-                      border: `1.5px solid ${temp === t ? TEMP_COLORS[t] : "rgba(255,255,255,0.1)"}`,
-                      backgroundColor: temp === t ? `${TEMP_COLORS[t]}18` : "transparent",
-                      cursor: "pointer",
-                      display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-                    }}>
-                      <div style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: temp === t ? TEMP_COLORS[t] : "rgba(255,255,255,0.25)", flexShrink: 0 }}/>
-                      <span style={{ ...TYPE.subhead, fontWeight: 700, color: temp === t ? TEMP_COLORS[t] : "rgba(255,255,255,0.4)" }}>
-                        {t === "hot" ? "Hot" : t === "warm" ? "Warm" : "Cold"}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {[
-              { label: "Name", val: name, set: setName, placeholder: "Full name" },
-              { label: "Phone", val: phone, set: setPhone, placeholder: "Phone number" },
-              { label: "Email", val: email, set: setEmail, placeholder: "Email address" },
-            ].map(f => (
-              <div key={f.label} style={{ marginBottom: 14 }}>
-                <div style={{ fontSize: 14, color: "rgba(255,255,255,0.55)", marginBottom: 6, letterSpacing: "0.08em", textTransform: "uppercase" }}>{f.label}</div>
-                <input value={f.val} onChange={e => f.set(e.target.value)} placeholder={f.placeholder}
-                  style={{ width: "100%", padding: "13px 16px", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 15, outline: "none", boxSizing: "border-box" }}
-                />
-              </div>
-            ))}
-
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 14, color: "rgba(255,255,255,0.55)", marginBottom: 6, letterSpacing: "0.08em", textTransform: "uppercase" }}>Notes</div>
-              <textarea value={message} onChange={e => setMessage(e.target.value)} placeholder="Add notes…" rows={4}
-                style={{ width: "100%", padding: "13px 16px", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 15, outline: "none", resize: "none", boxSizing: "border-box", lineHeight: 1.6, fontFamily: "inherit" }}
-              />
-            </div>
-
-            <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => setMode("view")} style={{
-                flex: 1, padding: "14px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.1)",
-                backgroundColor: "transparent", color: "rgba(255,255,255,0.4)", fontSize: 14, fontWeight: 600, cursor: "pointer",
-              }}>Cancel</button>
-              <button onClick={handleSave} disabled={saving || !name.trim()} style={{
-                flex: 2, padding: "14px 0", borderRadius: 14, border: "none",
-                backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 14, fontWeight: 700,
-                cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1,
-              }}>{saving ? "Saving…" : "Save Changes"}</button>
-            </div>
-          </>
+          </div>
         )}
       </div>
       {showContactSheet && (
@@ -1469,15 +1559,117 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
   )
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function formatReceived(iso: string) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ""
+  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+  const today = new Date()
+  const yesterday = new Date()
+  yesterday.setDate(today.getDate() - 1)
+  if (date.toDateString() === today.toDateString()) return `Today, ${time}`
+  if (date.toDateString() === yesterday.toDateString()) return `Yesterday, ${time}`
+  const sameYear = date.getFullYear() === today.getFullYear()
+  return `${date.toLocaleDateString(undefined, sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" })}, ${time}`
+}
+
+const rowBorder = "1px solid rgba(255,255,255,0.06)"
+
+const cardStyle: React.CSSProperties = {
+  backgroundColor: "#111513",
+  borderRadius: 18,
+  overflow: "hidden",
+  marginBottom: 24,
+}
+
+const roundActionStyle: React.CSSProperties = {
+  flex: 1, maxWidth: 96,
+  display: "flex", flexDirection: "column", alignItems: "center", gap: 7,
+  background: "none", border: "none", padding: 0, cursor: "pointer", textDecoration: "none",
+  color: "rgba(255,255,255,0.82)", fontSize: 13, fontWeight: 600, fontFamily: "inherit",
+}
+
+const roundIconStyle: React.CSSProperties = {
+  width: 56, height: 56, borderRadius: 28,
+  backgroundColor: "#161A18",
+  display: "flex", alignItems: "center", justifyContent: "center",
+  color: SIGNAL_GREEN,
+}
+
+const editLabelStyle: React.CSSProperties = {
+  ...TYPE.footnote,
+  color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`,
+  marginBottom: 6,
+}
+
+const editInputStyle: React.CSSProperties = {
+  width: "100%", padding: "13px 16px", borderRadius: 14,
+  backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)",
+  color: "white", fontSize: 16, outline: "none", boxSizing: "border-box",
+}
+
+function iconButtonStyle(color: string): React.CSSProperties {
+  return { width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", color, cursor: "pointer", padding: 0 }
+}
+
+function menuItemStyle(color = "white"): React.CSSProperties {
+  return {
+    display: "block", width: "100%", textAlign: "left", padding: "14px 16px",
+    background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,0.08)",
+    color, fontSize: 16, fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
+  }
+}
+
+function statusPillStyle(color: string): React.CSSProperties {
+  return {
+    display: "inline-flex", alignItems: "center", gap: 6,
+    padding: "4px 10px", borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.07)", color,
+    fontSize: 13, fontWeight: 600,
+  }
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div>
-      <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, marginBottom: 4 }}>
-        {label}
-      </div>
-      <p style={{ margin: 0, ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-        {value}
-      </p>
+    <div style={{ ...TYPE.footnote, fontWeight: 600, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, margin: "0 0 8px 4px" }}>
+      {children}
     </div>
+  )
+}
+
+function InfoRow({ label, value, href, last, stacked }: { label: string; value: string; href?: string; last?: boolean; stacked?: boolean }) {
+  const valueStyle: React.CSSProperties = {
+    ...TYPE.body,
+    color: href ? SIGNAL_GREEN : "white",
+    fontWeight: 500,
+    textAlign: stacked ? "left" : "right",
+    overflowWrap: "anywhere",
+    textDecoration: "none",
+    whiteSpace: stacked ? "pre-wrap" : undefined,
+  }
+  return (
+    <div style={{
+      display: "flex", flexDirection: stacked ? "column" : "row",
+      justifyContent: "space-between", alignItems: stacked ? "stretch" : "baseline",
+      gap: stacked ? 4 : 16, padding: "14px 18px", borderBottom: last ? "none" : rowBorder,
+    }}>
+      <span style={{ ...TYPE.body, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, flexShrink: 0 }}>{label}</span>
+      {href ? (
+        <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" style={valueStyle}>{value}</a>
+      ) : (
+        <span style={valueStyle}>{value}</span>
+      )}
+    </div>
+  )
+}
+
+function EstimateGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15h6"/></svg>
+  )
+}
+
+function CheckGlyph() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
   )
 }

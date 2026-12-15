@@ -2,6 +2,22 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 15 — Request page is full screen (Jony-led redesign, approved by Shawn)
+
+- Shawn's iPhone check: the request details showed, but the screen read like a database record and opened as a slide-up (breaks the Dec 11 no-slide-ups rule).
+- Mockup approved: https://claude.ai/artifact/GnmUGwnnwf8QToZMmWLYFb
+- Built (`leads/page.tsx`, website only, no app build): tapping any request (or its alert) opens a full-screen page with a back arrow, the page name and a ••• menu.
+  1. Name, temperature, and "Today, 9:19 PM · Estimate form" at the top.
+  2. Round Call / Text / Email buttons like iPhone Contacts.
+  3. "What they need" card: the service is the headline, then budget, timeline, job address (opens Maps), date/time/party size for reservations.
+  4. "In their words": the customer's message as a quote. "Contact": phone shown as (520) 425-5542, phone and email tappable.
+  5. Pinned bottom: Create Estimate (estimate requests) or Mark as done, with Mark as done as a quiet button under Create Estimate. Held spam shows "Not spam, move to my list"; done requests show Reopen.
+  6. ••• menu: Edit details, temperature (Hot/Warm/Cold, saves right away), Mark as spam. Edit opens on the same page.
+  7. Orders keep their ticket and Print button.
+- Text/Email reply composer is unchanged (still its own sheet).
+- Not viewed on an iPhone.
+- Shawn's test: fully close FoundCo, reopen, tap a request: full page, service at the top, Create Estimate pinned at the bottom; try the ••• menu.
+
 ## December 15 — Lead screen shows everything the customer typed; alert opens that request (Shawn's iPhone test)
 
 - Shawn's test on audiopro.foundco.app/estimate: the push alert arrived and the lead landed in his main list (not held). But the lead screen only showed name, phone, email and the message; the service, budget, timeline and job address he typed were saved but never shown. Tapping the alert also took a while and opened the list, not the request.
