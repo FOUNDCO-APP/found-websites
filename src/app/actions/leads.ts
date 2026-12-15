@@ -14,7 +14,20 @@ import {
 } from "@/lib/emailBuilders"
 import { normalizeSubmittedRequestSource, normalizeSubmittedRequestType } from "@/lib/dashboard/requestKinds"
 import { checkPublicRateLimit, publicRateLimitMessage } from "@/lib/security/rateLimit"
-import { checkLeadSpam } from "@/lib/security/spamGuard"
+import { checkLeadSpam, type SpamCheck } from "@/lib/security/spamGuard"
+import { shieldPublicForm, type FormKind } from "@/lib/security/formShield"
+
+// Word checks plus the shared form shield (invisible bot check and limits that hold
+// across every server). Anything suspicious is saved as held spam and sends nothing.
+async function screenSubmission(kind: FormKind, companyId: string, spamCheck: SpamCheck) {
+  const shield = await shieldPublicForm(await headers(), { companyId, kind })
+  if (shield.verdict === "block") return { blocked: true as const }
+  const reasons = [...spamCheck.reasons, ...shield.reasons]
+  const isSpam = spamCheck.isSpam || shield.verdict === "hold"
+  return { blocked: false as const, isSpam, spamCheck: { ...spamCheck, isSpam, reasons } }
+}
+
+const TOO_MANY = "Too many requests from this connection. Please call us or try again later."
 
 export async function submitReservation(_: unknown, formData: FormData) {
   const companyId = formData.get("company_id") as string
@@ -43,12 +56,12 @@ export async function submitReservation(_: unknown, formData: FormData) {
     .select("name, email, phone, plan")
     .eq("id", companyId)
     .eq("active", true)
-    .eq("is_test", false)
-    .or("account_kind.is.null,account_kind.neq.test")
     .is("retired_at", null)
     .single()
   if (!company) return { success: false, error: "This form is unavailable." }
-  const spamCheck = checkLeadSpam({ name, phone, email, message: notes, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt })
+  const screened = await screenSubmission("reservation", companyId, checkLeadSpam({ name, phone, email, message: notes, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt }))
+  if (screened.blocked) return { success: false, error: TOO_MANY }
+  const spamCheck = screened.spamCheck
 
   const admin = createAdminClient()
   const { error } = await admin
@@ -181,12 +194,12 @@ export async function submitLead(_: unknown, formData: FormData) {
     .select("name, email, phone, plan, primary_intent")
     .eq("id", companyId)
     .eq("active", true)
-    .eq("is_test", false)
-    .or("account_kind.is.null,account_kind.neq.test")
     .is("retired_at", null)
     .single()
   if (!company) return { success: false, error: "This form is unavailable." }
-  const spamCheck = checkLeadSpam({ name, phone, email, service, message, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt })
+  const screened = await screenSubmission("lead", companyId, checkLeadSpam({ name, phone, email, service, message, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt }))
+  if (screened.blocked) return { success: false, error: TOO_MANY }
+  const spamCheck = screened.spamCheck
 
   const admin = createAdminClient()
   const { error } = await admin

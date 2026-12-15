@@ -1,4 +1,18 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 15 — Website forms protected for real; test sites' forms back on (approved by Shawn)
+
+- Shawn: forms must work (test sites are for testing) and Found must be trustworthy against spam and bots, for clients and for our own test sites.
+- Why Dec 5 got through: 28 fake HVAC requests, each with a different name/email/phone, passed the hidden trap, the too-fast timer and spam words; the per-visitor limit lived in each Vercel server's memory, so a bot spread across servers never hit it. Found auto-replied to 27 made-up addresses. The emergency fix only switched off test sites' forms.
+- Built (website only, no app build):
+  1. Vercel BotID (invisible, free Basic): `src/instrumentation-client.ts` checks the browser on /contact, /estimate, /book, /gallery/*, /api/bookings/create, /api/subscribe (also on clients' own domains).
+  2. Shared limits in the database (`form_submission_events` + `form_shield_hit`, migration `20261215190000_form_shield.sql`, applied live, server-only, IP stored only as a one-way hash, kept 2 days). Per hour: 3 per visitor per business, 8 per visitor across Found, 15 per business, 60 per business per day. Past 30 per visitor per hour nothing is saved.
+  3. `src/lib/security/formShield.ts` decides allow / hold / block. Held requests are saved as spam (shown in Leads under "Held as spam", "Not spam, move to my list" lets a real one through) and send no owner email, no auto-reply and no push; the visitor sees a normal thank-you.
+  4. Contact, estimate, job-page and reservation forms (`actions/leads.ts`), bookings (spam check added, suspicious bookings refused with the business's phone number) and email sign-up all go through it.
+  5. Test businesses' forms work again (still hidden from Google). Retired/inactive businesses stay closed.
+- If the bot check itself errors, the request is not held (never lose a real customer); limits still apply.
+- Not yet proven live: BotID's verdicts on the real site, clients' own domains, iPhone Safari. Not viewed on an iPhone.
+- Shawn's test after merge: on audiopro.foundco.app submit the contact form from your iPhone: thank-you, lead in Leads, push alert. Then I run a bot-style attack (no browser, many fast submissions): none reach Leads' main list or send email.
+
 ## December 14 — New-lead push notifications (approved by Shawn, needs a new app build + Apple push key)
 
 - Shawn's #2 for today. Alerts for: new website requests/leads, reservation requests, bookings, paid online orders and paid shop orders (same moments that already email the owner; spam never alerts).

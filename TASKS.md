@@ -1,5 +1,13 @@
 # Found Task Board
 
+## December 15 — Trust: website forms protected
+
+- [x] BotID + shared database limits on every public form; held requests send nothing; test sites' forms back on (built Dec 15).
+- [ ] After merge: Shawn's real iPhone submission on audiopro (thank-you, lead, push alert) and a bot-style attack that must not reach Leads or send email.
+- [ ] Watch test sites a few days; if bots still get through, add Cloudflare Turnstile as a backup.
+- [ ] Close old PR #1 (BotID draft) once this ships; it's replaced.
+- [ ] Next approved: time and place on job photos.
+
 ## December 13 — Photos and videos on the phone
 
 - [x] Camera thumbnail opens review (PR #64, needs app build).

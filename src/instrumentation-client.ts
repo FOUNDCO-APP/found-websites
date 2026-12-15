@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { initBotId } from "botid/client/core";
 import { MEDIA_STORAGE_DIAGNOSTIC_EVENT, sanitizeMediaStorageDiagnostic } from "@/lib/mediaStorageDiagnostics";
 import { MEDIA_UPLOAD_DIAGNOSTIC_EVENT, sanitizeMediaUploadDiagnostic } from "@/lib/mediaUploadDiagnostics";
 
@@ -44,5 +45,16 @@ if (typeof window !== "undefined" && process.env.NODE_ENV === "production") {
     }
   });
 }
+
+// Invisible bot check on every public website form (approved Dec 15). The server
+// verifies it in src/lib/security/formShield.ts. Forms on a business's own domain
+// post to these same paths. Local development skips it automatically.
+const formPages = ["/contact", "/estimate", "/book", "/gallery/*", "/api/bookings/create", "/api/subscribe"];
+initBotId({
+  protect: formPages.flatMap(path => [
+    { path, method: "POST" },
+    ...(path.startsWith("/api/") ? [] : [{ path: `/*${path}`, method: "POST" }]),
+  ]),
+});
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
