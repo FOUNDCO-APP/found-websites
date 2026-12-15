@@ -641,7 +641,7 @@ function LeadsPageInner() {
             <p style={{ margin: 0, ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>Nothing matched "{search}"</p>
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
             {searchResults.map(lead => (
               <LeadCard key={lead.id} lead={lead} hasTemperature={false} industry={industry} companyName={companyName} onSelect={setSelectedLead} onTempChange={updateTemp} isEstimateRequest={isEstimateReadyLead(lead, pageLabel.plural === "Estimate Requests")} onCreateEstimate={(id) => router.push(`/estimates?fromLead=${id}`)} onMarkDone={(id) => updateStatusLocal(id, "closed")} />
             ))}
@@ -696,7 +696,7 @@ function LeadsPageInner() {
                 <div style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: TEMP_COLORS.hot, flexShrink: 0 }}/>
                 Hot
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
                 {hotLeads.map(lead => (
                   <LeadCard key={lead.id} lead={lead} hasTemperature={pageLabel.hasTemperature} industry={industry} companyName={companyName} onSelect={setSelectedLead} onTempChange={updateTemp} isEstimateRequest={isEstimateReadyLead(lead, pageLabel.plural === "Estimate Requests")} onCreateEstimate={(id) => router.push(`/estimates?fromLead=${id}`)} onMarkDone={(id) => updateStatusLocal(id, "closed")} />
                 ))}
@@ -709,7 +709,7 @@ function LeadsPageInner() {
               <div style={{ color: "white", opacity: TEXT_OPACITY.disabled, marginBottom: 10, ...TYPE.caption }}>
                 {DATE_BUCKET_LABELS[bucket]}
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
                 {items.map(lead => (
                   <LeadCard key={lead.id} lead={lead} hasTemperature={pageLabel.hasTemperature} industry={industry} companyName={companyName} onSelect={setSelectedLead} onTempChange={updateTemp} isEstimateRequest={isEstimateReadyLead(lead, pageLabel.plural === "Estimate Requests")} onCreateEstimate={(id) => router.push(`/estimates?fromLead=${id}`)} onMarkDone={(id) => updateStatusLocal(id, "closed")} />
                 ))}
@@ -745,7 +745,7 @@ function LeadsPageInner() {
           </button>
 
           {showClosedSection && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 3, marginTop: 8 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 0, marginTop: 8 }}>
               {closedLeads.map(lead => (
                 <LeadCard key={lead.id} lead={lead} hasTemperature={false} industry={industry} companyName={companyName} onSelect={setSelectedLead} onTempChange={updateTemp} isEstimateRequest={isEstimateReadyLead(lead, pageLabel.plural === "Estimate Requests")} onCreateEstimate={(id) => router.push(`/estimates?fromLead=${id}`)} />
               ))}
@@ -779,7 +779,7 @@ function LeadsPageInner() {
           </button>
 
           {showSpamSection && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 3, marginTop: 8 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 0, marginTop: 8 }}>
               {spamLeads.map(lead => (
                 <LeadCard key={lead.id} lead={lead} hasTemperature={false} industry={industry} companyName={companyName} onSelect={setSelectedLead} onTempChange={updateTemp} isEstimateRequest={false} onCreateEstimate={(id) => router.push(`/estimates?fromLead=${id}`)} />
               ))}
@@ -912,51 +912,33 @@ function LeadCard({
   const tempLabel = currentTemp ? (currentTemp.charAt(0).toUpperCase() + currentTemp.slice(1)) : "—"
   const isDone = lead.status === "closed"
 
+  const details = isOnlineOrder(lead) ? [] : requestDetails(lead)
+  const service = details.find(row => row.label === "Service")?.value
+  const budget = details.find(row => row.label === "Budget")?.value
+  const timeline = details.find(row => row.label === "Timeline")?.value
+  const where = details.find(row => /address/i.test(row.label))?.value
+  const lineTwo = isOnlineOrder(lead) ? preview : [service, budget].filter(Boolean).join(" · ") || preview
+  const lineThree = isOnlineOrder(lead) ? "" : (service || budget) ? [where, timeline].filter(Boolean).join(" · ") || preview : ""
+  const isNew = !isDone && lead.status !== "spam" && !!lead.created_at && Date.now() - new Date(lead.created_at).getTime() < 24 * 60 * 60 * 1000
+  void isEstimateRequest; void onCreateEstimate
+
   return (
     <div style={{
-      borderRadius: 20,
-      backgroundColor: isDone ? "rgba(255,255,255,0.02)" : "rgba(255,255,255,0.04)",
-      border: "1px solid rgba(255,255,255,0.07)",
-      overflow: "hidden",
-      opacity: isDone ? 0.6 : 1,
+      borderBottom: "1px solid rgba(255,255,255,0.07)",
+      opacity: isDone ? 0.55 : 1,
     }}>
       <div
         onClick={() => { if (!pickingTemp) onSelect(lead) }}
-        style={{ padding: "16px 16px 12px", cursor: "pointer" }}
+        style={{ position: "relative", padding: "13px 4px 13px 18px", cursor: "pointer" }}
       >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
+        {isNew && (
+          <span aria-label="New" style={{ position: "absolute", left: 2, top: 20, width: 8, height: 8, borderRadius: "50%", backgroundColor: SIGNAL_GREEN }} />
+        )}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 2 }}>
           <span style={{ color: "white", ...TYPE.headline, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {lead.name || "Unknown"}
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            {/* Temperature pill — only for temp-based intents */}
-            {hasTemperature && (
-              pickingTemp ? (
-                <div style={{ display: "flex", gap: 5, alignItems: "center" }} onClick={e => e.stopPropagation()}>
-                  {(["hot", "warm", "cold"] as const).map(t => (
-                    <button key={t} onClick={() => { onTempChange(lead.id, t); setPickingTemp(false) }} style={{
-                      padding: "3px 9px", borderRadius: 100, border: "none", cursor: "pointer",
-                      backgroundColor: TEMP_COLORS[t],
-                      color: t === "cold" ? "rgba(0,0,0,0.7)" : "white", fontSize: "0.75rem", fontWeight: 700,
-                    }}>
-                      {t.charAt(0).toUpperCase() + t.slice(1)}
-                    </button>
-                  ))}
-                  <button onClick={e => { e.stopPropagation(); setPickingTemp(false) }} style={{
-                    border: "none", background: "none", color: "rgba(255,255,255,0.3)", fontSize: "0.75rem", cursor: "pointer", padding: "3px 4px",
-                  }}>✕</button>
-                </div>
-              ) : (
-                <button onClick={e => { e.stopPropagation(); setPickingTemp(true) }} style={{
-                  padding: "3px 10px", borderRadius: 100, border: `1px solid ${currentTemp ? `${tempColor}55` : "rgba(255,255,255,0.12)"}`,
-                  backgroundColor: currentTemp ? `${tempColor}18` : "transparent",
-                  color: currentTemp ? tempColor : "rgba(255,255,255,0.3)",
-                  fontSize: "0.75rem", fontWeight: 700, cursor: "pointer",
-                }}>
-                  {tempLabel}
-                </button>
-              )
-            )}
             {lead.created_at && (
               <span style={{ color: "white", opacity: TEXT_OPACITY.tertiary, ...TYPE.footnote }}>
                 {formatTimeAgo(lead.created_at)}
@@ -968,18 +950,39 @@ function LeadCard({
           </div>
         </div>
 
-        {/* Source badge */}
-        {sourceLabel(lead.source) && (
-          <div style={{ marginBottom: preview ? 5 : 0 }}>
-            <span style={{ fontSize: "0.6875rem", fontWeight: 700, color: "rgba(255,255,255,0.28)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-              via {sourceLabel(lead.source)}
-            </span>
-          </div>
-        )}
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <p style={{ ...TYPE.subhead, margin: 0, flex: 1, minWidth: 0, color: "white", opacity: lineTwo === preview ? TEXT_OPACITY.secondary : 0.9, fontWeight: lineTwo === preview ? 400 : 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {lineTwo || (sourceLabel(lead.source) ? `via ${sourceLabel(lead.source)}` : "")}
+          </p>
+          {hasTemperature && !isDone && (
+            pickingTemp ? (
+              <div style={{ display: "flex", gap: 5, alignItems: "center", flexShrink: 0 }} onClick={e => e.stopPropagation()}>
+                {(["hot", "warm", "cold"] as const).map(t => (
+                  <button key={t} onClick={() => { onTempChange(lead.id, t); setPickingTemp(false) }} style={{
+                    padding: "3px 9px", borderRadius: 100, border: "none", cursor: "pointer",
+                    backgroundColor: TEMP_COLORS[t],
+                    color: t === "cold" ? "rgba(0,0,0,0.7)" : "white", fontSize: "0.75rem", fontWeight: 700,
+                  }}>
+                    {t.charAt(0).toUpperCase() + t.slice(1)}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <button onClick={e => { e.stopPropagation(); setPickingTemp(true) }} style={{
+                flexShrink: 0, padding: "2px 9px", borderRadius: 100, border: `1px solid ${currentTemp ? `${tempColor}55` : "rgba(255,255,255,0.12)"}`,
+                backgroundColor: currentTemp ? `${tempColor}18` : "transparent",
+                color: currentTemp ? tempColor : "rgba(255,255,255,0.3)",
+                fontSize: "0.6875rem", fontWeight: 700, cursor: "pointer",
+              }}>
+                {tempLabel}
+              </button>
+            )
+          )}
+        </div>
 
-        {preview && (
-          <p style={{ margin: 0, color: "white", opacity: TEXT_OPACITY.secondary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...TYPE.subhead }}>
-            {preview}
+        {lineThree && (
+          <p style={{ margin: "2px 0 0", color: "white", opacity: TEXT_OPACITY.tertiary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...TYPE.footnote }}>
+            {lineThree}
           </p>
         )}
       </div>
@@ -1014,50 +1017,6 @@ function LeadCard({
         </div>
       )}
 
-      {/* Estimate Request: the one obvious next action, right on the row */}
-      {isEstimateRequest && !isOnlineOrder(lead) && !isDone && (
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.05)", padding: "10px 12px" }}>
-          <button onClick={e => { e.stopPropagation(); onCreateEstimate?.(lead.id) }} style={{
-            width: "100%", padding: "12px 0", borderRadius: 14, border: "none",
-            backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 14, fontWeight: 800, cursor: "pointer",
-            display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
-          }}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15h6"/></svg>
-            Create Estimate
-          </button>
-        </div>
-      )}
-
-      {/* Regular leads: Call / Text / Email inline actions */}
-      {!isEstimateRequest && !isOnlineOrder(lead) && !isDone && (phoneHref || emailHref) && (
-        <div style={{ display: "flex", borderTop: "1px solid rgba(255,255,255,0.05)", padding: "0 4px 4px" }}>
-          {phoneHref && (
-            <a href={phoneHref} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "11px 8px", textDecoration: "none", borderRadius: 14 }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.1 1.22 2 2 0 012.11 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.09a16 16 0 006 6l.45-.45a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92z"/>
-              </svg>
-              <span style={{ fontSize: 14, fontWeight: 700, color: SIGNAL_GREEN, letterSpacing: "0.04em" }}>Call</span>
-            </a>
-          )}
-          {smsHref && (
-            <button onClick={e => { e.stopPropagation(); setContactChannel("sms"); setShowContactSheet(true) }} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "11px 8px", background: "none", border: "none", borderRadius: 14, cursor: "pointer" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-              </svg>
-              <span style={{ fontSize: 14, fontWeight: 700, color: "rgba(255,255,255,0.5)", letterSpacing: "0.04em" }}>Text</span>
-            </button>
-          )}
-          {emailHref && (
-            <button onClick={e => { e.stopPropagation(); setContactChannel("email"); setShowContactSheet(true) }} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "11px 8px", background: "none", border: "none", borderRadius: 14, cursor: "pointer" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-                <polyline points="22,6 12,13 2,6"/>
-              </svg>
-              <span style={{ fontSize: 14, fontWeight: 700, color: "rgba(255,255,255,0.5)", letterSpacing: "0.04em" }}>Email</span>
-            </button>
-          )}
-        </div>
-      )}
       {showContactSheet && (
         <LeadContactSheet
           lead={lead}
@@ -1188,7 +1147,11 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
 
   const details = onlineOrder ? [] : requestDetails(lead)
   const heroDetail = details.find(row => row.label === "Service") ?? null
-  const otherDetails = details.filter(row => row !== heroDetail)
+  const budgetRow = details.find(row => row.label === "Budget") ?? null
+  const timelineRow = details.find(row => row.label === "Timeline") ?? null
+  const heroSubline = heroDetail ? [budgetRow?.value, timelineRow?.value].filter(Boolean).join(" · ") : ""
+  const otherDetails = details.filter(row => row !== heroDetail && !(heroSubline && (row === budgetRow || row === timelineRow)))
+  const quote = lead.message && !onlineOrder ? lead.message.trim() : ""
   const receivedLabel = lead.created_at ? formatReceived(lead.created_at) : ""
   const sourceText = lead.source ? (sourceLabel(lead.source) ?? lead.source) : ""
   const metaLine = [receivedLabel, sourceText].filter(Boolean).join(" · ")
@@ -1327,10 +1290,10 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
             {/* View mode */}
             {mode === "view" && (
               <>
-                <h1 style={{ margin: 0, color: "white", fontSize: 30, lineHeight: 1.1, fontWeight: 800, letterSpacing: "-0.02em", overflowWrap: "anywhere" }}>
+                <h1 style={{ margin: 0, color: "white", fontSize: 26, lineHeight: 1.15, fontWeight: 800, letterSpacing: "-0.02em", overflowWrap: "anywhere" }}>
                   {lead.name || "Unknown"}
                 </h1>
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 8 }}>
                   {intentLabel.hasTemperature && !isDone && !isSpam && (
                     <span style={statusPillStyle(TEMP_COLORS[temp] ?? tempColor)}>
                       <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: "currentColor" }} />
@@ -1342,13 +1305,13 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
                   {metaLine && <span style={{ color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, ...TYPE.subhead }}>{metaLine}</span>}
                 </div>
 
-                {/* Call / Text / Email — round, like iPhone Contacts */}
+                {/* Call / Text / Email — slim chips so the request stays above the fold */}
                 {!isSpam && (phoneHref || smsHref || (!onlineOrder && emailHref)) && (
-                  <div style={{ display: "flex", justifyContent: "space-around", gap: 10, margin: "24px 0 28px" }}>
+                  <div style={{ display: "flex", gap: 8, margin: "16px 0 22px" }}>
                     {phoneHref && (
                       <a href={phoneHref} style={roundActionStyle}>
                         <span style={roundIconStyle}>
-                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.1 1.22 2 2 0 012.11 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.09a16 16 0 006 6l.45-.45a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92z"/></svg>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.1 1.22 2 2 0 012.11 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.09a16 16 0 006 6l.45-.45a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92z"/></svg>
                         </span>
                         Call
                       </a>
@@ -1356,7 +1319,7 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
                     {smsHref && (
                       <button type="button" onClick={() => { setContactChannel("sms"); setShowContactSheet(true) }} style={roundActionStyle}>
                         <span style={roundIconStyle}>
-                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
                         </span>
                         Text
                       </button>
@@ -1364,14 +1327,14 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
                     {!onlineOrder && emailHref && (
                       <button type="button" onClick={() => { setContactChannel("email"); setShowContactSheet(true) }} style={roundActionStyle}>
                         <span style={roundIconStyle}>
-                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>
                         </span>
                         Email
                       </button>
                     )}
                   </div>
                 )}
-                {isSpam && <div style={{ height: 24 }} />}
+                {isSpam && <div style={{ height: 20 }} />}
 
                 {/* Orders keep their ticket */}
                 {onlineOrder && (
@@ -1407,14 +1370,16 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
                 )}
 
                 {/* What they need */}
-                {details.length > 0 && (
+                {(details.length > 0 || quote) && (
                   <>
                     <SectionLabel>What they need</SectionLabel>
                     <div style={cardStyle}>
                       {heroDetail && (
-                        <div style={{ padding: "16px 18px 15px", borderBottom: otherDetails.length ? rowBorder : "none" }}>
-                          <div style={{ color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 3, ...TYPE.footnote }}>{heroDetail.label}</div>
+                        <div style={{ padding: "16px 18px 15px", borderBottom: otherDetails.length || quote ? rowBorder : "none" }}>
                           <div style={{ color: "white", fontSize: 22, lineHeight: 1.25, fontWeight: 700, letterSpacing: "-0.01em", overflowWrap: "anywhere" }}>{heroDetail.value}</div>
+                          {heroSubline && (
+                            <div style={{ ...TYPE.subhead, marginTop: 4, color: SIGNAL_GREEN, fontWeight: 600, overflowWrap: "anywhere" }}>{heroSubline}</div>
+                          )}
                         </div>
                       )}
                       {otherDetails.map((row, index) => (
@@ -1423,20 +1388,15 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
                           label={row.label}
                           value={row.value}
                           href={/address/i.test(row.label) ? `https://maps.apple.com/?q=${encodeURIComponent(row.value)}` : undefined}
-                          last={index === otherDetails.length - 1}
+                          last={index === otherDetails.length - 1 && !quote}
                           stacked={row.label === "Details"}
                         />
                       ))}
-                    </div>
-                  </>
-                )}
-
-                {/* In their words */}
-                {lead.message && !onlineOrder && (
-                  <>
-                    <SectionLabel>In their words</SectionLabel>
-                    <div style={{ ...cardStyle, padding: "16px 18px", color: "rgba(255,255,255,0.88)", whiteSpace: "pre-wrap", overflowWrap: "anywhere", ...TYPE.body }}>
-                      “{lead.message.trim()}”
+                      {quote && (
+                        <div style={{ padding: "14px 18px 16px", color: "rgba(255,255,255,0.82)", fontStyle: "italic", whiteSpace: "pre-wrap", overflowWrap: "anywhere", ...TYPE.body }}>
+                          “{quote}”
+                        </div>
+                      )}
                     </div>
                   </>
                 )}
@@ -1582,15 +1542,14 @@ const cardStyle: React.CSSProperties = {
 }
 
 const roundActionStyle: React.CSSProperties = {
-  flex: 1, maxWidth: 96,
-  display: "flex", flexDirection: "column", alignItems: "center", gap: 7,
-  background: "none", border: "none", padding: 0, cursor: "pointer", textDecoration: "none",
-  color: "rgba(255,255,255,0.82)", fontSize: 13, fontWeight: 600, fontFamily: "inherit",
+  flex: 1, height: 40,
+  display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
+  backgroundColor: "#161A18", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 12,
+  padding: 0, cursor: "pointer", textDecoration: "none",
+  color: "rgba(255,255,255,0.88)", fontSize: 14, fontWeight: 650, fontFamily: "inherit",
 }
 
 const roundIconStyle: React.CSSProperties = {
-  width: 56, height: 56, borderRadius: 28,
-  backgroundColor: "#161A18",
   display: "flex", alignItems: "center", justifyContent: "center",
   color: SIGNAL_GREEN,
 }

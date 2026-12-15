@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [ ] Requests-to-proposals plan (team audit Dec 15, approved by Shawn; Step 1 built Dec 15, stage tabs and swipes deferred): mockups https://claude.ai/artifact/Nf4GxMrv7it7zKMbVdhQXY. Step 1 request page slim actions + request list as rows with New/Estimating/Sent/Won and swipes; Step 2 estimates as visual proposals (sections with job photos, Good/Better/Best, big-number price screen, saved prices, client proposal page with signature); Step 3 app build: camera, draw, pins, measure with iPhone inside the estimate; Step 4 AI draft estimate from photos plus voice, priced only from the owner's saved prices, always a draft the owner reviews, hidden until it works; then Android. None of Steps 2-4 block the Apple submission.
 
 - [x] BotID + shared database limits on every public form; held requests send nothing; test sites' forms back on (built Dec 15).
 - [ ] After merge: Shawn's real iPhone submission on audiopro (thank-you, lead, push alert) and a bot-style attack that must not reach Leads or send email.

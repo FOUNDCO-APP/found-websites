@@ -1,4 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 15 — Requests: slim actions and Mail-style list (Step 1, approved by Shawn)
+
+- Shawn: Call/Text/Email were too big (scrolling on small phones) and the request list repeated a big green "Create Estimate" on every card.
+- Built (`leads/page.tsx`, website only, no app build):
+  1. Request page: name 26px, Call/Text/Email are one row of slim 40px chips. "What they need" card: service headline, "budget · timeline" in green under it, the other details, then the customer's message as a quote inside the same card (no separate section).
+  2. Request list: rows like Mail. Green dot for requests from the last 24 hours, name and time, "service · budget", then address/timeline (or the message). Temperature tag stays tappable. No buttons on rows; Create Estimate lives on the request page. Orders keep Call/Text/Mark Done.
+- Deferred (not built): New/Estimating/Sent/Won tabs (estimates aren't linked to requests yet) and swipe actions.
+- Not viewed on an iPhone.
+- Shawn's test: fully close FoundCo, reopen, open Estimate Requests: rows, no green buttons; open one: chips, request card with the quote, Create Estimate at the bottom.
+
 ## December 15 — Request page is full screen (Jony-led redesign, approved by Shawn)
 
 - Shawn's iPhone check: the request details showed, but the screen read like a database record and opened as a slide-up (breaks the Dec 11 no-slide-ups rule).
