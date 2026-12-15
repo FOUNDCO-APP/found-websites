@@ -1,4 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 15 — Clients list like Contacts; receipt gets a back bar and discount line (approved by Shawn)
+
+- Shawn: the Clients list (big boxed cards, all-caps "LAST VISIT", a call button on each) looked dated, and he couldn't get back from a receipt to Plan & Billing.
+- Mockups approved: https://claude.ai/artifact/J5wjP8Ruawo17CWuGwB4zi (second row).
+- Built (website only, no app build, no database changes):
+  1. Clients list (`PeopleClient.tsx`): search box ("Search 12 clients"), then a Recent | A–Z switch. Recent: plain rows like Mail (initials circle, name, "2 inquiries · service", time on the right, chevron). A–Z: names under green letter headers like Contacts. No row call button; tapping a row opens the full-screen client page.
+  2. Receipt (`billing/receipts/[invoiceId]/page.tsx`): real top bar with a back arrow to Plan & Billing (the old "< Billing" link was hidden under the clock). Tidier card: Billed to / Paid on / Receipt / Invoice date, line items, a green "Discount · NAME −$X" line from the invoice's real discounts (so $69 − $68 = $1 adds up), tax only if any, Total paid, "Still due" only if something is owed. Print or save PDF kept; "Questions about this receipt? Text us" under it. Print layout unchanged.
+- Not viewed on an iPhone.
+- Shawn's test: Clients (try A–Z, tap a client); Plan & Billing > tap a receipt, check the discount line, tap Back.
+
 ## December 15 — Plan & Billing, Team, Business Info and client page redesigned (Jony/Steve-led, approved by Shawn)
 
 - Shawn: Plan & Billing read like a data dump, Team looked cramped, Business Info was bland, and the client page was a slide-up with a raw phone number. Team checked first: Team is in real use (MBJ, a paying client, has 2 active workers), so it stays and was redesigned, not removed.

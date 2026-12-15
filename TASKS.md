@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] Clients list Recent/A–Z rows and receipt back bar + discount line (Dec 15). Shawn to check on iPhone.
 - [x] Plan & Billing, Team, Business Info and client page redesigned from approved mockups (Dec 15). Shawn to check on iPhone.
 - [x] Reply page full screen with names filled in (Dec 15, approved by Shawn). Mockup: https://claude.ai/artifact/8gohu47QYnvpqvQFesuxv9
 - [ ] Apple submission (Dec 15): reviewer demo business demo-audio built; Shawn sets review@foundco.app password, takes screenshots, fills App Store Connect from docs/app-store-submission.md, final TestFlight pass, submit.
