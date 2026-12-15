@@ -2,7 +2,8 @@
 import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 import React, { useState, useEffect } from "react"
-import { TYPE, TEXT_OPACITY, GREEN } from "@/lib/dashboard/typography"
+import { GREEN } from "@/lib/dashboard/typography"
+import { formatPhoneDisplay } from "@/lib/formatPhone"
 import { saveAvailability, blockDate, blockRange, removeBlock, cancelBooking } from "./actions"
 import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
 
@@ -110,6 +111,7 @@ export default function SchedulePage() {
   const [savedConfirmDay, setSavedConfirmDay] = useState<number | null>(null)
   const [lastSavedDays, setLastSavedDays] = useState<DayConfig[] | null>(null)
   const [showBookingSettings, setShowBookingSettings] = useState(false)
+  const [menuBooking, setMenuBooking] = useState<Booking | null>(null)
 
   const prefix = typeof window !== "undefined" && window.location.pathname.startsWith("/dashboard") ? "/dashboard" : ""
 
@@ -315,23 +317,91 @@ export default function SchedulePage() {
       : `Open ${openDays.length} day${openDays.length === 1 ? "" : "s"} · Closed ${closedDays.map(d => DAY_SHORT[d.day_of_week]).join(", ")}`
   const isBulkEdit = expandedDays.size > 1
 
+
   const inputStyle: React.CSSProperties = {
     background: "rgba(255,255,255,0.07)",
     border: "1px solid rgba(255,255,255,0.1)",
     borderRadius: 10,
-    padding: "8px 12px",
+    padding: "10px 12px",
+    minHeight: 44,
+    boxSizing: "border-box",
     color: "white",
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: "inherit",
     outline: "none",
   }
 
-  const sectionCard: React.CSSProperties = {
-    background: "rgba(255,255,255,0.04)",
-    border: "1px solid rgba(255,255,255,0.07)",
-    borderRadius: 18,
-    padding: "20px 18px",
-    marginBottom: 16,
+  // Grouped-row card (iOS Settings style): no border, rows separated by hairlines.
+  const groupCard: React.CSSProperties = {
+    background: "#121614",
+    borderRadius: 16,
+    overflow: "hidden",
+    marginBottom: 24,
+  }
+  const rowDivider = "1px solid rgba(255,255,255,0.07)"
+  const sectionHeading: React.CSSProperties = {
+    margin: "0 0 10px", fontSize: 20, fontWeight: 700, color: "white", lineHeight: 1.25,
+  }
+  const smallLabel: React.CSSProperties = {
+    fontSize: 13, fontWeight: 500, color: "rgba(255,255,255,0.55)",
+  }
+  const grayLine: React.CSSProperties = {
+    margin: "2px 0 0", fontSize: 14, color: "rgba(255,255,255,0.55)", lineHeight: 1.35,
+  }
+
+  const todayIso = new Date().toISOString().split("T")[0]
+  const tomorrowDate = new Date()
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1)
+  const tomorrowIso = tomorrowDate.toISOString().split("T")[0]
+
+  function dayHeading(dateStr: string) {
+    if (dateStr === todayIso) return "Today"
+    if (dateStr === tomorrowIso) return "Tomorrow"
+    return new Date(dateStr + "T12:00:00Z").toLocaleDateString("en-US", {
+      weekday: "long", month: "short", day: "numeric", timeZone: "UTC",
+    })
+  }
+
+  function groupByDay(list: Booking[]) {
+    const groups: { date: string; items: Booking[] }[] = []
+    for (const b of list) {
+      const last = groups[groups.length - 1]
+      if (last && last.date === b.booking_date) last.items.push(b)
+      else groups.push({ date: b.booking_date, items: [b] })
+    }
+    return groups
+  }
+
+  const sortedUpcoming = [...upcomingBookings].sort((a, b) =>
+    a.booking_date === b.booking_date ? a.start_time.localeCompare(b.start_time) : a.booking_date.localeCompare(b.booking_date)
+  )
+  const sortedPast = [...pastBookings].sort((a, b) =>
+    a.booking_date === b.booking_date ? b.start_time.localeCompare(a.start_time) : b.booking_date.localeCompare(a.booking_date)
+  )
+
+  function renderBookingRow(b: Booking, index: number, opts: { muted?: boolean; showDate?: boolean; showMenu?: boolean } = {}) {
+    const phone = b.customer_phone?.trim() ? formatPhoneDisplay(b.customer_phone) : ""
+    const details = [opts.showDate ? formatBookingDate(b.booking_date) : "", b.service_name ?? "", phone].filter(Boolean).join(" · ")
+    return (
+      <div key={b.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 8px 12px 16px", minHeight: 64, borderTop: index === 0 ? "none" : rowDivider, opacity: opts.muted ? 0.55 : 1 }}>
+        <div style={{ width: 64, flexShrink: 0, fontSize: 15, fontWeight: 700, color: opts.muted ? "rgba(255,255,255,0.7)" : GREEN }}>
+          {formatTime12(b.start_time)}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.customer_name}</p>
+          {details && <p style={{ ...grayLine, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{details}</p>}
+        </div>
+        {opts.showMenu !== false && (
+          <button
+            aria-label="Booking options"
+            onClick={() => setMenuBooking(b)}
+            style={{ width: 44, height: 44, flexShrink: 0, border: "none", background: "transparent", color: "rgba(255,255,255,0.7)", fontSize: 18, fontWeight: 700, letterSpacing: 1, cursor: "pointer", borderRadius: 22 }}
+          >
+            •••
+          </button>
+        )}
+      </div>
+    )
   }
 
   if (loading) {
@@ -342,21 +412,25 @@ export default function SchedulePage() {
     )
   }
 
+  const menuPhoneDigits = menuBooking?.customer_phone?.replace(/\D/g, "") ?? ""
+
   return (
     <div style={{ maxWidth: 640, margin: "0 auto", padding: "0 16px 112px" }}>
       {confirmElement}
-      {/* One glass bar (approved Dec 12); tabs lock under it. */}
+      {/* One glass bar (approved Dec 12); tabs lock under it as an iOS segmented control. */}
       <TabPageHeader bleed={16} gutter={16} title="Schedule">
-        <div style={{ display: "flex", gap: 4, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 14, padding: 4 }}>
+        <div role="tablist" style={{ display: "flex", gap: 2, background: "#161A18", borderRadius: 10, padding: 3 }}>
         {(["calendar", "bookings", "hours"] as const).map(t => (
           <button
             key={t}
+            role="tab"
+            aria-selected={tab === t}
             onClick={() => setTab(t)}
             style={{
-              flex: 1, padding: "10px 0", borderRadius: 10, border: `1px solid ${tab === t ? `${GREEN}55` : "transparent"}`,
-              background: tab === t ? `${GREEN}18` : "transparent",
-              color: tab === t ? GREEN : `rgba(255,255,255,${TEXT_OPACITY.secondary})`,
-              fontWeight: 700, fontSize: 13, cursor: "pointer", textTransform: "capitalize",
+              flex: 1, height: 32, padding: 0, borderRadius: 8, border: "none",
+              background: tab === t ? "#2A302D" : "transparent",
+              color: tab === t ? "white" : "rgba(255,255,255,0.6)",
+              fontWeight: tab === t ? 650 : 600, fontSize: 14, cursor: "pointer",
             }}
           >
             {t === "calendar" ? "Calendar" : t === "bookings" ? "Bookings" : "Hours"}
@@ -369,14 +443,12 @@ export default function SchedulePage() {
       {/* Calendar */}
       {tab === "calendar" && (
         <>
-          <div style={{ ...sectionCard, padding: "18px 16px" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
-              <div>
-                <p style={{ margin: "0 0 3px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>This week</p>
-                <p style={{ margin: 0, fontSize: 20, fontWeight: 850, color: "white" }}>{upcomingBookings.length} upcoming</p>
-              </div>
-              <button onClick={() => setTab("hours")} style={{ border: `1px solid ${GREEN}35`, background: `${GREEN}12`, color: GREEN, borderRadius: 999, padding: "9px 13px", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>Hours</button>
-            </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
+            <h2 style={{ ...sectionHeading, margin: 0 }}>This week</h2>
+            <button onClick={() => setTab("hours")} style={{ minHeight: 44, border: "none", background: "transparent", color: GREEN, padding: "0 4px", fontSize: 15, fontWeight: 600, cursor: "pointer" }}>Edit hours</button>
+          </div>
+          <div style={{ ...groupCard, padding: "14px 12px" }}>
+            <p style={{ margin: "0 4px 12px", fontSize: 15, fontWeight: 600, color: "white" }}>{upcomingBookings.length} upcoming</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6 }}>
               {Array.from({ length: 7 }, (_, offset) => {
                 const d = new Date()
@@ -385,9 +457,9 @@ export default function SchedulePage() {
                 const count = upcomingBookings.filter(b => b.booking_date === iso).length
                 const isToday = offset === 0
                 return (
-                  <div key={iso} style={{ minHeight: 70, borderRadius: 14, padding: "9px 4px", textAlign: "center", background: isToday ? `${GREEN}18` : "rgba(255,255,255,0.035)", border: isToday ? `1px solid ${GREEN}45` : "1px solid rgba(255,255,255,0.06)" }}>
-                    <p style={{ margin: "0 0 6px", fontSize: 10, fontWeight: 800, color: isToday ? GREEN : `rgba(255,255,255,${TEXT_OPACITY.disabled})`, textTransform: "uppercase" }}>{DAY_SHORT[d.getDay()]}</p>
-                    <p style={{ margin: 0, fontSize: 17, fontWeight: 850, color: "white" }}>{d.getDate()}</p>
+                  <div key={iso} style={{ minHeight: 70, borderRadius: 12, padding: "9px 4px", textAlign: "center", background: isToday ? `${GREEN}18` : "rgba(255,255,255,0.04)" }}>
+                    <p style={{ margin: "0 0 6px", fontSize: 12, fontWeight: 600, color: isToday ? GREEN : "rgba(255,255,255,0.55)" }}>{DAY_SHORT[d.getDay()]}</p>
+                    <p style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "white" }}>{d.getDate()}</p>
                     {count > 0 && <span style={{ display: "inline-block", marginTop: 6, width: 7, height: 7, borderRadius: "50%", background: GREEN, boxShadow: `0 0 8px ${GREEN}` }} />}
                   </div>
                 )
@@ -395,27 +467,16 @@ export default function SchedulePage() {
             </div>
           </div>
 
-          {upcomingBookings.length === 0 ? (
-            <div style={{ ...sectionCard, textAlign: "center", padding: "30px 20px" }}>
-              <p style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 850, color: "white" }}>No bookings this week.</p>
-              <p style={{ margin: 0, ...TYPE.footnote, lineHeight: 1.5, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>When someone reserves a time, it will show here first.</p>
+          <h2 style={sectionHeading}>Next up</h2>
+          {sortedUpcoming.length === 0 ? (
+            <div style={{ ...groupCard, padding: "20px 16px" }}>
+              <p style={{ margin: 0, fontSize: 15, color: "rgba(255,255,255,0.7)", lineHeight: 1.45 }}>No bookings yet. When someone books a time, it shows up here.</p>
             </div>
           ) : (
-            <>
-              <p style={{ margin: "0 0 10px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Next up</p>
-              {upcomingBookings.slice(0, 4).map(b => (
-                <div key={b.id} style={sectionCard}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-                    <div>
-                      <p style={{ margin: "0 0 3px", fontWeight: 850, fontSize: 16, color: "white" }}>{b.customer_name}</p>
-                      <p style={{ margin: "0 0 5px", ...TYPE.footnote, fontWeight: 760, color: GREEN }}>{formatBookingDate(b.booking_date)} at {formatTime12(b.start_time)}</p>
-                      {b.service_name && <p style={{ margin: 0, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{b.service_name}</p>}
-                    </div>
-                    <button onClick={() => setTab("bookings")} style={{ border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, borderRadius: 10, padding: "8px 10px", fontSize: 12, fontWeight: 750, cursor: "pointer" }}>Details</button>
-                  </div>
-                </div>
-              ))}
-            </>
+            <div style={groupCard}>
+              {sortedUpcoming.slice(0, 4).map((b, i) => renderBookingRow(b, i, { showDate: true }))}
+              <button onClick={() => setTab("bookings")} style={{ width: "100%", minHeight: 48, border: "none", borderTop: rowDivider, background: "transparent", color: GREEN, fontSize: 15, fontWeight: 600, cursor: "pointer" }}>See all bookings</button>
+            </div>
           )}
         </>
       )}
@@ -423,166 +484,156 @@ export default function SchedulePage() {
       {/* Hours */}
       {tab === "hours" && (
         <>
-          <div style={{ ...sectionCard, padding: "0 18px 20px", overflow: "hidden" }}>
-            <div style={{
-              display: "flex",
-              alignItems: "flex-start",
-              justifyContent: "space-between",
-              gap: 14,
-              margin: "0 -18px 12px",
-              padding: "18px",
-              background: "rgba(255,255,255,0.025)",
-              borderBottom: "1px solid rgba(255,255,255,0.07)",
-            }}>
-              <div>
-                <p style={{ margin: "0 0 4px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Weekly hours</p>
-                <p style={{ margin: "0 0 6px", ...TYPE.headline, color: "white" }}>{hoursSummary}</p>
-                {!loading && (
-                  incompleteDays.length > 0 ? (
-                    <span style={{ display: "inline-block", fontSize: 11, fontWeight: 800, color: "#FF3B30", background: "rgba(255,59,48,0.14)", borderRadius: 999, padding: "3px 9px" }}>
-                      {incompleteDays.map(d => DAY_SHORT[d.day_of_week]).join(", ")} needs a time added
-                    </span>
-                  ) : hasScheduleChanges ? (
-                    <span style={{ display: "inline-block", fontSize: 11, fontWeight: 800, color: "#FFB800", background: "rgba(255,184,0,0.14)", borderRadius: 999, padding: "3px 9px" }}>
-                      Unsaved changes
-                    </span>
-                  ) : hasSavedData ? (
-                    <span style={{ display: "inline-block", fontSize: 11, fontWeight: 800, color: GREEN, background: `${GREEN}14`, borderRadius: 999, padding: "3px 9px" }}>
-                      Live on your site
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
+            <h2 style={{ ...sectionHeading, margin: 0 }}>Weekly hours</h2>
+            <button onClick={() => expandedDays.size > 0 ? cancelEdit() : startBulkEdit()} style={{ minHeight: 44, border: "none", background: "transparent", color: expandedDays.size > 0 ? "rgba(255,255,255,0.7)" : GREEN, padding: "0 4px", fontSize: 15, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
+              {expandedDays.size > 0 ? "Cancel" : "Edit all days"}
+            </button>
+          </div>
+          <div style={groupCard}>
+            <div style={{ padding: "14px 16px" }}>
+              <p style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 600, color: "white" }}>{hoursSummary}</p>
+              {!loading && (
+                incompleteDays.length > 0 ? (
+                  <span style={{ display: "inline-block", fontSize: 13, fontWeight: 600, color: "#FF6B61", background: "rgba(255,59,48,0.14)", borderRadius: 999, padding: "3px 10px" }}>
+                    {incompleteDays.map(d => DAY_SHORT[d.day_of_week]).join(", ")} needs a time added
+                  </span>
+                ) : hasScheduleChanges ? (
+                  <span style={{ display: "inline-block", fontSize: 13, fontWeight: 600, color: "#FFB800", background: "rgba(255,184,0,0.14)", borderRadius: 999, padding: "3px 10px" }}>
+                    Unsaved changes
+                  </span>
+                ) : hasSavedData ? (
+                  <span style={{ display: "inline-block", fontSize: 13, fontWeight: 600, color: GREEN, background: `${GREEN}14`, borderRadius: 999, padding: "3px 10px" }}>
+                    Live on your site
+                  </span>
+                ) : (
+                  <span style={{ display: "inline-block", fontSize: 13, fontWeight: 600, color: "#FF6B61", background: "rgba(255,59,48,0.14)", borderRadius: 999, padding: "3px 10px" }}>
+                    Not saved yet — tap a day to set your hours
+                  </span>
+                )
+              )}
+            </div>
+
+            {days.map(day => {
+              const isExpanded = expandedDays.has(day.day_of_week)
+              const justSaved = savedConfirmDay === day.day_of_week
+              return (
+              <div key={day.day_of_week} style={{ padding: "0 16px", borderTop: rowDivider }}>
+                <button
+                  onClick={() => toggleDayExpanded(day.day_of_week)}
+                  style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 56, border: "none", background: "transparent", padding: "10px 0", cursor: "pointer", textAlign: "left" }}
+                >
+                  <div style={{ flex: 1 }}>
+                    <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: day.is_working ? "white" : "rgba(255,255,255,0.6)" }}>
+                      {DAY_NAMES[day.day_of_week]}
+                    </p>
+                    {!isExpanded && (
+                      <p style={{ ...grayLine, color: day.is_working ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.35)" }}>
+                        {day.is_working && day.blocks.length > 0
+                          ? day.blocks.map(b => `${formatTime12(b.start_time)} - ${formatTime12(b.end_time)}`).join(", ")
+                          : "Closed"}
+                      </p>
+                    )}
+                  </div>
+                  {justSaved ? (
+                    <span style={{ fontSize: 14, fontWeight: 600, color: GREEN }}>Saved ✓</span>
+                  ) : !isExpanded ? (
+                    <span style={{ fontSize: 14, color: day.is_working ? GREEN : "rgba(255,255,255,0.35)" }}>
+                      {day.is_working ? "Open" : "Closed"}
                     </span>
                   ) : (
-                    <span style={{ display: "inline-block", fontSize: 11, fontWeight: 800, color: "#FF3B30", background: "rgba(255,59,48,0.14)", borderRadius: 999, padding: "3px 9px" }}>
-                      Not saved yet — tap a day to set your hours
-                    </span>
-                  )
-                )}
-              </div>
-              <button onClick={() => expandedDays.size > 0 ? cancelEdit() : startBulkEdit()} style={{ border: "1px solid rgba(255,255,255,0.1)", background: expandedDays.size > 0 ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.04)", color: expandedDays.size > 0 ? "rgba(255,255,255,0.7)" : GREEN, borderRadius: 999, padding: "8px 12px", fontSize: 13, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>
-                {expandedDays.size > 0 ? "Cancel" : "Edit all days"}
-              </button>
-            </div>
+                    <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 18, lineHeight: 1 }}>−</span>
+                  )}
+                </button>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              {days.map(day => {
-                const isExpanded = expandedDays.has(day.day_of_week)
-                const justSaved = savedConfirmDay === day.day_of_week
-                return (
-                <div key={day.day_of_week} style={{ padding: "13px 0", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-                  <button
-                    onClick={() => toggleDayExpanded(day.day_of_week)}
-                    style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", border: "none", background: "transparent", padding: 0, cursor: "pointer", textAlign: "left" }}
-                  >
-                    <div style={{ flex: 1 }}>
-                      <p style={{ margin: 0, ...TYPE.headline, fontSize: "1rem", color: day.is_working ? "white" : `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-                        {DAY_NAMES[day.day_of_week]}
-                      </p>
-                      {!isExpanded && (
-                        <p style={{ margin: "3px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${day.is_working ? TEXT_OPACITY.secondary : TEXT_OPACITY.disabled})` }}>
-                          {day.is_working && day.blocks.length > 0
-                            ? day.blocks.map(b => `${formatTime12(b.start_time)} - ${formatTime12(b.end_time)}`).join(", ")
-                            : "Closed"}
-                        </p>
-                      )}
-                    </div>
-                    {justSaved ? (
-                      <span style={{ ...TYPE.footnote, fontWeight: 800, color: GREEN }}>Saved ✓</span>
-                    ) : !isExpanded ? (
-                      <span style={{ ...TYPE.footnote, color: day.is_working ? GREEN : `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
-                        {day.is_working ? "Open" : "Closed"}
-                      </span>
-                    ) : (
-                      <span style={{ color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, fontSize: 18, lineHeight: 1 }}>−</span>
-                    )}
-                  </button>
-
-                  {isExpanded && !justSaved && (
-                    <div style={{ marginTop: 12 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: day.is_working ? 12 : 0 }}>
-                        <button
-                          onClick={() => toggleDayOpen(day.day_of_week)}
-                          style={{
-                            width: 42, height: 25, borderRadius: 999, border: "none", cursor: "pointer",
-                            background: day.is_working ? GREEN : "rgba(255,255,255,0.12)",
-                            position: "relative", transition: "background 0.2s", flexShrink: 0,
-                          }}
-                        >
+                {isExpanded && !justSaved && (
+                  <div style={{ paddingBottom: 14 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: day.is_working ? 10 : 0 }}>
+                      <button
+                        onClick={() => toggleDayOpen(day.day_of_week)}
+                        aria-label={day.is_working ? `Close ${DAY_NAMES[day.day_of_week]}` : `Open ${DAY_NAMES[day.day_of_week]}`}
+                        style={{ height: 44, padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", flexShrink: 0 }}
+                      >
+                        <span style={{
+                          display: "block", width: 46, height: 28, borderRadius: 999,
+                          background: day.is_working ? GREEN : "rgba(255,255,255,0.14)",
+                          position: "relative", transition: "background 0.2s",
+                        }}>
                           <span style={{
-                            position: "absolute", top: 3, left: day.is_working ? 20 : 3,
-                            width: 19, height: 19, borderRadius: "50%", background: "white",
+                            position: "absolute", top: 3, left: day.is_working ? 21 : 3,
+                            width: 22, height: 22, borderRadius: "50%", background: "white",
                             transition: "left 0.2s",
                           }} />
-                        </button>
-                        <span style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{day.is_working ? "Open" : "Closed"}</span>
-                      </div>
-
-                      {day.is_working && (
-                        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                          {day.blocks.map(block => (
-                            <div key={block.block_order} style={{ display: "flex", alignItems: "flex-end", gap: 8, padding: "10px", borderRadius: 12, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
-                              <label style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-                                Opens
-                                <input type="time" value={block.start_time} onChange={e => updateBlock(day.day_of_week, block.block_order, { start_time: e.target.value })} style={inputStyle} />
-                              </label>
-                              <label style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-                                Closes
-                                <input type="time" value={block.end_time} onChange={e => updateBlock(day.day_of_week, block.block_order, { end_time: e.target.value })} style={inputStyle} />
-                              </label>
-                              {day.blocks.length > 1 && (
-                                <button onClick={() => removeBlockAt(day.day_of_week, block.block_order)} style={{ width: 34, height: 34, borderRadius: "50%", border: "none", background: "rgba(255,59,48,0.14)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF3B30" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                          {day.blocks.length < MAX_BLOCKS_PER_DAY && (
-                            <button onClick={() => addBlock(day.day_of_week)} style={{ display: "flex", alignItems: "center", gap: 6, border: "none", background: "transparent", color: GREEN, fontSize: 13, fontWeight: 700, cursor: "pointer", padding: "4px 0" }}>
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                              Add time block
-                            </button>
-                          )}
-                        </div>
-                      )}
-
-                      {!isBulkEdit && (
-                        <button
-                          onClick={handleSave}
-                          disabled={saving}
-                          style={{
-                            width: "100%", marginTop: 14, padding: "12px 0", borderRadius: 12, border: "none",
-                            background: saving ? "rgba(255,255,255,0.1)" : GREEN,
-                            color: saving ? `rgba(255,255,255,${TEXT_OPACITY.secondary})` : "#000",
-                            fontWeight: 800, fontSize: 14, cursor: saving ? "default" : "pointer",
-                          }}
-                        >
-                          {saving ? "Saving..." : `Save ${DAY_NAMES[day.day_of_week]}`}
-                        </button>
-                      )}
+                        </span>
+                      </button>
+                      <span style={{ fontSize: 15, color: "rgba(255,255,255,0.7)" }}>{day.is_working ? "Open" : "Closed"}</span>
                     </div>
-                  )}
-                </div>
-                )
-              })}
-            </div>
+
+                    {day.is_working && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                        {day.blocks.map(block => (
+                          <div key={block.block_order} style={{ display: "flex", alignItems: "flex-end", gap: 8, padding: 10, borderRadius: 12, background: "rgba(255,255,255,0.04)" }}>
+                            <label style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, ...smallLabel }}>
+                              Opens
+                              <input type="time" value={block.start_time} onChange={e => updateBlock(day.day_of_week, block.block_order, { start_time: e.target.value })} style={inputStyle} />
+                            </label>
+                            <label style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, ...smallLabel }}>
+                              Closes
+                              <input type="time" value={block.end_time} onChange={e => updateBlock(day.day_of_week, block.block_order, { end_time: e.target.value })} style={inputStyle} />
+                            </label>
+                            {day.blocks.length > 1 && (
+                              <button aria-label="Remove time block" onClick={() => removeBlockAt(day.day_of_week, block.block_order)} style={{ width: 44, height: 44, borderRadius: "50%", border: "none", background: "rgba(255,59,48,0.14)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF3B30" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                        {day.blocks.length < MAX_BLOCKS_PER_DAY && (
+                          <button onClick={() => addBlock(day.day_of_week)} style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 44, border: "none", background: "transparent", color: GREEN, fontSize: 15, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            Add time block
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {!isBulkEdit && (
+                      <button
+                        onClick={handleSave}
+                        disabled={saving}
+                        style={{
+                          width: "100%", marginTop: 12, minHeight: 48, borderRadius: 12, border: "none",
+                          background: saving ? "rgba(255,255,255,0.1)" : GREEN,
+                          color: saving ? "rgba(255,255,255,0.6)" : "#000",
+                          fontWeight: 700, fontSize: 15, cursor: saving ? "default" : "pointer",
+                        }}
+                      >
+                        {saving ? "Saving..." : `Save ${DAY_NAMES[day.day_of_week]}`}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              )
+            })}
           </div>
 
-          <div style={sectionCard}>
-            <button onClick={() => setShowBookingSettings(v => !v)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, border: "none", background: "transparent", padding: 0, color: "inherit", cursor: "pointer", textAlign: "left" }}>
-              <div>
-                <p style={{ margin: "0 0 4px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Booking settings</p>
-                <p style={{ margin: 0, ...TYPE.subhead, color: "white" }}>{DURATION_OPTIONS.find(o => o.value === primaryWorkingDay.slot_duration_minutes)?.label ?? `${primaryWorkingDay.slot_duration_minutes} min`} appointments, {BUFFER_OPTIONS.find(o => o.value === primaryWorkingDay.buffer_minutes)?.label.toLowerCase() ?? `${primaryWorkingDay.buffer_minutes} min`} between bookings</p>
-              </div>
-              <span style={{ color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, fontSize: 22, lineHeight: 1 }}>{showBookingSettings ? "-" : "+"}</span>
+          <h2 style={sectionHeading}>Booking settings</h2>
+          <div style={groupCard}>
+            <button onClick={() => setShowBookingSettings(v => !v)} style={{ width: "100%", minHeight: 56, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, border: "none", background: "transparent", padding: "12px 16px", color: "inherit", cursor: "pointer", textAlign: "left" }}>
+              <p style={{ margin: 0, fontSize: 15, color: "white", lineHeight: 1.4 }}>{DURATION_OPTIONS.find(o => o.value === primaryWorkingDay.slot_duration_minutes)?.label ?? `${primaryWorkingDay.slot_duration_minutes} min`} appointments, {BUFFER_OPTIONS.find(o => o.value === primaryWorkingDay.buffer_minutes)?.label.toLowerCase() ?? `${primaryWorkingDay.buffer_minutes} min`} between bookings</p>
+              <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 22, lineHeight: 1 }}>{showBookingSettings ? "−" : "+"}</span>
             </button>
 
             {showBookingSettings && (
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 16 }}>
-                <label style={{ display: "flex", flexDirection: "column", gap: 6, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, padding: "12px 16px 16px", borderTop: rowDivider }}>
+                <label style={{ display: "flex", flexDirection: "column", gap: 6, ...smallLabel }}>
                   Appointment length
                   <select value={primaryWorkingDay.slot_duration_minutes} onChange={e => updateOpenDays({ slot_duration_minutes: Number(e.target.value) })} style={{ ...inputStyle, cursor: "pointer" }}>
                     {DURATION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </label>
-                <label style={{ display: "flex", flexDirection: "column", gap: 6, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+                <label style={{ display: "flex", flexDirection: "column", gap: 6, ...smallLabel }}>
                   Time between
                   <select value={primaryWorkingDay.buffer_minutes} onChange={e => updateOpenDays({ buffer_minutes: Number(e.target.value) })} style={{ ...inputStyle, cursor: "pointer" }}>
                     {BUFFER_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -593,29 +644,29 @@ export default function SchedulePage() {
           </div>
 
           {isBulkEdit && (
-            <div style={{ position: "sticky", bottom: 88, zIndex: 15 }}>
+            <div style={{ position: "sticky", bottom: 88, zIndex: 15, marginBottom: 24 }}>
               <button
                 onClick={handleSave}
                 disabled={saving}
                 style={{
-                  width: "100%", padding: "16px 0", borderRadius: 14, border: "none",
+                  width: "100%", minHeight: 52, borderRadius: 14, border: "none",
                   background: saving ? "rgba(255,255,255,0.1)" : GREEN,
-                  color: saving ? `rgba(255,255,255,${TEXT_OPACITY.secondary})` : "#000",
-                  fontWeight: 800, fontSize: 15, cursor: saving ? "default" : "pointer",
+                  color: saving ? "rgba(255,255,255,0.6)" : "#000",
+                  fontWeight: 700, fontSize: 16, cursor: saving ? "default" : "pointer",
                   boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
                 }}
               >
-                {saving ? "Saving..." : "Save Changes"}
+                {saving ? "Saving..." : "Save changes"}
               </button>
               {saveMsg && (
-                <p style={{ textAlign: "center", margin: "8px 0 0", ...TYPE.footnote, color: saveMsg === "Saved!" ? GREEN : "#FF3B30", background: "#0d100e", borderRadius: 8, padding: "4px 0" }}>
+                <p style={{ textAlign: "center", margin: "8px 0 0", fontSize: 14, color: saveMsg === "Saved!" ? GREEN : "#FF3B30", background: "#0d100e", borderRadius: 8, padding: "4px 0" }}>
                   {saveMsg}
                 </p>
               )}
             </div>
           )}
           {!isBulkEdit && saveMsg && (
-            <p style={{ textAlign: "center", margin: "8px 0 0", ...TYPE.footnote, color: saveMsg === "Saved!" ? GREEN : "#FF3B30" }}>
+            <p style={{ textAlign: "center", margin: "-12px 0 20px", fontSize: 14, color: saveMsg === "Saved!" ? GREEN : "#FF3B30" }}>
               {saveMsg}
             </p>
           )}
@@ -624,33 +675,28 @@ export default function SchedulePage() {
       {/* Time off */}
       {tab === "hours" && (
         <>
-          <div style={{ margin: "8px 0 12px" }}>
-            <p style={{ margin: 0, ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Time off</p>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
+            <h2 style={{ ...sectionHeading, margin: 0 }}>Time off</h2>
+            {!showBlockForm && (
+              <button onClick={() => setShowBlockForm(true)} style={{ minHeight: 44, border: "none", background: "transparent", color: GREEN, padding: "0 4px", fontSize: 15, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                Block time off
+              </button>
+            )}
           </div>
-          <button
-            onClick={() => setShowBlockForm(true)}
-            style={{
-              width: "100%", padding: "14px 0", borderRadius: 14, border: `1px solid ${GREEN}35`,
-              background: `${GREEN}12`, color: GREEN, fontWeight: 700, fontSize: 14,
-              cursor: "pointer", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-            </svg>
-            Block Time Off
-          </button>
 
           {showBlockForm && (
-            <div style={{ ...sectionCard, borderColor: `${GREEN}25` }}>
+            <div style={{ ...groupCard, padding: 16 }}>
               {/* Type selector */}
-              <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
+              <div style={{ display: "flex", gap: 2, marginBottom: 16, background: "#161A18", borderRadius: 10, padding: 3 }}>
                 {(["single", "range"] as const).map(t => (
                   <button key={t} onClick={() => setBlockType(t)} style={{
-                    flex: 1, padding: "9px 0", borderRadius: 10, border: "none",
-                    background: blockType === t ? "rgba(255,255,255,0.12)" : "transparent",
-                    color: blockType === t ? "white" : `rgba(255,255,255,${TEXT_OPACITY.secondary})`,
-                    fontWeight: 600, fontSize: 13, cursor: "pointer",
+                    flex: 1, height: 38, borderRadius: 8, border: "none",
+                    background: blockType === t ? "#2A302D" : "transparent",
+                    color: blockType === t ? "white" : "rgba(255,255,255,0.6)",
+                    fontWeight: blockType === t ? 650 : 600, fontSize: 14, cursor: "pointer",
                   }}>
                     {t === "single" ? "Single day" : "Date range"}
                   </button>
@@ -659,54 +705,58 @@ export default function SchedulePage() {
 
               {blockType === "single" ? (
                 <div style={{ marginBottom: 12 }}>
-                  <label style={{ display: "block", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, marginBottom: 6 }}>Date</label>
-                  <input type="date" value={blockDateVal} onChange={e => setBlockDateVal(e.target.value)} style={{ ...inputStyle, width: "100%", boxSizing: "border-box" as const }} />
+                  <label style={{ display: "block", ...smallLabel, marginBottom: 6 }}>Date</label>
+                  <input type="date" value={blockDateVal} onChange={e => setBlockDateVal(e.target.value)} style={{ ...inputStyle, width: "100%" }} />
                 </div>
               ) : (
                 <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
                   <div style={{ flex: 1 }}>
-                    <label style={{ display: "block", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, marginBottom: 6 }}>From</label>
-                    <input type="date" value={rangeStart} onChange={e => setRangeStart(e.target.value)} style={{ ...inputStyle, width: "100%", boxSizing: "border-box" as const }} />
+                    <label style={{ display: "block", ...smallLabel, marginBottom: 6 }}>From</label>
+                    <input type="date" value={rangeStart} onChange={e => setRangeStart(e.target.value)} style={{ ...inputStyle, width: "100%" }} />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <label style={{ display: "block", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, marginBottom: 6 }}>To</label>
-                    <input type="date" value={rangeEnd} onChange={e => setRangeEnd(e.target.value)} style={{ ...inputStyle, width: "100%", boxSizing: "border-box" as const }} />
+                    <label style={{ display: "block", ...smallLabel, marginBottom: 6 }}>To</label>
+                    <input type="date" value={rangeEnd} onChange={e => setRangeEnd(e.target.value)} style={{ ...inputStyle, width: "100%" }} />
                   </div>
                 </div>
               )}
 
               <div style={{ marginBottom: 14 }}>
-                <label style={{ display: "block", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, marginBottom: 6 }}>Label (optional)</label>
-                <input type="text" value={blockLabel} onChange={e => setBlockLabel(e.target.value)} placeholder="e.g. Vacation, holiday" style={{ ...inputStyle, width: "100%", boxSizing: "border-box" as const }} />
+                <label style={{ display: "block", ...smallLabel, marginBottom: 6 }}>Label (optional)</label>
+                <input type="text" value={blockLabel} onChange={e => setBlockLabel(e.target.value)} placeholder="e.g. Vacation, holiday" style={{ ...inputStyle, width: "100%" }} />
               </div>
 
               <div style={{ display: "flex", gap: 8 }}>
-                <button onClick={() => setShowBlockForm(false)} style={{ flex: 1, padding: "11px 0", borderRadius: 10, border: "1px solid rgba(255,255,255,0.1)", background: "transparent", color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>Cancel</button>
-                <button onClick={handleAddBlock} disabled={addingBlock} style={{ flex: 2, padding: "11px 0", borderRadius: 10, border: "none", background: GREEN, color: "#000", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{addingBlock ? "Saving..." : "Block These Days"}</button>
+                <button onClick={() => setShowBlockForm(false)} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.75)", fontWeight: 600, fontSize: 15, cursor: "pointer" }}>Cancel</button>
+                <button onClick={handleAddBlock} disabled={addingBlock} style={{ flex: 2, minHeight: 48, borderRadius: 12, border: "none", background: GREEN, color: "#000", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{addingBlock ? "Saving..." : "Block these days"}</button>
               </div>
             </div>
           )}
 
           {blocks.length === 0 ? (
-            <p style={{ textAlign: "center", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, marginTop: 24 }}>
-              No blocked days yet.
-            </p>
-          ) : (
-            blocks.map(b => (
-              <div key={b.id} style={{ ...sectionCard, display: "flex", alignItems: "center", gap: 12 }}>
-                <div style={{ flex: 1 }}>
-                  <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: "white" }}>
-                    {b.block_date
-                      ? formatBookingDate(b.block_date)
-                      : `${b.range_start ? formatBookingDate(b.range_start) : ""} - ${b.range_end ? formatBookingDate(b.range_end) : ""}`}
-                  </p>
-                  {b.label && <p style={{ margin: "2px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{b.label}</p>}
-                </div>
-                <button onClick={() => handleRemoveBlock(b.id)} style={{ width: 34, height: 34, borderRadius: "50%", border: "none", background: "rgba(255,59,48,0.14)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF3B30" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
+            !showBlockForm && (
+              <div style={{ ...groupCard, padding: "16px" }}>
+                <p style={{ margin: 0, fontSize: 15, color: "rgba(255,255,255,0.6)" }}>No days blocked off.</p>
               </div>
-            ))
+            )
+          ) : (
+            <div style={groupCard}>
+              {blocks.map((b, i) => (
+                <div key={b.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 8px 10px 16px", minHeight: 60, borderTop: i === 0 ? "none" : rowDivider }}>
+                  <div style={{ flex: 1 }}>
+                    <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "white" }}>
+                      {b.block_date
+                        ? formatBookingDate(b.block_date)
+                        : `${b.range_start ? formatBookingDate(b.range_start) : ""} - ${b.range_end ? formatBookingDate(b.range_end) : ""}`}
+                    </p>
+                    {b.label && <p style={grayLine}>{b.label}</p>}
+                  </div>
+                  <button aria-label="Remove blocked time" onClick={() => handleRemoveBlock(b.id)} style={{ width: 44, height: 44, borderRadius: "50%", border: "none", background: "rgba(255,59,48,0.14)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF3B30" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
         </>
       )}
@@ -714,54 +764,74 @@ export default function SchedulePage() {
       {/* BOOKINGS TAB */}
       {tab === "bookings" && (
         <>
-          {upcomingBookings.length === 0 && pastBookings.length === 0 && (
-            <div style={{ ...sectionCard, textAlign: "center", padding: "30px 20px" }}>
-              <p style={{ margin: "0 0 6px", ...TYPE.headline, color: "white" }}>No booking history yet.</p>
-              <p style={{ margin: 0, ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>Every scheduled customer will appear here after they book.</p>
+          {sortedUpcoming.length === 0 && sortedPast.length === 0 && (
+            <div style={{ ...groupCard, padding: "20px 16px" }}>
+              <p style={{ margin: 0, fontSize: 15, color: "rgba(255,255,255,0.7)", lineHeight: 1.45 }}>No bookings yet. When a customer books a time, it shows up here.</p>
             </div>
           )}
 
-          {upcomingBookings.length > 0 && (
-            <>
-              <p style={{ margin: "0 0 10px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Upcoming</p>
-              {upcomingBookings.map(b => (
-                <div key={b.id} style={sectionCard}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-                    <div>
-                      <p style={{ margin: "0 0 2px", fontWeight: 800, fontSize: 16, color: "white" }}>{b.customer_name}</p>
-                      <p style={{ margin: "0 0 6px", ...TYPE.footnote, fontWeight: 700, color: GREEN }}>
-                        {formatBookingDate(b.booking_date)} at {formatTime12(b.start_time)}
-                      </p>
-                      {b.service_name && <p style={{ margin: "0 0 4px", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{b.service_name}</p>}
-                      <a href={`tel:${b.customer_phone.replace(/\D/g, "")}`} style={{ ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, textDecoration: "none" }}>{b.customer_phone}</a>
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
-                      {b.confirmation_code && (
-                        <span style={{ ...TYPE.footnote, fontWeight: 700, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>#{b.confirmation_code}</span>
-                      )}
-                      <button onClick={() => handleCancelBooking(b.id, b.customer_name ?? null)} style={{ minHeight: 44, padding: "0 16px", borderRadius: 12, border: "none", background: "rgba(255,59,48,0.14)", color: "#FF6B61", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </>
+          {sortedUpcoming.length === 0 && sortedPast.length > 0 && (
+            <div style={{ ...groupCard, padding: "16px" }}>
+              <p style={{ margin: 0, fontSize: 15, color: "rgba(255,255,255,0.7)" }}>Nothing coming up right now.</p>
+            </div>
           )}
 
-          {pastBookings.length > 0 && (
-            <>
-              <p style={{ margin: "20px 0 10px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>Past</p>
-              {pastBookings.slice(0, 10).map(b => (
-                <div key={b.id} style={{ ...sectionCard, opacity: 0.55 }}>
-                  <p style={{ margin: "0 0 2px", fontWeight: 700, fontSize: 15, color: "white" }}>{b.customer_name}</p>
-                  <p style={{ margin: 0, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-                    {formatBookingDate(b.booking_date)} at {formatTime12(b.start_time)}
-                    {b.service_name ? ` - ${b.service_name}` : ""}
-                  </p>
-                </div>
-              ))}
-            </>
+          {groupByDay(sortedUpcoming).map(group => (
+            <section key={group.date}>
+              <h2 style={sectionHeading}>{dayHeading(group.date)}</h2>
+              <div style={groupCard}>
+                {group.items.map((b, i) => renderBookingRow(b, i))}
+              </div>
+            </section>
+          ))}
+
+          {sortedPast.length > 0 && (
+            <section>
+              <h2 style={{ ...sectionHeading, color: "rgba(255,255,255,0.7)" }}>Past</h2>
+              <div style={groupCard}>
+                {sortedPast.slice(0, 10).map((b, i) => renderBookingRow(b, i, { muted: true, showDate: true, showMenu: false }))}
+              </div>
+            </section>
           )}
         </>
+      )}
+
+      {/* Booking options menu */}
+      {menuBooking && (
+        <div
+          onClick={() => setMenuBooking(null)}
+          style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}
+        >
+          <div
+            role="menu"
+            onClick={e => e.stopPropagation()}
+            style={{ width: "100%", maxWidth: 320, background: "#1A1F1C", borderRadius: 16, overflow: "hidden", boxShadow: "0 20px 50px rgba(0,0,0,0.5)" }}
+          >
+            <div style={{ padding: "14px 16px", borderBottom: rowDivider }}>
+              <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "white" }}>{menuBooking.customer_name}</p>
+              <p style={grayLine}>{dayHeading(menuBooking.booking_date)} at {formatTime12(menuBooking.start_time)}</p>
+            </div>
+            {menuPhoneDigits && (
+              <>
+                <a role="menuitem" href={`tel:${menuPhoneDigits}`} onClick={() => setMenuBooking(null)} style={{ display: "flex", alignItems: "center", minHeight: 50, padding: "0 16px", color: "white", fontSize: 16, textDecoration: "none", borderBottom: rowDivider }}>Call</a>
+                <a role="menuitem" href={`sms:${menuPhoneDigits}`} onClick={() => setMenuBooking(null)} style={{ display: "flex", alignItems: "center", minHeight: 50, padding: "0 16px", color: "white", fontSize: 16, textDecoration: "none", borderBottom: rowDivider }}>Text</a>
+              </>
+            )}
+            <button
+              role="menuitem"
+              onClick={() => { const b = menuBooking; setMenuBooking(null); handleCancelBooking(b.id, b.customer_name ?? null) }}
+              style={{ display: "flex", alignItems: "center", width: "100%", minHeight: 50, padding: "0 16px", border: "none", borderBottom: rowDivider, background: "transparent", color: "#FF6B61", fontSize: 16, cursor: "pointer", textAlign: "left" }}
+            >
+              Cancel booking
+            </button>
+            <button
+              onClick={() => setMenuBooking(null)}
+              style={{ width: "100%", minHeight: 50, border: "none", background: "transparent", color: "rgba(255,255,255,0.7)", fontSize: 16, fontWeight: 600, cursor: "pointer" }}
+            >
+              Close
+            </button>
+          </div>
+        </div>
       )}
 
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>

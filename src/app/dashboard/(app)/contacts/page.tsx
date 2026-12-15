@@ -4,7 +4,8 @@ import { TabPageHeader, BarAddButton } from "@/components/dashboard/InnerPageBar
 import React, { useState, useEffect, useLayoutEffect, useTransition } from "react"
 import { loadTabData, loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
 import { getContacts, addContact, deleteContact, updateContact } from "./actions"
-import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, avatarColorFor, contactCategoriesFor } from "@/lib/dashboard/typography"
+import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, contactCategoriesFor } from "@/lib/dashboard/typography"
+import { formatPhoneDisplay } from "@/lib/formatPhone"
 import DashboardLaunchLoader from "@/components/dashboard/DashboardLaunchLoader"
 import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
 
@@ -37,6 +38,7 @@ export default function ContactsPage() {
   const [customTags, setCustomTags] = useState<string[]>([])
   const [removedDefaults, setRemovedDefaults] = useState<string[]>([])
   const [showManageSheet, setShowManageSheet] = useState(false)
+  const [query, setQuery] = useState("")
   const defaultCats = contactCategoriesFor(industry)
   const availableTags = [
     ...defaultCats.filter(t => !removedDefaults.includes(t)),
@@ -91,9 +93,24 @@ export default function ContactsPage() {
     } catch {}
   }, [companySlug])
 
-  const filtered = filterTag
-    ? contacts.filter(c => c.tags.includes(filterTag))
-    : contacts
+  const q = query.trim().toLowerCase()
+  const qDigits = q.replace(/\D/g, "")
+  const filtered = contacts.filter(c => {
+    if (filterTag && !c.tags.includes(filterTag)) return false
+    if (!q) return true
+    return (
+      c.name.toLowerCase().includes(q) ||
+      (c.email ?? "").toLowerCase().includes(q) ||
+      (c.notes ?? "").toLowerCase().includes(q) ||
+      c.tags.some(t => t.toLowerCase().includes(q)) ||
+      (qDigits.length > 0 && (c.phone ?? "").replace(/\D/g, "").includes(qDigits))
+    )
+  })
+
+  function closeAdd() {
+    setShowAdd(false)
+    setNewName(""); setNewPhone(""); setNewEmail(""); setNewNotes(""); setNewTags([])
+  }
 
   function toggleTag(tag: string) {
     setNewTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag])
@@ -165,8 +182,8 @@ export default function ContactsPage() {
           {[null, ...availableTags].map(tag => {
             const isActive = filterTag === tag
             return (
-              <button key={tag ?? "all"} onClick={() => setFilterTag(tag)} style={{
-                flexShrink: 0, padding: "6px 16px", borderRadius: 20,
+              <button key={tag ?? "all"} onClick={() => setFilterTag(tag)} aria-pressed={isActive} style={{
+                flexShrink: 0, padding: "6px 16px", borderRadius: 20, minHeight: 34,
                 border: "1px solid",
                 borderColor: isActive ? SIGNAL_GREEN : "rgba(255,255,255,0.12)",
                 backgroundColor: isActive ? `${SIGNAL_GREEN}18` : "transparent",
@@ -179,85 +196,43 @@ export default function ContactsPage() {
           })}
           <button
             onClick={() => setShowManageSheet(true)}
-            title="Manage categories"
+            aria-label="Manage categories"
             style={{
-              flexShrink: 0, padding: "5px 12px", borderRadius: 20,
+              flexShrink: 0, padding: "5px 12px", borderRadius: 20, minHeight: 34,
               border: "1px dashed rgba(255,255,255,0.18)",
               backgroundColor: "transparent", cursor: "pointer",
               color: "rgba(255,255,255,0.3)", fontSize: "0.75rem", fontWeight: 600,
               display: "flex", alignItems: "center", gap: 5,
             }}
           >
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
             Edit
           </button>
         </div>
       </TabPageHeader>
-      <div style={{ height: 20 }} />
+      <div style={{ height: 16 }} />
 
-      {/* Add contact form */}
-      {showAdd && (
-        <div style={{
-          borderRadius: 20, padding: 24, marginBottom: 20,
-          backgroundColor: "rgba(255,255,255,0.05)",
-          border: `1px solid ${SIGNAL_GREEN}44`,
-        }}>
-          <div style={{ ...TYPE.caption, color: SIGNAL_GREEN, marginBottom: 20 }}>New Contact</div>
-          {[
-            { label: "Name *", val: newName, set: setNewName, placeholder: "Full name", type: "text" },
-            { label: "Phone", val: newPhone, set: setNewPhone, placeholder: "Phone number", type: "tel" },
-            { label: "Email", val: newEmail, set: setNewEmail, placeholder: "Email address", type: "email" },
-            { label: "Notes", val: newNotes, set: setNewNotes, placeholder: "e.g. great work, call before noon", type: "text" },
-          ].map(({ label, val, set, placeholder, type }) => (
-            <div key={label} style={{ marginBottom: 14 }}>
-              <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 6 }}>{label}</div>
-              <input
-                type={type}
-                value={val}
-                onChange={e => set(e.target.value)}
-                placeholder={placeholder}
-                style={{
-                  width: "100%", padding: "13px 16px", borderRadius: 12,
-                  backgroundColor: "rgba(255,255,255,0.06)",
-                  border: "1px solid rgba(255,255,255,0.1)",
-                  color: "white", fontSize: "0.9375rem", outline: "none", boxSizing: "border-box",
-                }}
-              />
-            </div>
-          ))}
-          {/* Category tags */}
-          <div style={{ marginBottom: 20 }}>
-            <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 10 }}>Category</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {availableTags.map(tag => (
-                <button key={tag} onClick={() => toggleTag(tag)} style={{
-                  padding: "6px 14px", borderRadius: 20, border: "1px solid",
-                  borderColor: newTags.includes(tag) ? SIGNAL_GREEN : "rgba(255,255,255,0.12)",
-                  backgroundColor: newTags.includes(tag) ? `${SIGNAL_GREEN}18` : "transparent",
-                  color: newTags.includes(tag) ? SIGNAL_GREEN : "rgba(255,255,255,0.4)",
-                  fontSize: "0.8125rem", fontWeight: 700, cursor: "pointer",
-                  letterSpacing: "0.04em",
-                }}>
-                  {tag}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div style={{ display: "flex", gap: 10 }}>
-            <button onClick={() => { setShowAdd(false); setNewName(""); setNewPhone(""); setNewEmail(""); setNewNotes(""); setNewTags([]) }} style={{
-              flex: 1, padding: "14px 0", borderRadius: 12, border: "1px solid rgba(255,255,255,0.08)",
-              backgroundColor: "transparent", color: "rgba(255,255,255,0.4)",
-              fontSize: "0.8125rem", fontWeight: 600, cursor: "pointer",
-            }}>Cancel</button>
-            <button onClick={handleSave} disabled={!newName.trim() || saving} style={{
-              flex: 2, padding: "14px 0", borderRadius: 12, border: "none",
-              backgroundColor: newName.trim() ? SIGNAL_GREEN : "rgba(255,255,255,0.1)",
-              color: newName.trim() ? FOUND_BLACK : "rgba(255,255,255,0.3)",
-              fontSize: "0.8125rem", fontWeight: 700, cursor: newName.trim() ? "pointer" : "default",
-            }}>{saving ? "Saving…" : "Save Contact"}</button>
-          </div>
+      {/* Search */}
+      {!loading && contacts.length > 0 && (
+        <div style={{ position: "relative", marginBottom: 12 }}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+            style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
+            <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder={`Search ${contacts.length} contact${contacts.length === 1 ? "" : "s"}`}
+            aria-label="Search contacts"
+            style={{
+              width: "100%", height: 44, borderRadius: 12, border: "none",
+              backgroundColor: "#161A18", color: "white", fontSize: 16,
+              padding: "0 14px 0 40px", outline: "none", boxSizing: "border-box",
+            }}
+          />
         </div>
       )}
 
@@ -275,7 +250,7 @@ export default function ContactsPage() {
             display: "flex", alignItems: "center", justifyContent: "center",
             margin: "0 auto 20px",
           }}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"
               stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/>
               <circle cx="9" cy="7" r="4"/>
@@ -284,61 +259,74 @@ export default function ContactsPage() {
             </svg>
           </div>
           <p style={{ margin: "0 0 6px", fontSize: "1.375rem", fontWeight: 300, color: "white", letterSpacing: "-0.02em" }}>
-            {filterTag ? `No ${filterTag} contacts yet.` : "Your business network lives here."}
+            {q ? "No matches." : filterTag ? `No ${filterTag} contacts yet.` : "Your business network lives here."}
           </p>
           <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 400, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, lineHeight: 1.7 }}>
-            {filterTag ? "Try a different category or add a new contact." : "Add vendors, subs, and suppliers.\nTap + to get started."}
+            {q ? "Try a different name, number or email." : filterTag ? "Try a different category or add a new contact." : "Add vendors, subs, and suppliers.\nTap + to get started."}
           </p>
         </div>
       )}
 
-      {/* Contact list */}
-      {!loading && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      {/* Contact list: plain full-width rows like iPhone Contacts */}
+      {!loading && filtered.length > 0 && (
+        <div style={{ margin: "0 -20px" }}>
           {filtered.map(contact => (
-            <div key={contact.id} style={{
-              borderRadius: 14, backgroundColor: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.06)", overflow: "hidden",
-            }}>
-              <div
-                onClick={() => setSelectedContact(contact)}
-                style={{ padding: "16px 18px", display: "flex", alignItems: "center", gap: 14, cursor: "pointer" }}
-              >
+            <button
+              key={contact.id}
+              type="button"
+              onClick={() => setSelectedContact(contact)}
+              style={{
+                width: "100%", display: "flex", alignItems: "center", gap: 14,
+                paddingLeft: 20, minHeight: 64, background: "none", border: "none",
+                cursor: "pointer", textAlign: "left", color: "inherit",
+              }}
+            >
+              <Initials name={contact.name} size={42} />
+              <div style={{
+                flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10,
+                padding: "11px 20px 11px 0", borderBottom: "1px solid rgba(255,255,255,0.07)",
+                alignSelf: "stretch",
+              }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ color: "white", marginBottom: 3, ...TYPE.headline }}>
+                  <div style={{ fontSize: 16, fontWeight: 600, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {contact.name}
                   </div>
-                  {contact.source && (
-                    <div style={{ ...TYPE.caption, color: "rgba(255,255,255,0.3)", marginBottom: 3 }}>
-                      {contact.source === "reservation" ? "Reservation request" : "From your website"}
-                    </div>
-                  )}
-                  {contact.notes && !contact.source && (
-                    <div style={{ color: "white", opacity: TEXT_OPACITY.secondary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...TYPE.subhead }}>
-                      {contact.notes}
-                    </div>
-                  )}
-                  {contact.tags.length > 0 && (
-                    <div style={{ display: "flex", gap: 5, marginTop: 5, flexWrap: "wrap" }}>
-                      {contact.tags.map(tag => (
-                        <span key={tag} style={{ color: SIGNAL_GREEN, ...TYPE.caption }}>
-                          {tag}
-                        </span>
-                      ))}
+                  {contactLine(contact) && (
+                    <div style={{ fontSize: 14, color: "rgba(255,255,255,0.5)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {contactLine(contact)}
                     </div>
                   )}
                 </div>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true">
                   <polyline points="9 18 15 12 9 6"/>
                 </svg>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       )}
 
+      {/* Add contact: full-screen page */}
+      {showAdd && (
+        <FullScreenPage
+          title="New contact"
+          left={<TextBarButton label="Cancel" onClick={closeAdd} muted />}
+          right={<TextBarButton label={saving ? "Saving…" : "Save"} onClick={handleSave} disabled={!newName.trim() || saving} />}
+        >
+          <ContactFields
+            idPrefix="new-contact"
+            name={newName} setName={setNewName}
+            phone={newPhone} setPhone={setNewPhone}
+            email={newEmail} setEmail={setNewEmail}
+            notes={newNotes} setNotes={setNewNotes}
+            tags={newTags} toggleTag={toggleTag}
+            availableTags={availableTags}
+          />
+        </FullScreenPage>
+      )}
+
       {selectedContact && (
-        <ContactDetailSheet
+        <ContactDetailPage
           contact={selectedContact}
           availableTags={availableTags}
           onClose={() => setSelectedContact(null)}
@@ -355,7 +343,7 @@ export default function ContactsPage() {
       )}
 
       {showManageSheet && (
-        <CategoryManagementSheet
+        <CategoryManagementPage
           availableTags={availableTags}
           onAdd={(tag) => {
             const trimmed = tag.trim()
@@ -374,7 +362,171 @@ export default function ContactsPage() {
   )
 }
 
-function ContactDetailSheet({ contact, availableTags, onClose, onSaved, onDelete }: {
+// ── Shared pieces ────────────────────────────────────────────────────────────
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return "?"
+  const first = parts[0][0] ?? ""
+  const last = parts.length > 1 ? parts[parts.length - 1][0] ?? "" : ""
+  return (first + last).toUpperCase()
+}
+
+function contactLine(c: Contact): string {
+  const phone = c.phone ? formatPhoneDisplay(c.phone) : ""
+  const cat = c.tags[0] ?? ""
+  if (cat && phone) return `${cat} · ${phone}`
+  if (phone) return phone
+  if (cat && c.email) return `${cat} · ${c.email}`
+  if (cat) return cat
+  if (c.email) return c.email
+  if (c.source) return c.source === "reservation" ? "Reservation request" : "From your website"
+  return c.notes ?? ""
+}
+
+function Initials({ name, size }: { name: string; size: number }) {
+  return (
+    <div aria-hidden="true" style={{
+      width: size, height: size, borderRadius: "50%", flexShrink: 0,
+      backgroundColor: "#1E2622", color: SIGNAL_GREEN, fontWeight: 700,
+      fontSize: Math.round(size * 0.36),
+      display: "flex", alignItems: "center", justifyContent: "center",
+    }}>
+      {initialsOf(name)}
+    </div>
+  )
+}
+
+function BackButton({ onClick, label = "Back" }: { onClick: () => void; label?: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} style={{
+      width: 44, height: 44, border: "none", background: "none", cursor: "pointer",
+      display: "flex", alignItems: "center", justifyContent: "center", padding: 0, marginLeft: -10,
+    }}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </button>
+  )
+}
+
+function TextBarButton({ label, onClick, disabled, muted }: { label: string; onClick: () => void; disabled?: boolean; muted?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} style={{
+      minWidth: 44, height: 44, border: "none", background: "none", padding: "0 2px",
+      cursor: disabled ? "default" : "pointer",
+      color: disabled ? "rgba(255,255,255,0.25)" : muted ? "rgba(255,255,255,0.7)" : SIGNAL_GREEN,
+      fontSize: 17, fontWeight: muted ? 500 : 600,
+    }}>
+      {label}
+    </button>
+  )
+}
+
+// A full-screen page with an iOS-style top bar. Locks the page behind it.
+function FullScreenPage({ title, left, right, children }: {
+  title: string
+  left: React.ReactNode
+  right?: React.ReactNode
+  children: React.ReactNode
+}) {
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = prev }
+  }, [])
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label={title} style={{
+      position: "fixed", inset: 0, zIndex: 9990, backgroundColor: "#080A09",
+      display: "flex", flexDirection: "column",
+    }}>
+      <div style={{
+        flexShrink: 0, display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center",
+        padding: "calc(env(safe-area-inset-top) + 8px) 16px 8px",
+      }}>
+        <div style={{ display: "flex", justifyContent: "flex-start" }}>{left}</div>
+        <div style={{ fontSize: 17, fontWeight: 700, color: "white", textAlign: "center" }}>{title}</div>
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>{right}</div>
+      </div>
+      <div style={{
+        flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain",
+        padding: "12px 20px calc(env(safe-area-inset-bottom) + 32px)",
+      }}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+const INPUT_STYLE: React.CSSProperties = {
+  width: "100%", height: 50, padding: "0 16px", borderRadius: 12,
+  backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)",
+  color: "white", fontSize: 17, outline: "none", boxSizing: "border-box",
+}
+
+const LABEL_STYLE: React.CSSProperties = {
+  display: "block", fontSize: 13, color: "rgba(255,255,255,0.5)", marginBottom: 6,
+}
+
+function ContactFields({ idPrefix, name, setName, phone, setPhone, email, setEmail, notes, setNotes, tags, toggleTag, availableTags }: {
+  idPrefix: string
+  name: string; setName: (v: string) => void
+  phone: string; setPhone: (v: string) => void
+  email: string; setEmail: (v: string) => void
+  notes: string; setNotes: (v: string) => void
+  tags: string[]; toggleTag: (t: string) => void
+  availableTags: string[]
+}) {
+  const fields = [
+    { key: "name", label: "Name", val: name, set: setName, placeholder: "Full name", type: "text", autoComplete: "name" },
+    { key: "phone", label: "Phone", val: phone, set: setPhone, placeholder: "Phone number", type: "tel", autoComplete: "tel" },
+    { key: "email", label: "Email", val: email, set: setEmail, placeholder: "Email address", type: "email", autoComplete: "email" },
+  ]
+  return (
+    <div>
+      {fields.map(f => (
+        <div key={f.key} style={{ marginBottom: 16 }}>
+          <label htmlFor={`${idPrefix}-${f.key}`} style={LABEL_STYLE}>{f.label}</label>
+          <input id={`${idPrefix}-${f.key}`} type={f.type} autoComplete={f.autoComplete} value={f.val}
+            onChange={e => f.set(e.target.value)} placeholder={f.placeholder} style={INPUT_STYLE} />
+        </div>
+      ))}
+
+      {availableTags.length > 0 && (
+        <div style={{ marginBottom: 16 }}>
+          <div style={LABEL_STYLE}>Category</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {availableTags.map(tag => {
+              const on = tags.includes(tag)
+              return (
+                <button key={tag} type="button" onClick={() => toggleTag(tag)} aria-pressed={on} style={{
+                  minHeight: 44, padding: "0 16px", borderRadius: 22,
+                  border: `1px solid ${on ? SIGNAL_GREEN : "rgba(255,255,255,0.12)"}`,
+                  backgroundColor: on ? `${SIGNAL_GREEN}18` : "transparent",
+                  color: on ? SIGNAL_GREEN : "rgba(255,255,255,0.6)",
+                  fontSize: 15, fontWeight: 600, cursor: "pointer",
+                }}>{tag}</button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      <div>
+        <label htmlFor={`${idPrefix}-notes`} style={LABEL_STYLE}>Notes</label>
+        <textarea id={`${idPrefix}-notes`} value={notes} onChange={e => setNotes(e.target.value)}
+          placeholder="e.g. great work, call before noon" rows={4}
+          style={{ ...INPUT_STYLE, height: "auto", padding: "13px 16px", resize: "none", lineHeight: 1.5, fontFamily: "inherit" }}
+        />
+      </div>
+    </div>
+  )
+}
+
+// ── Contact page ─────────────────────────────────────────────────────────────
+
+function ContactDetailPage({ contact, availableTags, onClose, onSaved, onDelete }: {
   contact: Contact
   availableTags: string[]
   onClose: () => void
@@ -393,6 +545,15 @@ function ContactDetailSheet({ contact, availableTags, onClose, onSaved, onDelete
     setTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag])
   }
 
+  function startEdit() {
+    setName(contact.name)
+    setPhone(contact.phone ?? "")
+    setEmail(contact.email ?? "")
+    setNotes(contact.notes ?? "")
+    setTags(contact.tags)
+    setEditing(true)
+  }
+
   async function handleSave() {
     setSaving(true)
     const result = await updateContact({ id: contact.id, name, phone, email, notes, tags })
@@ -403,202 +564,179 @@ function ContactDetailSheet({ contact, availableTags, onClose, onSaved, onDelete
     }
   }
 
+  if (editing) {
+    return (
+      <FullScreenPage
+        title="Edit contact"
+        left={<TextBarButton label="Cancel" onClick={() => setEditing(false)} muted />}
+        right={<TextBarButton label={saving ? "Saving…" : "Save"} onClick={handleSave} disabled={saving || !name.trim()} />}
+      >
+        <ContactFields
+          idPrefix={`edit-${contact.id}`}
+          name={name} setName={setName}
+          phone={phone} setPhone={setPhone}
+          email={email} setEmail={setEmail}
+          notes={notes} setNotes={setNotes}
+          tags={tags} toggleTag={toggleTag}
+          availableTags={availableTags}
+        />
+      </FullScreenPage>
+    )
+  }
+
+  const digits = contact.phone ? contact.phone.replace(/\D/g, "") : ""
+  const actions = [
+    digits ? { label: "Call", href: `tel:${digits}` } : null,
+    digits ? { label: "Text", href: `sms:${digits}` } : null,
+    contact.email ? { label: "Email", href: `mailto:${contact.email}` } : null,
+  ].filter(Boolean) as { label: string; href: string }[]
+
   return (
-    <>
-      <div onClick={onClose} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.65)", zIndex: 60, backdropFilter: "blur(4px)" }}/>
-      <div style={{
-        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 70,
-        backgroundColor: "#101411", borderTop: "1px solid rgba(255,255,255,0.1)",
-        borderRadius: "28px 28px 0 0", padding: "14px 22px 36px",
-        maxHeight: "88dvh", overflowY: "auto",
-      }}>
-        <div style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.15)", margin: "0 auto 22px" }}/>
-
-        {!editing ? (
-          <>
-            <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 24 }}>
-              <div style={{
-                width: 60, height: 60, borderRadius: "50%",
-                backgroundColor: `${avatarColorFor(contact.name)}26`,
-                display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: "1.375rem", fontWeight: 700, color: avatarColorFor(contact.name), flexShrink: 0,
-              }}>
-                {contact.name[0].toUpperCase()}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <h2 style={{ margin: "0 0 6px", color: "white", ...TYPE.title }}>
-                  {contact.name}
-                </h2>
-                {contact.tags.length > 0 && (
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {contact.tags.map(tag => (
-                      <span key={tag} style={{ color: SIGNAL_GREEN, backgroundColor: `${SIGNAL_GREEN}15`, padding: "4px 11px", borderRadius: 100, ...TYPE.caption }}>
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <button onClick={() => setEditing(true)} style={{
-                padding: "8px 16px", borderRadius: 100, border: "1px solid rgba(255,255,255,0.12)",
-                backgroundColor: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.6)",
-                fontSize: "0.8125rem", fontWeight: 700, cursor: "pointer", flexShrink: 0,
-              }}>Edit</button>
-            </div>
-
-            <div style={{ display: "flex", gap: 8, marginBottom: 24 }}>
-              {contact.phone && (
-                <a href={`tel:${contact.phone.replace(/\D/g, "")}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 0", borderRadius: 18, backgroundColor: `${SIGNAL_GREEN}15`, textDecoration: "none" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.1 1.22 2 2 0 012.11 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.09a16 16 0 006 6l.45-.45a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92z"/></svg>
-                  <span style={{ fontSize: "0.8125rem", fontWeight: 800, color: SIGNAL_GREEN }}>Call</span>
-                </a>
-              )}
-              {contact.phone && (
-                <a href={`sms:${contact.phone.replace(/\D/g, "")}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 0", borderRadius: 18, backgroundColor: "rgba(255,255,255,0.05)", textDecoration: "none" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-                  <span style={{ fontSize: "0.8125rem", fontWeight: 800, color: "rgba(255,255,255,0.6)" }}>Text</span>
-                </a>
-              )}
-              {contact.email && (
-                <a href={`mailto:${contact.email}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 0", borderRadius: 18, backgroundColor: "rgba(255,255,255,0.05)", textDecoration: "none" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-                  <span style={{ fontSize: "0.8125rem", fontWeight: 800, color: "rgba(255,255,255,0.6)" }}>Email</span>
-                </a>
-              )}
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 28 }}>
-              {contact.phone && <DetailRow label="Phone" value={contact.phone} />}
-              {contact.email && <DetailRow label="Email" value={contact.email} />}
-              {contact.notes && (
-                <div>
-                  <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, marginBottom: 8 }}>Notes</div>
-                  <p style={{ margin: 0, ...TYPE.body, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, lineHeight: 1.65, whiteSpace: "pre-wrap" }}>
-                    {contact.notes}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <button onClick={onDelete} style={{
-              width: "100%", padding: "14px 0", borderRadius: 14,
-              border: "1px solid rgba(255,80,80,0.2)", backgroundColor: "rgba(255,80,80,0.06)",
-              color: "rgba(255,110,110,0.8)", ...TYPE.subhead, fontWeight: 600, cursor: "pointer",
-            }}>
-              Delete Contact
-            </button>
-          </>
-        ) : (
-          <>
-            <div style={{ ...TYPE.caption, color: SIGNAL_GREEN, marginBottom: 18 }}>
-              Edit Contact
-            </div>
-
-            {[
-              { label: "Name", val: name, set: setName, placeholder: "Full name" },
-              { label: "Phone", val: phone, set: setPhone, placeholder: "Phone number" },
-              { label: "Email", val: email, set: setEmail, placeholder: "Email address" },
-            ].map(f => (
-              <div key={f.label} style={{ marginBottom: 14 }}>
-                <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 6 }}>{f.label}</div>
-                <input value={f.val} onChange={e => f.set(e.target.value)} placeholder={f.placeholder}
-                  style={{ width: "100%", padding: "13px 16px", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: "0.9375rem", outline: "none", boxSizing: "border-box" }}
-                />
-              </div>
+    <FullScreenPage
+      title="Contact"
+      left={<BackButton onClick={onClose} label="Back to contacts" />}
+      right={<TextBarButton label="Edit" onClick={startEdit} />}
+    >
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 20 }}>
+        <Initials name={contact.name} size={56} />
+        <h1 style={{ margin: "12px 0 8px", fontSize: 26, fontWeight: 800, color: "white", lineHeight: 1.2, letterSpacing: "-0.01em" }}>
+          {contact.name}
+        </h1>
+        {contact.tags.length > 0 && (
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
+            {contact.tags.map(tag => (
+              <span key={tag} style={{
+                height: 24, padding: "0 10px", borderRadius: 12, backgroundColor: "#161A18",
+                color: "rgba(255,255,255,0.7)", fontSize: 13, fontWeight: 600,
+                display: "inline-flex", alignItems: "center",
+              }}>{tag}</span>
             ))}
-
-            <div style={{ marginBottom: 14 }}>
-              <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 8 }}>Category</div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {availableTags.map(tag => (
-                  <button key={tag} onClick={() => toggleTag(tag)} style={{
-                    padding: "8px 14px", borderRadius: 100,
-                    border: `1px solid ${tags.includes(tag) ? SIGNAL_GREEN : "rgba(255,255,255,0.12)"}`,
-                    backgroundColor: tags.includes(tag) ? `${SIGNAL_GREEN}18` : "transparent",
-                    color: tags.includes(tag) ? SIGNAL_GREEN : "rgba(255,255,255,0.45)",
-                    fontSize: "0.8125rem", fontWeight: 700, cursor: "pointer",
-                  }}>{tag}</button>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})`, marginBottom: 6 }}>Notes</div>
-              <textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Add notes…" rows={4}
-                style={{ width: "100%", padding: "13px 16px", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: "0.9375rem", outline: "none", resize: "none", boxSizing: "border-box", lineHeight: 1.6, fontFamily: "inherit" }}
-              />
-            </div>
-
-            <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => setEditing(false)} style={{
-                flex: 1, padding: "14px 0", borderRadius: 12, border: "1px solid rgba(255,255,255,0.1)",
-                backgroundColor: "transparent", color: "rgba(255,255,255,0.4)",
-                fontSize: "0.8125rem", fontWeight: 600, cursor: "pointer",
-              }}>Cancel</button>
-              <button onClick={handleSave} disabled={saving || !name.trim()} style={{
-                flex: 2, padding: "14px 0", borderRadius: 12, border: "none",
-                backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK,
-                fontSize: "0.8125rem", fontWeight: 700,
-                cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1,
-              }}>{saving ? "Saving…" : "Save Changes"}</button>
-            </div>
-          </>
+          </div>
+        )}
+        {contact.source && (
+          <div style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>
+            {contact.source === "reservation" ? "Reservation request" : "From your website"}
+          </div>
         )}
       </div>
-    </>
+
+      {actions.length > 0 && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+          {actions.map(a => (
+            <a key={a.label} href={a.href} style={{
+              flex: 1, height: 44, borderRadius: 22, backgroundColor: "#1A221D", color: SIGNAL_GREEN,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: 15, fontWeight: 600, textDecoration: "none",
+            }}>{a.label}</a>
+          ))}
+        </div>
+      )}
+
+      {(contact.phone || contact.email) && (
+        <div style={{ backgroundColor: "#121614", borderRadius: 16, overflow: "hidden", marginBottom: 24 }}>
+          {contact.phone && (
+            <a href={`tel:${digits}`} style={{ display: "block", padding: "12px 16px", textDecoration: "none", minHeight: 44 }}>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.5)", marginBottom: 2 }}>Phone</div>
+              <div style={{ fontSize: 16, fontWeight: 600, color: SIGNAL_GREEN }}>{formatPhoneDisplay(contact.phone)}</div>
+            </a>
+          )}
+          {contact.phone && contact.email && (
+            <div style={{ height: 1, backgroundColor: "rgba(255,255,255,0.07)", marginLeft: 16 }} />
+          )}
+          {contact.email && (
+            <a href={`mailto:${contact.email}`} style={{ display: "block", padding: "12px 16px", textDecoration: "none", minHeight: 44 }}>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.5)", marginBottom: 2 }}>Email</div>
+              <div style={{ fontSize: 16, fontWeight: 600, color: "white", overflowWrap: "anywhere" }}>{contact.email}</div>
+            </a>
+          )}
+        </div>
+      )}
+
+      {contact.notes && (
+        <div style={{ marginBottom: 24 }}>
+          <h2 style={{ margin: "0 0 10px", fontSize: 20, fontWeight: 700, color: "white" }}>Notes</h2>
+          <div style={{ backgroundColor: "#121614", borderRadius: 16, padding: "14px 16px" }}>
+            <p style={{ margin: 0, fontSize: 16, lineHeight: 1.55, color: "rgba(255,255,255,0.8)", whiteSpace: "pre-wrap" }}>
+              {contact.notes}
+            </p>
+          </div>
+        </div>
+      )}
+
+      <button type="button" onClick={onDelete} style={{
+        width: "100%", padding: 14, minHeight: 48, borderRadius: 16, border: "none",
+        backgroundColor: "rgba(255,69,58,0.08)", color: "#FF6B61",
+        fontSize: 16, fontWeight: 600, cursor: "pointer",
+      }}>
+        Delete contact
+      </button>
+    </FullScreenPage>
   )
 }
 
-function CategoryManagementSheet({ availableTags, onAdd, onRemove, onClose }: {
+// ── Categories page ──────────────────────────────────────────────────────────
+
+function CategoryManagementPage({ availableTags, onAdd, onRemove, onClose }: {
   availableTags: string[]
   onAdd: (tag: string) => void
   onRemove: (tag: string) => void
   onClose: () => void
 }) {
   const [newTagName, setNewTagName] = useState("")
+  const trimmed = newTagName.trim()
+  const canAdd = !!trimmed && !availableTags.includes(trimmed)
 
   function handleAdd() {
-    const trimmed = newTagName.trim()
-    if (!trimmed || availableTags.includes(trimmed)) return
+    if (!canAdd) return
     onAdd(trimmed)
     setNewTagName("")
   }
 
   return (
-    <>
-      <div onClick={onClose} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.65)", zIndex: 60, backdropFilter: "blur(4px)" }}/>
-      <div style={{
-        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 70,
-        backgroundColor: "#101411", borderTop: "1px solid rgba(255,255,255,0.1)",
-        borderRadius: "28px 28px 0 0", padding: "14px 22px 40px",
-        maxHeight: "80dvh", overflowY: "auto",
-      }}>
-        <div style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.15)", margin: "0 auto 22px" }}/>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-          <h2 style={{ margin: 0, color: "white", ...TYPE.title }}>Categories</h2>
-          <button onClick={onClose} style={{ border: "none", background: "none", color: SIGNAL_GREEN, fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "4px 0" }}>Done</button>
-        </div>
+    <FullScreenPage
+      title="Categories"
+      left={<BackButton onClick={onClose} label="Back to contacts" />}
+      right={<TextBarButton label="Done" onClick={onClose} />}
+    >
+      <div style={{ display: "flex", gap: 8, marginBottom: 24 }}>
+        <label htmlFor="new-contact-category" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+          New category
+        </label>
+        <input
+          id="new-contact-category"
+          value={newTagName}
+          onChange={e => setNewTagName(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter") handleAdd() }}
+          placeholder="Add a category"
+          style={{ ...INPUT_STYLE, flex: 1 }}
+        />
+        <button type="button" onClick={handleAdd} disabled={!canAdd} style={{
+          height: 50, padding: "0 20px", borderRadius: 12, border: "none",
+          backgroundColor: canAdd ? SIGNAL_GREEN : "rgba(255,255,255,0.08)",
+          color: canAdd ? FOUND_BLACK : "rgba(255,255,255,0.25)",
+          fontSize: 16, fontWeight: 700, cursor: canAdd ? "pointer" : "default",
+        }}>Add</button>
+      </div>
 
-        {availableTags.length === 0 && (
-          <p style={{ margin: "0 0 20px", color: "white", opacity: TEXT_OPACITY.tertiary, ...TYPE.subhead }}>
-            No categories yet. Add one below.
-          </p>
-        )}
-
-        <div style={{ display: "flex", flexDirection: "column" }}>
+      <h2 style={{ margin: "0 0 10px", fontSize: 20, fontWeight: 700, color: "white" }}>Your categories</h2>
+      {availableTags.length === 0 ? (
+        <p style={{ margin: 0, fontSize: 15, color: "rgba(255,255,255,0.5)" }}>
+          No categories yet. Add one above.
+        </p>
+      ) : (
+        <div style={{ backgroundColor: "#121614", borderRadius: 16, overflow: "hidden" }}>
           {availableTags.map((tag, i) => (
             <div key={tag} style={{
               display: "flex", alignItems: "center", justifyContent: "space-between",
-              padding: "14px 0",
-              borderBottom: i < availableTags.length - 1 ? "1px solid rgba(255,255,255,0.06)" : "none",
+              paddingLeft: 16, minHeight: 50,
+              borderTop: i > 0 ? "1px solid rgba(255,255,255,0.07)" : "none",
             }}>
-              <span style={{ color: "white", ...TYPE.body }}>{tag}</span>
-              <button onClick={() => onRemove(tag)} style={{
-                border: "none", background: "none", padding: "6px 8px", cursor: "pointer",
-                color: "rgba(255,80,80,0.5)", display: "flex", alignItems: "center",
-                borderRadius: 8,
+              <span style={{ color: "white", fontSize: 16 }}>{tag}</span>
+              <button type="button" onClick={() => onRemove(tag)} aria-label={`Remove ${tag} category`} style={{
+                width: 48, height: 48, border: "none", background: "none", cursor: "pointer",
+                color: "#FF6B61", display: "flex", alignItems: "center", justifyContent: "center",
               }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <polyline points="3 6 5 6 21 6"/>
                   <path d="M19 6l-1 14H6L5 6"/>
                   <path d="M10 11v6M14 11v6"/>
@@ -608,42 +746,7 @@ function CategoryManagementSheet({ availableTags, onAdd, onRemove, onClose }: {
             </div>
           ))}
         </div>
-
-        <div style={{ display: "flex", gap: 8, marginTop: 24 }}>
-          <input
-            value={newTagName}
-            onChange={e => setNewTagName(e.target.value)}
-            onKeyDown={e => { if (e.key === "Enter") handleAdd() }}
-            placeholder="Add a category…"
-            style={{
-              flex: 1, padding: "12px 14px", borderRadius: 12,
-              backgroundColor: "rgba(255,255,255,0.06)",
-              border: `1px solid ${newTagName.trim() ? `${SIGNAL_GREEN}44` : "rgba(255,255,255,0.1)"}`,
-              color: "white", fontSize: "0.9375rem", outline: "none",
-            }}
-          />
-          <button onClick={handleAdd} disabled={!newTagName.trim() || availableTags.includes(newTagName.trim())} style={{
-            padding: "12px 18px", borderRadius: 12, border: "none",
-            backgroundColor: newTagName.trim() && !availableTags.includes(newTagName.trim()) ? SIGNAL_GREEN : "rgba(255,255,255,0.08)",
-            color: newTagName.trim() && !availableTags.includes(newTagName.trim()) ? FOUND_BLACK : "rgba(255,255,255,0.2)",
-            fontSize: "0.8125rem", fontWeight: 700,
-            cursor: newTagName.trim() && !availableTags.includes(newTagName.trim()) ? "pointer" : "default",
-          }}>Add</button>
-        </div>
-      </div>
-    </>
-  )
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, marginBottom: 4 }}>
-        {label}
-      </div>
-      <p style={{ margin: 0, ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-        {value}
-      </p>
-    </div>
+      )}
+    </FullScreenPage>
   )
 }
