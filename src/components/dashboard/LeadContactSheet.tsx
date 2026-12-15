@@ -3,9 +3,9 @@
 import { useState, useEffect } from "react"
 import { createPortal } from "react-dom"
 import { GREEN, BLACK } from "@/lib/dashboard/typography"
+import { formatPhoneDisplay } from "@/lib/formatPhone"
 
 type Channel = "email" | "sms"
-type Step = "templates" | "compose" | "saving"
 
 type BuiltInTemplate = {
   name: string
@@ -193,7 +193,7 @@ function getBuiltInTemplates(
     {
       name: "More information",
       subject: "More about what we offer",
-      body: "Hi {firstName},\n\nThank you for reaching out! I wanted to share a little more about what we offer.\n\n[Add your services/details here]\n\nWould you like to schedule a time to talk or get started?\n\n{companyName}",
+      body: "Hi {firstName},\n\nThank you for reaching out! I'd love to learn more about what you have in mind and share how we can help.\n\nWould you like to set up a quick call or a time to talk?\n\n{companyName}",
       smsBody: "Hi {firstName}, thanks for reaching out to {companyName}! Happy to share more about what we do. Reply anytime.",
     },
     {
@@ -227,7 +227,7 @@ export default function LeadContactSheet({
   const hasPhone = !!lead.phone
 
   const [channel, setChannel]             = useState<Channel>(defaultChannel ?? (hasEmail ? "email" : "sms"))
-  const [step, setStep]                   = useState<Step>("templates")
+  const [selected, setSelected]           = useState<string>("")
   const [subject, setSubject]             = useState("")
   const [body, setBody]                   = useState("")
   const [smsBody, setSmsBody]             = useState("")
@@ -235,6 +235,7 @@ export default function LeadContactSheet({
   const [sent, setSent]                   = useState(false)
   const [error, setError]                 = useState<string | null>(null)
   const [savedTemplates, setSavedTemplates] = useState<SavedTemplate[]>([])
+  const [showMenu, setShowMenu]           = useState(false)
   const [showSaveModal, setShowSaveModal] = useState(false)
   const [saveName, setSaveName]           = useState("")
   const [saving, setSaving]               = useState(false)
@@ -256,34 +257,53 @@ export default function LeadContactSheet({
       .catch(() => {})
   }, [context, channel])
 
-  function personalizePreview(text: string) {
-    const firstName = (lead.name || "there").split(" ")[0]
-    return text.replace(/\{firstName\}/gi, firstName).replace(/\{companyName\}/gi, companyName)
+  // Lock the page behind this full-screen page.
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = prev }
+  }, [])
+
+  function personalize(text: string) {
+    const firstName = (lead.name || "there").trim().split(" ")[0] || "there"
+    return text.replace(/\{first_?name\}/gi, firstName).replace(/\{companyName\}/gi, companyName)
   }
 
-  function pickBuiltIn(t: BuiltInTemplate) {
-    if (channel === "email") {
-      setSubject(t.subject)
-      setBody(t.body)
+  function pickBuiltIn(t: BuiltInTemplate, ch: Channel = channel) {
+    setSelected(`b:${t.name}`)
+    if (ch === "email") {
+      setSubject(personalize(t.subject))
+      setBody(personalize(t.body))
     } else {
-      setSmsBody(t.smsBody)
+      setSmsBody(personalize(t.smsBody))
     }
-    setStep("compose")
   }
 
   function pickSaved(t: SavedTemplate) {
+    setSelected(`s:${t.id}`)
     if (channel === "email") {
-      setSubject(t.subject ?? "")
-      setBody(t.body)
+      setSubject(personalize(t.subject ?? ""))
+      setBody(personalize(t.body))
     } else {
-      setSmsBody(t.body)
+      setSmsBody(personalize(t.body))
     }
-    setStep("compose")
   }
+
+  function pickBlank() {
+    setSelected("blank")
+    if (channel === "email") { setSubject(""); setBody("") } else { setSmsBody("") }
+  }
+
+  // Open with the first message already written, filled in for this person.
+  useEffect(() => {
+    if (builtIns[0]) pickBuiltIn(builtIns[0], channel)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channel])
 
   async function handleDeleteSaved(id: string) {
     await fetch(`/api/leads/templates?id=${id}`, { method: "DELETE" })
     setSavedTemplates(prev => prev.filter(t => t.id !== id))
+    if (builtIns[0]) pickBuiltIn(builtIns[0])
   }
 
   async function handleSendEmail() {
@@ -321,6 +341,7 @@ export default function LeadContactSheet({
       const data = await res.json()
       if (data.template) {
         setSavedTemplates(prev => [data.template, ...prev])
+        setSelected(`s:${data.template.id}`)
         setShowSaveModal(false)
         setSaveName("")
       }
@@ -329,166 +350,164 @@ export default function LeadContactSheet({
     }
   }
 
+  const displayName = lead.name || "Contact"
+  const initials = (lead.name || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? "").join("") || "?"
+  const contactLine = channel === "email" ? lead.email : (lead.phone ? formatPhoneDisplay(lead.phone) : "")
+  const smsText = smsBody
+  const selectedSavedId = selected.startsWith("s:") ? selected.slice(2) : null
+  const canSend = channel === "email" ? !!subject.trim() && !!body.trim() && !sending : !!smsText.trim()
+
   // Styles
-  const dim = "rgba(255,255,255,0.45)"
-  const inputStyle: React.CSSProperties = { width: "100%", boxSizing: "border-box", backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "13px 14px", fontSize: 14, color: "white", outline: "none", resize: "none" as const, fontFamily: "inherit" }
+  const dim = "rgba(255,255,255,0.55)"
+  const chip = (on: boolean): React.CSSProperties => ({
+    flexShrink: 0, height: 34, padding: "0 14px", borderRadius: 17, whiteSpace: "nowrap",
+    border: on ? `1px solid ${GREEN}` : "1px solid rgba(255,255,255,0.12)",
+    backgroundColor: on ? `${GREEN}1F` : "transparent",
+    color: on ? GREEN : "rgba(255,255,255,0.75)",
+    fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+  })
+  const iconBtn: React.CSSProperties = { width: 44, height: 44, background: "none", border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0 }
 
   return (
     <Portal>
-      <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 9999, backgroundColor: "rgba(0,0,0,0.65)", display: "flex", alignItems: "flex-end" }}>
-        <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxHeight: "88vh", display: "flex", flexDirection: "column", backgroundColor: "#1C1C1E", borderRadius: "20px 20px 0 0", paddingBottom: "env(safe-area-inset-bottom, 24px)" }}>
+      <div role="dialog" aria-modal="true" aria-label={`Reply to ${displayName}`}
+        style={{ position: "fixed", inset: 0, zIndex: 9999, backgroundColor: "#080A09", display: "flex", flexDirection: "column", color: "white" }}>
 
-          {/* Drag handle */}
-          <div style={{ display: "flex", justifyContent: "center", padding: "12px 0 0" }}>
-            <div style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.18)" }} />
-          </div>
-
-          {/* Header */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 20px 14px" }}>
-            <div>
-              <p style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "white" }}>{lead.name || "Contact"}</p>
-              <p style={{ margin: 0, fontSize: 12, color: dim }}>{channel === "email" ? lead.email : lead.phone}</p>
-            </div>
-            <button onClick={onClose} style={{ background: "rgba(255,255,255,0.08)", border: "none", borderRadius: "50%", width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        {/* Top bar */}
+        <div style={{ flexShrink: 0, paddingTop: "env(safe-area-inset-top, 0px)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px" }}>
+            <button onClick={onClose} aria-label="Back" style={{ ...iconBtn, color: GREEN }}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
+            <p style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>Reply</p>
+            {!sent ? (
+              <button onClick={() => setShowMenu(v => !v)} aria-label="More" style={{ ...iconBtn, color: "rgba(255,255,255,0.75)" }}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+              </button>
+            ) : <div style={{ width: 44 }} />}
           </div>
+        </div>
 
-          {/* Channel tabs — only show if both exist */}
-          {hasEmail && hasPhone && (
-            <div style={{ display: "flex", gap: 8, padding: "0 20px 14px" }}>
-              {(["email", "sms"] as Channel[]).map(ch => (
-                <button key={ch} onClick={() => { setChannel(ch); setStep("templates"); setError(null); setSent(false) }}
-                  style={{ flex: 1, padding: "9px 0", borderRadius: 10, border: "none", cursor: "pointer", fontSize: 13, fontWeight: 700, backgroundColor: channel === ch ? GREEN : "rgba(255,255,255,0.07)", color: channel === ch ? BLACK : dim }}>
-                  {ch === "email" ? "Email" : "Text"}
+        {/* ••• menu */}
+        {showMenu && (
+          <div onClick={() => setShowMenu(false)} style={{ position: "fixed", inset: 0, zIndex: 10001 }}>
+            <div onClick={e => e.stopPropagation()} style={{ position: "absolute", right: 12, top: "calc(env(safe-area-inset-top, 0px) + 54px)", minWidth: 220, backgroundColor: "#1E2220", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, overflow: "hidden", boxShadow: "0 12px 40px rgba(0,0,0,0.5)" }}>
+              <button onClick={() => { setShowMenu(false); setShowSaveModal(true) }} style={{ width: "100%", padding: "14px 16px", background: "none", border: "none", color: "white", fontSize: 15, fontWeight: 600, textAlign: "left", cursor: "pointer" }}>
+                Save as template
+              </button>
+              {selectedSavedId && (
+                <button onClick={() => { setShowMenu(false); handleDeleteSaved(selectedSavedId) }} style={{ width: "100%", padding: "14px 16px", background: "none", border: "none", borderTop: "1px solid rgba(255,255,255,0.08)", color: "#FF6B6B", fontSize: 15, fontWeight: 600, textAlign: "left", cursor: "pointer" }}>
+                  Delete this template
                 </button>
-              ))}
+              )}
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Scrollable content */}
-          <div style={{ flex: 1, overflowY: "auto", padding: "0 20px" }}>
-
-            {/* SENT state */}
-            {sent && (
-              <div style={{ textAlign: "center", padding: "40px 0" }}>
-                <div style={{ width: 56, height: 56, borderRadius: "50%", backgroundColor: `${GREEN}18`, border: `1px solid ${GREEN}35`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <p style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 700, color: "white" }}>Email sent</p>
-                <p style={{ margin: "0 0 24px", fontSize: 14, color: dim }}>Your message is on its way to {lead.name || "them"}.</p>
-                <button onClick={onClose} style={{ padding: "11px 28px", borderRadius: 999, backgroundColor: `${GREEN}18`, color: GREEN, border: `1px solid ${GREEN}35`, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Done</button>
+        {/* Content */}
+        <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: "18px 20px 24px" }}>
+          {sent ? (
+            <div style={{ textAlign: "center", padding: "60px 0" }}>
+              <div style={{ width: 64, height: 64, borderRadius: "50%", backgroundColor: `${GREEN}18`, border: `1px solid ${GREEN}35`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 18px" }}>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
               </div>
-            )}
+              <p style={{ margin: "0 0 6px", fontSize: 22, fontWeight: 700 }}>Email sent</p>
+              <p style={{ margin: 0, fontSize: 15, color: dim }}>Your message is on its way to {lead.name || "them"}.</p>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              {/* Who */}
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "#1E2622", color: GREEN, fontWeight: 700, fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{initials}</div>
+                <div style={{ minWidth: 0 }}>
+                  <p style={{ margin: 0, fontSize: 18, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayName}</p>
+                  {contactLine && <p style={{ margin: "2px 0 0", fontSize: 14, color: dim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{contactLine}</p>}
+                </div>
+              </div>
 
-            {/* TEMPLATES step */}
-            {!sent && step === "templates" && (
-              <div style={{ paddingBottom: 24 }}>
-                {/* Saved templates */}
-                {savedTemplates.length > 0 && (
-                  <>
-                    <p style={{ margin: "0 0 8px", fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" as const, color: dim }}>Saved Templates</p>
-                    <div style={{ borderRadius: 14, overflow: "hidden", marginBottom: 20, border: "1px solid rgba(255,255,255,0.06)" }}>
-                      {savedTemplates.map((t, i) => (
-                        <div key={t.id} style={{ display: "flex", alignItems: "center", borderBottom: i < savedTemplates.length - 1 ? "1px solid rgba(255,255,255,0.05)" : "none" }}>
-                          <button onClick={() => pickSaved(t)} style={{ flex: 1, display: "flex", alignItems: "center", gap: 10, padding: "13px 14px", background: "none", border: "none", cursor: "pointer", textAlign: "left" as const }}>
-                            <div style={{ width: 7, height: 7, borderRadius: "50%", backgroundColor: GREEN, flexShrink: 0 }} />
-                            <span style={{ fontSize: 14, fontWeight: 600, color: "white" }}>{t.name}</span>
-                          </button>
-                          <button onClick={() => handleDeleteSaved(t.id)} style={{ padding: "13px 14px", background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,0.2)" }}>
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-
-                {/* Built-in templates */}
-                <p style={{ margin: "0 0 8px", fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" as const, color: dim }}>Templates</p>
-                <div style={{ borderRadius: 14, overflow: "hidden", border: "1px solid rgba(255,255,255,0.06)" }}>
-                  {builtIns.map((t, i) => (
-                    <button key={t.name} onClick={() => pickBuiltIn(t)}
-                      style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 14px", background: "none", border: "none", borderBottom: i < builtIns.length - 1 ? "1px solid rgba(255,255,255,0.05)" : "none", cursor: "pointer", textAlign: "left" as const }}>
-                      <span style={{ fontSize: 14, fontWeight: 600, color: "white" }}>{t.name}</span>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="2" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+              {/* Email | Text */}
+              {hasEmail && hasPhone && (
+                <div style={{ display: "flex", backgroundColor: "#161A18", borderRadius: 12, padding: 3 }}>
+                  {(["email", "sms"] as Channel[]).map(ch => (
+                    <button key={ch} onClick={() => { setChannel(ch); setError(null) }}
+                      style={{ flex: 1, height: 36, border: "none", borderRadius: 10, cursor: "pointer", fontFamily: "inherit", fontSize: 15, fontWeight: channel === ch ? 650 : 600, backgroundColor: channel === ch ? "#2A302D" : "transparent", color: channel === ch ? "white" : dim }}>
+                      {ch === "email" ? "Email" : "Text"}
                     </button>
                   ))}
                 </div>
+              )}
 
-                {/* Write from scratch */}
-                <button onClick={() => { setSubject(""); setBody(""); setSmsBody(""); setStep("compose") }}
-                  style={{ width: "100%", marginTop: 10, padding: "13px 0", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", color: dim, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
-                  Write from scratch
-                </button>
+              {/* Quick messages */}
+              <div style={{ display: "flex", gap: 8, overflowX: "auto", margin: "0 -20px", padding: "0 20px", scrollbarWidth: "none" }}>
+                {builtIns.map(t => (
+                  <button key={t.name} onClick={() => pickBuiltIn(t)} style={chip(selected === `b:${t.name}`)}>{t.name}</button>
+                ))}
+                {savedTemplates.map(t => (
+                  <button key={t.id} onClick={() => pickSaved(t)} style={chip(selected === `s:${t.id}`)}>{t.name}</button>
+                ))}
+                <button onClick={pickBlank} style={chip(selected === "blank")}>Blank</button>
               </div>
-            )}
 
-            {/* COMPOSE step */}
-            {!sent && step === "compose" && (
-              <div style={{ paddingBottom: 24 }}>
-                <button onClick={() => setStep("templates")} style={{ display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", color: dim, fontSize: 13, cursor: "pointer", padding: "0 0 14px", marginLeft: -2 }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
-                  Templates
-                </button>
+              {/* Message */}
+              {channel === "email" ? (
+                <div style={{ display: "flex", flexDirection: "column", backgroundColor: "#121614", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 16, overflow: "hidden" }}>
+                  <label htmlFor="reply-subject" style={{ padding: "12px 16px 0", fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", color: "rgba(255,255,255,0.5)" }}>SUBJECT</label>
+                  <input id="reply-subject" type="text" value={subject} onChange={e => setSubject(e.target.value)} placeholder="Subject"
+                    style={{ padding: "4px 16px 12px", background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,0.07)", color: "white", fontFamily: "inherit", fontSize: 16, fontWeight: 600, outline: "none" }} />
+                  <textarea aria-label="Message" value={body} onChange={e => setBody(e.target.value)} placeholder="Write your message…"
+                    style={{ minHeight: 260, padding: "14px 16px 18px", background: "none", border: "none", color: "rgba(255,255,255,0.92)", fontFamily: "inherit", fontSize: 16, lineHeight: 1.5, outline: "none", resize: "none" }} />
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+                  <textarea aria-label="Text message" value={smsBody} onChange={e => setSmsBody(e.target.value)} placeholder="Write your text…" rows={5}
+                    style={{ width: "85%", boxSizing: "border-box", backgroundColor: GREEN, color: "#06140C", border: "none", borderRadius: "20px 20px 6px 20px", padding: "12px 16px", fontFamily: "inherit", fontSize: 16, lineHeight: 1.45, outline: "none", resize: "none" }} />
+                  <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,0.5)" }}>Tap the message to edit · {smsText.length} characters</p>
+                </div>
+              )}
+              {error && <p style={{ margin: 0, fontSize: 13, color: "#F43F5E", fontWeight: 700 }}>{error}</p>}
+            </div>
+          )}
+        </div>
 
-                {channel === "email" ? (
-                  <>
-                    <p style={{ margin: "0 0 6px", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase" as const, color: dim }}>Subject</p>
-                    <input style={{ ...inputStyle, marginBottom: 14 }} type="text" value={subject} onChange={e => setSubject(e.target.value)} placeholder="Email subject" />
-                    <p style={{ margin: "0 0 6px", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase" as const, color: dim }}>
-                      Message <span style={{ color: "rgba(255,255,255,0.2)", textTransform: "none" as const }}>— tap to edit</span>
-                    </p>
-                    <textarea style={{ ...inputStyle, minHeight: 200 }} value={body} onChange={e => setBody(e.target.value)} placeholder="Your message…" />
-                    {error && <p style={{ margin: "8px 0 0", fontSize: 12, color: "#F43F5E", fontWeight: 700 }}>{error}</p>}
-                    <button onClick={handleSendEmail} disabled={sending || !subject.trim() || !body.trim()}
-                      style={{ marginTop: 14, width: "100%", padding: "15px 0", borderRadius: 14, backgroundColor: GREEN, color: BLACK, fontSize: 15, fontWeight: 900, border: "none", cursor: "pointer", opacity: (sending || !subject.trim() || !body.trim()) ? 0.4 : 1 }}>
-                      {sending ? "Sending…" : `Send to ${lead.name || "them"} →`}
-                    </button>
-                    <button onClick={() => setShowSaveModal(true)}
-                      style={{ marginTop: 10, width: "100%", padding: "11px 0", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", color: dim, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-                      Save as template
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <p style={{ margin: "0 0 6px", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase" as const, color: dim }}>
-                      Text Message <span style={{ color: "rgba(255,255,255,0.2)", textTransform: "none" as const }}>— tap to edit</span>
-                    </p>
-                    <textarea style={{ ...inputStyle, minHeight: 140 }} value={smsBody} onChange={e => setSmsBody(e.target.value)} placeholder="Your text message…" />
-                    <p style={{ margin: "6px 0 14px", fontSize: 11, color: "rgba(255,255,255,0.2)" }}>{personalizePreview(smsBody).length} chars</p>
-                    <a href={`sms:${lead.phone?.replace(/\D/g, "")}?body=${encodeURIComponent(personalizePreview(smsBody))}`}
-                      style={{ display: "block", textAlign: "center", padding: "15px 0", borderRadius: 14, backgroundColor: GREEN, color: BLACK, fontSize: 15, fontWeight: 900, textDecoration: "none", opacity: smsBody.trim() ? 1 : 0.4 }}>
-                      Open Text App →
-                    </a>
-                    <button onClick={() => setShowSaveModal(true)}
-                      style={{ marginTop: 10, width: "100%", padding: "11px 0", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", color: dim, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-                      Save as template
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+        {/* Pinned action */}
+        <div style={{ flexShrink: 0, padding: "12px 20px", paddingBottom: "max(20px, env(safe-area-inset-bottom, 0px))", borderTop: "1px solid rgba(255,255,255,0.05)", backgroundColor: "#080A09" }}>
+          {sent ? (
+            <button onClick={onClose} style={{ width: "100%", height: 54, borderRadius: 16, backgroundColor: GREEN, color: BLACK, border: "none", fontSize: 17, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>Done</button>
+          ) : channel === "email" ? (
+            <button onClick={handleSendEmail} disabled={!canSend}
+              style={{ width: "100%", height: 54, borderRadius: 16, backgroundColor: GREEN, color: BLACK, border: "none", fontSize: 17, fontWeight: 800, cursor: canSend ? "pointer" : "default", opacity: canSend ? 1 : 0.4, fontFamily: "inherit" }}>
+              {sending ? "Sending…" : "Send email"}
+            </button>
+          ) : (
+            <>
+              <p style={{ margin: "0 0 10px", textAlign: "center", fontSize: 13, color: dim }}>Sends from your own phone number</p>
+              <a href={canSend ? `sms:${lead.phone?.replace(/\D/g, "")}?body=${encodeURIComponent(smsText)}` : undefined}
+                aria-disabled={!canSend}
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 54, borderRadius: 16, backgroundColor: GREEN, color: BLACK, fontSize: 17, fontWeight: 800, textDecoration: "none", opacity: canSend ? 1 : 0.4, pointerEvents: canSend ? "auto" : "none" }}>
+                Open Messages
+              </a>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Save template modal */}
+      {/* Save template (centered Found pop-up) */}
       {showSaveModal && (
-        <div onClick={() => setShowSaveModal(false)} style={{ position: "fixed", inset: 0, zIndex: 10000, backgroundColor: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 24px" }}>
-          <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 340, backgroundColor: "#2C2C2E", borderRadius: 16, padding: "24px 20px" }}>
-            <p style={{ margin: "0 0 14px", fontSize: 16, fontWeight: 700, color: "white" }}>Save template</p>
+        <div onClick={() => setShowSaveModal(false)} style={{ position: "fixed", inset: 0, zIndex: 10002, backgroundColor: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 24px" }}>
+          <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 340, backgroundColor: "#1E2220", borderRadius: 16, padding: "24px 20px" }}>
+            <p style={{ margin: "0 0 14px", fontSize: 17, fontWeight: 700, color: "white" }}>Save as template</p>
             <input
               type="text"
               value={saveName}
               onChange={e => setSaveName(e.target.value)}
-              placeholder="Template name…"
+              placeholder="Template name"
+              aria-label="Template name"
               autoFocus
-              style={{ width: "100%", boxSizing: "border-box", backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10, padding: "12px 14px", fontSize: 14, color: "white", outline: "none", marginBottom: 14, fontFamily: "inherit" }}
+              style={{ width: "100%", boxSizing: "border-box", backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10, padding: "12px 14px", fontSize: 16, color: "white", outline: "none", marginBottom: 14, fontFamily: "inherit" }}
             />
             <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => setShowSaveModal(false)} style={{ flex: 1, padding: "11px 0", borderRadius: 10, backgroundColor: "rgba(255,255,255,0.06)", border: "none", color: dim, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-              <button onClick={handleSaveTemplate} disabled={saving || !saveName.trim()} style={{ flex: 1, padding: "11px 0", borderRadius: 10, backgroundColor: GREEN, color: BLACK, border: "none", fontSize: 14, fontWeight: 800, cursor: "pointer", opacity: (!saveName.trim() || saving) ? 0.4 : 1 }}>
+              <button onClick={() => setShowSaveModal(false)} style={{ flex: 1, height: 44, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.06)", border: "none", color: dim, fontSize: 15, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
+              <button onClick={handleSaveTemplate} disabled={saving || !saveName.trim()} style={{ flex: 1, height: 44, borderRadius: 10, backgroundColor: GREEN, color: BLACK, border: "none", fontSize: 15, fontWeight: 800, cursor: "pointer", opacity: (!saveName.trim() || saving) ? 0.4 : 1 }}>
                 {saving ? "Saving…" : "Save"}
               </button>
             </div>
@@ -498,4 +517,3 @@ export default function LeadContactSheet({
     </Portal>
   )
 }
-

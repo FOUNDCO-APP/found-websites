@@ -1,4 +1,18 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 15 — Reply page is full screen (Jony-led, approved by Shawn)
+
+- Shawn: the Email/Text reply on a request was a slide-up (breaks the Dec 11 no-slide-ups rule), showed raw {firstName}, one template said "[Add your services/details here]", and the phone read 5204255542.
+- Mockup approved: https://claude.ai/artifact/8gohu47QYnvpqvQFesuxv9
+- Built (`LeadContactSheet.tsx`, website only, no app build; used by Requests, Clients/People and Edit My Site):
+  1. Full-screen page: back arrow, "Reply", ••• menu (Save as template; Delete this template when a saved one is picked).
+  2. Customer name with email or (520) 425-5542-style phone, then an Email | Text switch.
+  3. Opens with the first message already written and filled in (real first name and business name). Quick replies are chips across the top, plus saved templates and Blank.
+  4. Email: subject + message card, one pinned green "Send email". Text: the message as an editable green bubble, "Sends from your own phone number", one pinned "Open Messages".
+  5. "[Add your services/details here]" replaced with real wording.
+- Texting still opens the iPhone's Messages (no Twilio; fine for Apple).
+- Not viewed on an iPhone.
+- Shawn's test: open a request, tap Email: full page, your name filled in, Send; tap Text: bubble, Open Messages.
+
 ## December 15 — App Store reviewer demo business and submission kit
 
 - Shawn approved setting up the reviewer account and App Store text.
