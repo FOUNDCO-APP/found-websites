@@ -32,7 +32,7 @@ async function findAlbum(admin: ReturnType<typeof createAdminClient>, companyId:
     .from("photo_albums")
     .select(select)
     .eq("company_id", companyId)
-    .eq("show_on_website_gallery", true)
+    .or("show_on_website_gallery.eq.true,album_type.eq.job")
     .eq("slug", albumSlug)
     .maybeSingle<AlbumRow>()
 
@@ -43,7 +43,7 @@ async function findAlbum(admin: ReturnType<typeof createAdminClient>, companyId:
     .from("photo_albums")
     .select(select)
     .eq("company_id", companyId)
-    .eq("show_on_website_gallery", true)
+    .or("show_on_website_gallery.eq.true,album_type.eq.job")
 
   if (matches.error) return null
   const rows = (matches.data ?? []) as unknown as AlbumRow[]
