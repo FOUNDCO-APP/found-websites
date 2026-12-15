@@ -2,6 +2,15 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 15 — Lead screen shows everything the customer typed; alert opens that request (Shawn's iPhone test)
+
+- Shawn's test on audiopro.foundco.app/estimate: the push alert arrived and the lead landed in his main list (not held). But the lead screen only showed name, phone, email and the message; the service, budget, timeline and job address he typed were saved but never shown. Tapping the alert also took a while and opened the list, not the request.
+- Fixed (`leads/page.tsx`, `api/leads/route.ts`, `actions/leads.ts`): the lead screen now shows Service, Project, Job address, Budget, Timeline, Date, Time, Party size and Details when the customer filled them in. Source reads "Estimate form" instead of "estimate_form". New-lead and reservation alerts open `/leads?lead=<id>`, which opens that exact request.
+- Still slow when the app was fully closed: the app starts on Home, then moves to Leads. Opening straight to the page needs an app build (later).
+- Form protection is working live: 2 spam pitches to RC Bicycles tonight were held (failed the invisible bot check), no email or alert to Ryan.
+- Not viewed on an iPhone.
+- Shawn's test: send another estimate request, tap the alert: the request opens with budget, timeline and address showing.
+
 ## December 15, 2026 - Website form protection (BotID + shared limits), test forms back on
 
 - Added Vercel BotID (invisible) on public form pages and `src/lib/security/formShield.ts` (allow / hold / block) with database-backed limits (`form_submission_events`, `form_shield_hit`).

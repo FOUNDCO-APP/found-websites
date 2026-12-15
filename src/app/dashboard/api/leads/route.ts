@@ -15,7 +15,7 @@ export async function GET() {
   const admin = createAdminClient()
   const { data } = await admin
     .from("leads")
-    .select("id, name, email, phone, message, type, source, temperature, status, created_at, partial_answers")
+    .select("id, name, email, phone, message, type, source, temperature, status, created_at, service, partial_answers")
     .eq("company_id", company.id)
     .neq("type", "onboarding_abandoned")
     .order("created_at", { ascending: false })

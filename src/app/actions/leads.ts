@@ -94,7 +94,7 @@ export async function submitReservation(_: unknown, formData: FormData) {
   after(() => notifyBusinessOwners(companyId, {
     title: company.name || "New reservation",
     body: `New reservation request from ${name}${partySize ? `, party of ${partySize}` : ""}`,
-    path: "/leads",
+    path: `/leads?lead=${leadId}`,
   }))
 
   const replyUrl = `https://foundco.app/reply/${replyToken}`
@@ -232,7 +232,7 @@ export async function submitLead(_: unknown, formData: FormData) {
     after(() => notifyBusinessOwners(companyId, {
       title: company.name || "New lead",
       body: `New request from ${name}${service ? `: ${service}` : ""}`,
-      path: "/leads",
+      path: `/leads?lead=${leadId}`,
     }))
   }
 
