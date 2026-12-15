@@ -1,4 +1,12 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 15 — Shared job links open again, with a photo card (approved by Shawn)
+
+- Shawn (showing the app): sharing Bonus Room Theater with a customer sent a link with no picture card, and opening it said "We couldn't find this site".
+- Cause: the shared job page and its preview-card image only loaded projects switched on for "Show on my website". Jobs are private by default (Aug 25 decision: hidden from the Gallery, direct shared links still work). A late-November code merge (032c77f) undid that, so every business's shared job links were broken.
+- Fixed (`src/app/[slug]/gallery/[album]/page.tsx`, `opengraph-image.tsx`): a job opens by its shared link even when hidden from the website; regular albums still need the switch on. The address stays hidden unless the owner turns it on. Private job pages now tell search engines not to list them.
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test: Projects > Bonus Room Theater > Share with customer > send the link to yourself: a photo card shows, tapping it opens the project photos.
+
 ## December 15 — Estimate screen redesigned (approved by Shawn)
 
 - Shawn: Maria's estimate looked "weak, like just a website form". It was also empty: the reviewer demo estimate had been saved with no work lines and a $0 total (my setup mistake). Fixed the data: 5 made-up lines, tax 8.7%, total $14,620.15; App Store notes updated.

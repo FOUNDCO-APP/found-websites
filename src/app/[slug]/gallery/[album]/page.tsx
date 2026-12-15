@@ -21,6 +21,7 @@ type AlbumPageRow = {
   customer_name?: string | null
   service_address?: string | null
   show_address_public?: boolean | null
+  show_on_website_gallery?: boolean | null
   created_at: string
 }
 
@@ -61,14 +62,14 @@ async function findAlbum(
   includeJobFields: boolean,
 ): Promise<AlbumPageRow | null> {
   const select = includeJobFields
-    ? "id, name, slug, album_type, customer_name, service_address, show_address_public, created_at"
+    ? "id, name, slug, album_type, customer_name, service_address, show_address_public, show_on_website_gallery, created_at"
     : "id, name, slug, created_at"
 
   const direct = await admin
     .from("photo_albums")
     .select(select)
     .eq("company_id", companyId)
-    .eq("show_on_website_gallery", true)
+    .or("show_on_website_gallery.eq.true,album_type.eq.job")
     .eq("slug", albumSlug)
     .maybeSingle<AlbumPageRow>()
 
@@ -79,7 +80,7 @@ async function findAlbum(
     .from("photo_albums")
     .select(select)
     .eq("company_id", companyId)
-    .eq("show_on_website_gallery", true)
+    .or("show_on_website_gallery.eq.true,album_type.eq.job")
 
   if (matches.error) return includeJobFields ? findAlbum(admin, companyId, albumSlug, false) : null
 
@@ -126,6 +127,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: albumName,
     description,
     alternates: { canonical: url },
+    // Private jobs open by shared link only; keep them out of search results.
+    ...(album.show_on_website_gallery === false && { robots: { index: false, follow: false } }),
     openGraph: {
       title,
       description,
