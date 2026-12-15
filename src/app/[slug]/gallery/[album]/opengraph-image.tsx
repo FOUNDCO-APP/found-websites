@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og"
+import sharp from "sharp"
 import { getCompanyBySlug, getCompanyByDomain } from "@/lib/company"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isVideoMedia } from "@/lib/mediaKind"
@@ -50,6 +51,23 @@ async function findAlbum(admin: ReturnType<typeof createAdminClient>, companyId:
   return rows.find(row => albumSlugFromName(row.name) === albumSlug) ?? null
 }
 
+// Phone photos are stored sideways with a "turn upright" tag (EXIF) that the
+// card renderer ignores. Turn the photo upright and crop it to the card first.
+async function uprightCover(url: string): Promise<string> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
+    if (!res.ok) return url
+    const jpeg = await sharp(Buffer.from(await res.arrayBuffer()), { failOn: "none" })
+      .rotate()
+      .resize(size.width, size.height, { fit: "cover" })
+      .jpeg({ quality: 82 })
+      .toBuffer()
+    return `data:image/jpeg;base64,${jpeg.toString("base64")}`
+  } catch {
+    return url
+  }
+}
+
 function neutralPreview() {
   return new ImageResponse(
     <div style={{ width: 1200, height: 630, background: "#080A09", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 64, fontWeight: 800 }}>
@@ -88,7 +106,7 @@ export default async function AlbumOgImage({ params }: { params: Promise<{ slug:
   // the URL's file extension.
   const stillPhoto = ((photos ?? []) as Array<{ url: string }>)
     .find(photo => photo.url && !isVideoMedia(photo.url))
-  const cover = stillPhoto?.url || company.logo_url || undefined
+  const cover = stillPhoto?.url ? await uprightCover(stillPhoto.url) : company.logo_url || undefined
   const stock = stillPhoto ? resolveStockPhoto(stillPhoto.url) : null
   const stockTitle = company.industry_category === "professional_services" && isSecurityGuardIndustry(company.sub_industry)
     ? "Illustrative Security Photography" : "Illustrative Photography"
