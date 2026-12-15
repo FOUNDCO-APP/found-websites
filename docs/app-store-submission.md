@@ -9,7 +9,7 @@ Drafted December 15, 2026. Paste each block into App Store Connect. Fix anything
 - Password: the one you set (see "Set up the reviewer password" below)
 - Contact: Shawn Lopez, Found Co Apps LLC, your phone and email
 
-Demo business: "Audio Pro" at demo-audio.foundco.app. It is a separate test business, hidden from Google, comped (no billing). It has 3 sample estimate requests, a job with photos ("Bonus Room Theater"), a draft $14,650 estimate and about 55 photos. All customer names, phones and emails are made up.
+Demo business: "Audio Pro" at demo-audio.foundco.app. It is a separate test business, hidden from Google, comped (no billing). It has 3 sample estimate requests, a job with photos ("Bonus Room Theater"), a draft $14,620.15 estimate (5 work lines) and about 55 photos. All customer names, phones and emails are made up.
 
 ### Set up the reviewer password (one time, about 2 minutes)
 
