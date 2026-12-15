@@ -4,6 +4,7 @@ import AccountMenu from "@/components/dashboard/AccountMenu"
 
 import React, { useState, useEffect } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import UploadStatusHomeSlot from "@/components/dashboard/UploadStatusHomeSlot"
 import { TYPE, TEXT_OPACITY, GREEN, BLACK, avatarColorFor, albumLabelFor } from "@/lib/dashboard/typography"
 import type { SmartNextStep } from "@/lib/dashboard/smartNextStep"
@@ -84,124 +85,17 @@ function sourceLabel(source: string | null | undefined): string | null {
 
 // ── Leads sheet ──────────────────────────────────────────────────────────────
 
-function LeadsSheet({ leads, newCount, industry, onClose }: { leads: RecentLead[]; newCount: number; industry: string | null; onClose: () => void }) {
-  const newLeads = leads.filter(l => l.created_at && Date.now() - new Date(l.created_at).getTime() < 7 * 86400000)
-  const guestWordPl = industry === "food" ? "guests" : "leads"
-
-  return (
-    <>
-      <div
-        onClick={onClose}
-        style={{ position: "fixed", inset: 0, zIndex: 80, backgroundColor: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)", animation: "hFade 0.18s ease" }}
-      />
-      <div style={{
-        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 90,
-        backgroundColor: "#0D100E",
-        borderRadius: "24px 24px 0 0",
-        borderTop: "1px solid rgba(255,255,255,0.07)",
-        maxHeight: "80dvh",
-        display: "flex", flexDirection: "column",
-        animation: "hUp 0.22s cubic-bezier(0.32,0.72,0,1)",
-      }}>
-        {/* Handle + header */}
-        <div style={{ padding: "16px 20px 14px", flexShrink: 0 }}>
-          <div style={{ width: 32, height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.1)", margin: "0 auto 20px" }} />
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <div style={{ width: 7, height: 7, borderRadius: "50%", backgroundColor: GREEN, boxShadow: `0 0 8px ${GREEN}`, animation: "breathe 2s ease-in-out infinite" }} />
-              <span style={{ ...TYPE.headline, color: "white" }}>
-                {newCount} new {newCount === 1 ? guestWordPl.replace(/s$/, "") : guestWordPl} this week
-              </span>
-            </div>
-            <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", padding: 6 }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="2.5" strokeLinecap="round">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <div style={{ height: 1, backgroundColor: "rgba(255,255,255,0.05)", flexShrink: 0 }} />
-
-        {/* Lead list */}
-        <div style={{ overflowY: "auto", flex: 1, padding: "8px 0" }}>
-          {newLeads.map((lead, i) => {
-            const rawPhone  = lead.phone?.replace(/\D/g, "")
-            const phoneHref = rawPhone ? `tel:${rawPhone}` : null
-            const textHref  = rawPhone ? `sms:${rawPhone}` : null
-            const color     = avatarColorFor(lead.name ?? "?")
-            return (
-              <div key={lead.id} style={{ padding: "14px 20px", borderTop: i > 0 ? "1px solid rgba(255,255,255,0.05)" : "none" }}>
-                <div style={{ display: "flex", alignItems: "flex-start", gap: 13, marginBottom: 10 }}>
-                  <div style={{ width: 40, height: 40, borderRadius: "50%", flexShrink: 0, backgroundColor: `${color}22`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1rem", fontWeight: 700, color }}>
-                    {(lead.name ?? "?")[0].toUpperCase()}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 3 }}>
-                      <span style={{ ...TYPE.subhead, fontWeight: 700, color: "white", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {lead.name ?? "Unknown"}
-                      </span>
-                      <span style={{ ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, flexShrink: 0 }}>
-                        {lead.created_at ? timeAgo(lead.created_at) : ""}
-                      </span>
-                    </div>
-                    {sourceLabel(lead.source) && (
-                      <p style={{ margin: "2px 0 0", ...TYPE.footnote, fontWeight: 700, color: "rgba(255,255,255,0.28)", textTransform: "uppercase", letterSpacing: "0.07em" }}>
-                        via {sourceLabel(lead.source)}
-                      </p>
-                    )}
-                    {lead.message && (
-                      <p style={{ margin: "4px 0 0", ...TYPE.footnote, fontWeight: 400, color: `rgba(255,255,255,0.5)`, lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } as React.CSSProperties}>
-                        {lead.message}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                {(phoneHref || textHref) && (
-                  <div style={{ display: "flex", gap: 8, paddingLeft: 53 }}>
-                    {phoneHref && (
-                      <a href={phoneHref} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "11px 0", borderRadius: 100, backgroundColor: GREEN, textDecoration: "none" }}>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={BLACK} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.1 1.22 2 2 0 012.11 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.09a16 16 0 006 6l.45-.45a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92z"/>
-                        </svg>
-                        <span style={{ fontSize: "0.8125rem", fontWeight: 800, color: BLACK }}>Call</span>
-                      </a>
-                    )}
-                    {textHref && (
-                      <a href={textHref} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "11px 0", borderRadius: 100, backgroundColor: "rgba(50,208,116,0.1)", border: "1px solid rgba(50,208,116,0.22)", textDecoration: "none" }}>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-                        </svg>
-                        <span style={{ fontSize: "0.8125rem", fontWeight: 800, color: GREEN }}>Text</span>
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-
-        {/* Footer */}
-        <div style={{ padding: "12px 20px", borderTop: "1px solid rgba(255,255,255,0.05)", flexShrink: 0, paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}>
-          <Link href={industry === "food" ? "/people" : "/leads"} onClick={onClose} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "14px 0", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", textDecoration: "none" }}>
-            <span style={{ ...TYPE.subhead, fontWeight: 700, color: "white" }}>View all {guestWordPl}</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="2.5" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
-          </Link>
-        </div>
-      </div>
-    </>
-  )
-}
-
-// ── Main component ────────────────────────────────────────────────────────────
-
 export default function HomeClient({
   businessName, greeting, newCount, totalCount,
   topName, topCreatedAt,
   siteSlug, customDomain, isActive, recentLeads, lastPhotoAt, industry, smartNextStep, hasContacts, includedToolPrompt, openProjectCount = 0,
 }: Props) {
-  const [showSheet, setShowSheet]   = useState(false)
+  const router = useRouter()
+  // New-lead card opens a full page (Dec 11 no-slide-ups rule): one new lead
+  // opens that request; several open the Requests list.
+  const newLeadHref = industry === "food"
+    ? "/people"
+    : newCount === 1 && recentLeads[0]?.id ? `/leads?lead=${recentLeads[0].id}` : "/leads"
   const [copied,    setCopied]      = useState(false)
   const [mounted,   setMounted]     = useState(false)
 
@@ -285,7 +179,7 @@ export default function HomeClient({
       {hasNewLead && (
         <div style={{ padding: "20px 20px 0", ...fade(0.06) }}>
           <button
-            onClick={() => setShowSheet(true)}
+            onClick={() => router.push(newLeadHref)}
             style={{
               width: "100%", textAlign: "left",
               background: "linear-gradient(160deg, rgba(50,208,116,0.14), rgba(50,208,116,0.04))",
@@ -567,16 +461,6 @@ export default function HomeClient({
       {/* Trailing safe-area clearance above the bottom tab bar — always present,
           regardless of whether the business tools nudge renders above it. */}
       <div style={{ height: "calc(env(safe-area-inset-bottom, 0px) + 132px)", flexShrink: 0 }} />
-
-      {/* ── Leads sheet ── */}
-      {showSheet && (
-        <LeadsSheet
-          leads={recentLeads}
-          newCount={newCount}
-          industry={industry}
-          onClose={() => setShowSheet(false)}
-        />
-      )}
 
       <style>{`
         @keyframes breathe {

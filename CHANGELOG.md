@@ -2,6 +2,22 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 15 — Apple review prep, Batch 2: older screens brought up to the new design (approved by Shawn)
+
+- Shawn asked whether the older screens are used: yes (196 contacts, 34 estimates, 6 email campaigns, 3 bookings, 1 location across test businesses), so they were updated, not removed. Mockups approved: https://claude.ai/artifact/J5wjP8Ruawo17CWuGwB4zi (third row).
+- Built (website only, no app build, no database changes):
+  1. Contacts (`contacts/page.tsx`): new search box, plain rows with initials, full-screen contact page (Call/Text/Email, formatted phone, notes, Edit, Delete with the Found pop-up); Add contact and Categories are full-screen pages.
+  2. Schedule (`schedule/page.tsx`): iOS-style Calendar/Bookings/Hours switch; bookings grouped by day (green time, name, service · phone) with a ••• menu (Call, Text, Cancel booking); grouped cards instead of bordered panels; all hours and time-off behavior kept. Booking confirmation codes no longer show on rows.
+  3. Email your customers (`MarketingClient.tsx`): list size and sent count, one "Write an email" button, ideas as rows (first 3, See all), Your templates, Sent, QR card. Compose, Who gets it? and Review are full-screen pages (old slide-up removed); Save as template now works from compose.
+  4. Home: the new-lead card opens the request page (one new) or Requests (several); the slide-up is gone.
+  5. Estimates "My Services" is a full page; remaining all-caps labels removed; phone numbers formatted.
+  6. Locations: formatted phone, full-size Edit button, plain cards, no all-caps.
+  7. App-wide: the shared small label style (`TYPE.caption`) is now sentence case instead of heavy all-caps (about 100 labels).
+- Three screens were rebuilt by parallel agents; a scratch-file mix-up was caught and fixed before commit, and each file was checked.
+- Still slide-ups (not reached by a reviewer in normal use): dock camera picker, photo annotation, two in Edit My Site, the card-update form, the Safari hand-off sheet.
+- Not viewed on an iPhone.
+- Shawn's test: Contacts (search, open one, Edit, Delete a test one), Schedule > Bookings (•••), More > Email (Write an email > Who gets it > Review), Home new-lead card, Estimates > My Services, Locations.
+
 ## December 15 — Apple review prep, Batch 1: privacy, terms, support, plan pages, in-app offers (team audit, approved by Shawn)
 
 - Team audit (app + website, role views by one assistant) before App Store submission. Shawn approved Batch 1 and confirmed US-only release.
