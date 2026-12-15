@@ -57,7 +57,9 @@ async function photoUses(admin: PhotoClient, companyId: string, photo: PhotoAsse
   }
   for (const config of results[3].data ?? []) {
     for (const [field, value] of Object.entries(config)) {
-      if (references(value, photo.url)) uses.add(configLabels[field] ?? "Saved website content")
+      // hero_images is a history of past Home photos; the site only shows the first one.
+      const live = field === "hero_images" && Array.isArray(value) ? value.slice(0, 1) : value
+      if (references(live, photo.url)) uses.add(configLabels[field] ?? "Saved website content")
     }
   }
   return [...uses]
@@ -72,6 +74,20 @@ function references(value: unknown, url: string): boolean {
   if (value && typeof value === "object") return Object.values(value).some(item => references(item, url))
   return false
 }
+// Drop a deleted photo from the hidden Home-photo history so it can never come back.
+// Only entries after the first are removed; the first is the live Home photo and is blocked above.
+async function pruneHeroHistory(admin: PhotoClient, companyId: string, url: string) {
+  const { data, error } = await admin.from("website_config").select("hero_images").eq("company_id", companyId).maybeSingle()
+  if (error) throw new Error(`Could not verify photo references: ${error.message}`)
+  const history = Array.isArray(data?.hero_images) ? (data.hero_images as unknown[]) : []
+  if (history.length < 2) return
+  const kept = [history[0], ...history.slice(1).filter(item => !references(item, url))]
+  if (kept.length === history.length) return
+  const { error: updateError } = await admin.from("website_config")
+    .update({ hero_images: kept, updated_at: new Date().toISOString() }).eq("company_id", companyId)
+  if (updateError) throw new Error(`Could not update Home photo history: ${updateError.message}`)
+}
+
 async function hasReferences(admin: PhotoClient, companyId: string, photo: PhotoAsset) {
   const checks = [
     admin.from("company_photos").select("id,url,storage_path").eq("company_id", companyId).neq("id", photo.id),
@@ -96,6 +112,7 @@ export async function deletePhotoPlacement(admin: PhotoClient, companyId: string
   const photo = original.data as PhotoAsset
   const uses = await photoUses(admin, companyId, photo)
   if (uses.length) throw new PhotoInUseError(uses)
+  await pruneHeroHistory(admin, companyId, photo.url)
   const referencedBefore = await hasReferences(admin, companyId, photo)
   let removal = admin.from("company_photos").delete().eq("company_id", companyId).eq("id", photo.id).eq("url", photo.url)
   for (const field of ["storage_path", "for_website", "website_section", "in_gallery", "album_id"] as const) {

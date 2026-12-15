@@ -249,6 +249,16 @@ await check("legacy Home references alone block deletion, including nested array
     await blockedPhoto(/Home/)
   }
 })
+await check("an old Home photo kept only in hidden history deletes and leaves the live Home photo", async () => {
+  unusedPhoto()
+  const live = "https://fixture.invalid/live-home.jpg"
+  tables.website_config[0].hero_image_url = live
+  tables.website_config[0].hero_images = [live, url, "https://fixture.invalid/older.jpg"]
+  await deletePhotoPlacement(admin, id, "source")
+  assert.equal(tables.company_photos.length, 0)
+  assert.equal(tables.website_config[0].hero_image_url, live)
+  assert.deepEqual(tables.website_config[0].hero_images, [live, "https://fixture.invalid/older.jpg"])
+})
 await check("explicit other-page placements block deleting either shared row", async () => {
   for (const slot of ["about", "services", "contact", "cta", "gallery_hero", "book", "estimate", "menu", "shop", "order"]) {
     reset(); unusedPhoto()
