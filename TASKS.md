@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] Reply page full screen with names filled in (Dec 15, approved by Shawn). Mockup: https://claude.ai/artifact/8gohu47QYnvpqvQFesuxv9
 - [ ] Apple submission (Dec 15): reviewer demo business demo-audio built; Shawn sets review@foundco.app password, takes screenshots, fills App Store Connect from docs/app-store-submission.md, final TestFlight pass, submit.
 - [ ] Requests-to-proposals plan (team audit Dec 15, approved by Shawn; Step 1 built Dec 15, stage tabs and swipes deferred): mockups https://claude.ai/artifact/Nf4GxMrv7it7zKMbVdhQXY. Step 1 request page slim actions + request list as rows with New/Estimating/Sent/Won and swipes; Step 2 estimates as visual proposals (sections with job photos, Good/Better/Best, big-number price screen, saved prices, client proposal page with signature); Step 3 app build: camera, draw, pins, measure with iPhone inside the estimate; Step 4 AI draft estimate from photos plus voice, priced only from the owner's saved prices, always a draft the owner reviews, hidden until it works; then Android. None of Steps 2-4 block the Apple submission.
 

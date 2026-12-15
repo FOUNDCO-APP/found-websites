@@ -2,6 +2,10 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 15 — Reply page full screen
+
+- `LeadContactSheet.tsx` rebuilt as a full-screen page (was a slide-up): names filled in on pick, chips for quick replies/saved/Blank, one pinned Send email / Open Messages, Save/Delete template in a ••• menu, formatted phone, placeholder template text replaced. TypeScript and production build pass. Not viewed on an iPhone.
+
 ## December 15 — App Store reviewer demo business and submission kit
 
 - Shawn approved setting up the reviewer account and App Store text.
