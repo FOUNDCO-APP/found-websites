@@ -26,6 +26,7 @@
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.106.2",
     "@vercel/analytics": "^2.0.1",
+    "botid": "1.5.15",
     "ffmpeg-static": "5.2.0",
     "jszip": "^3.10.1",
     "lucide-react": "^1.61.0",

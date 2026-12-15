@@ -2,6 +2,14 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 15, 2026 - Website form protection (BotID + shared limits), test forms back on
+
+- Added Vercel BotID (invisible) on public form pages and `src/lib/security/formShield.ts` (allow / hold / block) with database-backed limits (`form_submission_events`, `form_shield_hit`).
+- Contact, estimate, job-page, reservation, booking and sign-up forms screened; held requests saved as spam with no email, auto-reply or push.
+- Bookings: spam check added; suspicious bookings refused with the business phone.
+- Test businesses' forms re-enabled. Leads: "Held as spam" and "Not spam, move to my list".
+- Verified: tsc, build, containment test (now covers hold/block and test sites). Not viewed on an iPhone.
+
 ## December 14, 2026 — New-lead push notifications
 
 - Native FoundPush plugin + APNs sender + `push_devices` table. Alerts for new leads, reservations, bookings and paid orders; tapping opens the right page. Needs an Apple push key in Vercel and a new app build.

@@ -30,7 +30,7 @@ for (const [key, value] of Object.entries({
   date: '2026-12-12', time: '14:00', message: 'Fixture inquiry',
 })) form.set(key, value)
 
-function submissionFixture({ company = tenant, existingContact = false, spam = false } = {}) {
+function submissionFixture({ company = tenant, existingContact = false, spam = false, shield = 'allow' } = {}) {
   const writes = []
   const emails = []
   const alerts = []
@@ -44,12 +44,9 @@ function submissionFixture({ company = tenant, existingContact = false, spam = f
         is(field, value) { filters[field] = value; return this },
         async single() {
           assert.equal(table, 'companies')
-          assert.deepEqual(filters, {
-            id: tenant.id, active: true, is_test: false,
-            account_kind_predicate: 'account_kind.is.null,account_kind.neq.test', retired_at: null,
-          })
-          const eligible = company.active && company.is_test === false &&
-            company.account_kind !== 'test' && company.retired_at === null
+          // Test businesses' forms work again (Dec 15); only live, unretired businesses.
+          assert.deepEqual(filters, { id: tenant.id, active: true, retired_at: null })
+          const eligible = company.active && company.retired_at === null
           return { data: eligible ? company : null }
         },
         async maybeSingle() {
@@ -86,7 +83,8 @@ function submissionFixture({ company = tenant, existingContact = false, spam = f
       normalizeSubmittedRequestSource: () => 'website', normalizeSubmittedRequestType: () => 'inquiry',
     },
     '@/lib/security/rateLimit': { checkPublicRateLimit: () => ({ allowed: true }) },
-    '@/lib/security/spamGuard': { checkLeadSpam: () => ({ isSpam: spam }) },
+    '@/lib/security/spamGuard': { checkLeadSpam: () => ({ isSpam: spam, score: spam ? 5 : 0, reasons: spam ? ['fixture'] : [] }) },
+    '@/lib/security/formShield': { shieldPublicForm: async () => ({ verdict: shield, reasons: shield === 'allow' ? [] : ['fixture shield'] }) },
   })
   return { actions, writes, emails, alerts }
 }
@@ -109,7 +107,28 @@ for (const action of ['submitLead', 'submitReservation']) {
   assert.equal(flagged.emails.length, 0)
   assert.equal(flagged.alerts.length, 0)
 
-  for (const override of [{ is_test: true }, { account_kind: 'test' }, { active: false }, { retired_at: '2026-12-05' }]) {
+  // The shield holds bots and floods: saved as spam, no email, no push.
+  const held = submissionFixture({ shield: 'hold' })
+  assert.equal((await held.actions[action](null, form)).success, true)
+  assert.equal(held.writes.length, 1)
+  assert.equal(held.writes[0].record.status, 'spam')
+  assert.equal(held.emails.length, 0)
+  assert.equal(held.alerts.length, 0)
+
+  // A visitor flooding forms gets nothing saved at all.
+  const flooded = submissionFixture({ shield: 'block' })
+  assert.equal((await flooded.actions[action](null, form)).success, false)
+  assert.equal(flooded.writes.length, 0)
+  assert.equal(flooded.emails.length, 0)
+
+  // Test businesses accept real submissions again.
+  for (const override of [{ is_test: true }, { account_kind: 'test' }]) {
+    const testSite = submissionFixture({ company: { ...tenant, ...override } })
+    assert.equal((await testSite.actions[action](null, form)).success, true)
+    assert.equal(testSite.emails.length, 2)
+  }
+
+  for (const override of [{ active: false }, { retired_at: '2026-12-05' }]) {
     const blocked = submissionFixture({ company: { ...tenant, ...override } })
     assert.equal((await blocked.actions[action](null, form)).success, false)
     assert.equal(blocked.writes.length, 0)

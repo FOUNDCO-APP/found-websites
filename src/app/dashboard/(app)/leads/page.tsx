@@ -721,7 +721,7 @@ function LeadsPageInner() {
                 <path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
               </svg>
               <span style={{ color: "rgba(255,255,255,0.4)", ...TYPE.subhead, fontWeight: 600 }}>
-                Spam hidden ({spamLeads.length})
+                Held as spam ({spamLeads.length})
               </span>
             </div>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
@@ -1320,7 +1320,7 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
             {/* Mark as Done / Reopen — bottom position for regular leads only */}
             {isSpam ? (
               <button onClick={() => onNotSpam(lead.id)} style={{ width: "100%", marginBottom: 12, padding: "15px 0", borderRadius: 14, border: "none", backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 15, fontWeight: 800, cursor: "pointer" }}>
-                Not spam
+                Not spam, move to my list
               </button>
             ) : (
               <button onClick={() => onMarkSpam(lead.id)} style={{ width: "100%", marginBottom: 12, padding: "14px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "transparent", color: "rgba(255,255,255,0.42)", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>

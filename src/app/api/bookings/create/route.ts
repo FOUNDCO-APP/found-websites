@@ -6,6 +6,8 @@ import { getBookingNoun } from "@/lib/bookings/bookingVocab"
 import { checkPublicRateLimit, rateLimitResponse } from "@/lib/security/rateLimit"
 import { sendTrackedEmail } from "@/lib/emailLog"
 import { notifyBusinessOwners } from "@/lib/server/pushNotifications"
+import { checkLeadSpam } from "@/lib/security/spamGuard"
+import { shieldPublicForm } from "@/lib/security/formShield"
 
 function clean(v: unknown, max = 200): string {
   return typeof v === "string" ? v.trim().slice(0, max) : ""
@@ -49,9 +51,24 @@ export async function POST(req: NextRequest) {
     .from("companies")
     .select("name, email, phone, plan, industry_category")
     .eq("id", companyId)
+    .eq("active", true)
+    .is("retired_at", null)
     .single()
 
   if (!company) return NextResponse.json({ error: "Company not found." }, { status: 404 })
+
+  // Same protection as every website form: invisible bot check, shared limits, spam words.
+  // A booking takes a real time slot and emails the customer, so a suspicious one is
+  // refused (with a way to reach the business) instead of quietly booked.
+  const shield = await shieldPublicForm(req.headers, { companyId, kind: "booking" })
+  const spam = checkLeadSpam({ name, phone, email, service, message: notes, companyName: company.name, honeypot: clean(body.website, 200) })
+  if (shield.verdict !== "allow" || spam.isSpam) {
+    console.warn("[bookings] held:", [...shield.reasons, ...spam.reasons].join(", "))
+    return NextResponse.json(
+      { error: `We couldn't confirm this booking online. Please call ${company.phone || "us"} to book.` },
+      { status: 429 },
+    )
+  }
 
   // Duration in minutes
   const [sh, sm] = startTime.split(":").map(Number)

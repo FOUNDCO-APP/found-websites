@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { checkPublicRateLimit, rateLimitResponse } from "@/lib/security/rateLimit"
+import { shieldPublicForm } from "@/lib/security/formShield"
 
 export async function POST(req: NextRequest) {
   try {
@@ -18,6 +19,10 @@ export async function POST(req: NextRequest) {
 
     const limit = checkPublicRateLimit(req, { key: `subscribe:${company_id}`, limit: 8, windowMs: 10 * 60 * 1000 })
     if (!limit.allowed) return rateLimitResponse(limit)
+
+    // Bots and floods get a normal-looking answer but are never added to the list.
+    const shield = await shieldPublicForm(req.headers, { companyId: String(company_id), kind: "subscribe" })
+    if (shield.verdict !== "allow") return NextResponse.json({ success: true })
 
     const admin = createAdminClient()
 
