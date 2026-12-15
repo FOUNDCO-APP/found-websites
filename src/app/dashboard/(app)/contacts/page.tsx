@@ -6,6 +6,7 @@ import { loadTabData, loadTabJson, readTabCache, writeTabCache } from "@/lib/das
 import { getContacts, addContact, deleteContact, updateContact } from "./actions"
 import { TYPE, TEXT_OPACITY, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, avatarColorFor, contactCategoriesFor } from "@/lib/dashboard/typography"
 import DashboardLaunchLoader from "@/components/dashboard/DashboardLaunchLoader"
+import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
 
 type Contact = {
   id: string
@@ -133,15 +134,30 @@ export default function ContactsPage() {
     setSaving(false)
   }
 
-  async function handleDelete(id: string) {
+  const { confirm: foundConfirm, confirmElement } = useFoundConfirm()
+
+  async function handleDelete(id: string, name: string | null) {
+    const ok = await foundConfirm({
+      title: `Delete ${name?.trim() || "this contact"}?`,
+      message: "This removes them from your contacts. It can't be undone.",
+      confirmLabel: "Delete",
+      cancelLabel: "Keep",
+      destructive: true,
+    })
+    if (!ok) return
     startTransition(async () => {
-      await deleteContact(id)
+      const result = await deleteContact(id)
+      if (result && "error" in result && result.error) {
+        await foundConfirm({ title: "Couldn't delete", message: "Something went wrong. Please try again.", confirmLabel: "OK" })
+        return
+      }
       setContacts(prev => prev.filter(c => c.id !== id))
     })
   }
 
   return (
     <main style={{ padding: "0 20px 28px" }}>
+      {confirmElement}
 
       {/* One glass bar (approved Dec 12); category pills lock under it. */}
       <TabPageHeader bleed={20} gutter={20} title="Contacts" actions={<BarAddButton onClick={() => setShowAdd(true)} label="Add contact" />}>
@@ -331,8 +347,9 @@ export default function ContactsPage() {
             setSelectedContact(updated)
           }}
           onDelete={() => {
-            handleDelete(selectedContact.id)
+            const target = selectedContact
             setSelectedContact(null)
+            handleDelete(target.id, target.name)
           }}
         />
       )}

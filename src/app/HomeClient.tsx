@@ -219,9 +219,9 @@ export default function HomeClient() {
                   <span className="text-[#32D074]">•</span>
                   <span>Bookings</span>
                   <span className="text-[#32D074]">•</span>
-                  <span>Quotes</span>
+                  <span>Estimates</span>
                   <span className="text-[#32D074]">•</span>
-                  <span>Social</span>
+                  <span>Payments</span>
                 </div>
               </div>
             </div>

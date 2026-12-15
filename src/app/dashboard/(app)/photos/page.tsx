@@ -1,6 +1,7 @@
 "use client"
 
 import { InnerPageBar, InnerPageAction, ShareGlyph, TabPageHeader, BottomActionBar, BottomActionSpacer, PrimaryActionButton, ActionHint } from "@/components/dashboard/InnerPageBar"
+import { isFoundNativeApp } from "@/lib/nativeApp"
 import React, { useState, useEffect, useLayoutEffect, useRef, Suspense } from "react"
 import { createPortal } from "react-dom"
 import { forgetTabCache, loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
@@ -3982,6 +3983,9 @@ function PlacementSheet({ photo, slotStatus, destinations, loading, placingSlot,
 
 // â”€â”€ Upgrade sheet â”€â”€
 function UpgradeSheet({ onClose }: { onClose: () => void }) {
+  // Apple review: no upgrade offers inside the FoundCo app; plans live on the website.
+  const [inNativeApp, setInNativeApp] = useState(false)
+  useEffect(() => { setInNativeApp(isFoundNativeApp()) }, [])
   return (
     <>
       <div onClick={onClose} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.65)", zIndex: 60, backdropFilter: "blur(4px)" }}/>
@@ -4008,14 +4012,18 @@ function UpgradeSheet({ onClose }: { onClose: () => void }) {
             </div>
           ))}
         </div>
-        <a href="/billing" onClick={onClose} style={{
-          display: "block", width: "100%", padding: "16px 0", borderRadius: 14, border: "none",
-          backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, textDecoration: "none",
-          ...TYPE.subhead, fontWeight: 700, cursor: "pointer", textAlign: "center",
-          boxShadow: `0 0 28px ${SIGNAL_GREEN}33`,
-        }}>
-          Upgrade to Pro →
-        </a>
+        {inNativeApp ? (
+          <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 600, color: "white", textAlign: "center" }}>Included with Found Pro.</p>
+        ) : (
+      <a href="/billing" onClick={onClose} style={{
+            display: "block", width: "100%", padding: "16px 0", borderRadius: 14, border: "none",
+            backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, textDecoration: "none",
+            ...TYPE.subhead, fontWeight: 700, cursor: "pointer", textAlign: "center",
+            boxShadow: `0 0 28px ${SIGNAL_GREEN}33`,
+          }}>
+            Upgrade to Pro →
+          </a>
+        )}
         <button onClick={onClose} style={{ display: "block", width: "100%", marginTop: 12, padding: "13px 0", background: "none", border: "none", cursor: "pointer", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
           Maybe later
         </button>

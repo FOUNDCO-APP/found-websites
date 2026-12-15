@@ -41,7 +41,7 @@ export const FOUND_PLAN_OPTIONS: FoundPlanOption[] = [
       "Website built for you",
       "Leads sent to you",
       "New leads get an automatic reply from your business",
-      "Update your site, photos, and social posts",
+      "Update your site and photos from your phone",
     ],
     homepageBullets: [
       "Complete website, five pages",
@@ -65,7 +65,7 @@ export const FOUND_PLAN_OPTIONS: FoundPlanOption[] = [
     headline: "Follow up with every lead. Automatically.",
     line: "Everything in Starter, plus automatic lead follow-up that keeps inquiries from going cold.",
     shortLine: "Everything in Starter, plus automatic lead follow-up and one included growth tool.",
-    price: 39,
+    price: 49,
     normalPrice: 49,
     cta: "Continue with Found Pro",
     featured: true,
@@ -97,7 +97,7 @@ export const FOUND_PLAN_OPTIONS: FoundPlanOption[] = [
     headline: "Run the whole business.",
     line: "Everything in Pro, plus the full operating system for bookings, estimates, payments, email marketing, and team work.",
     shortLine: "Everything in Pro, plus the full Found system for customers, tools, team, and growth.",
-    price: 69,
+    price: 79,
     normalPrice: 79,
     cta: "Continue with Found Business",
     bullets: [
