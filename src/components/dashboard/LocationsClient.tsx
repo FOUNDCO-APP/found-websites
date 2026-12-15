@@ -1,4 +1,5 @@
 "use client"
+import { formatPhoneDisplay } from "@/lib/formatPhone"
 import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 
 import { useState } from "react"
@@ -153,8 +154,8 @@ export default function LocationsClient({
 
   const card = {
     borderRadius: 16,
-    border: "1px solid rgba(255,255,255,0.07)",
-    backgroundColor: "rgba(255,255,255,0.03)",
+    border: "none",
+    backgroundColor: "#121614",
     padding: "18px 18px",
   }
 
@@ -170,7 +171,7 @@ export default function LocationsClient({
 
       {/* Primary location — read-only */}
       <div style={{ marginBottom: 12 }}>
-        <p style={{ margin: "0 0 8px", ...TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
+        <p style={{ margin: "0 0 8px", ...TYPE.caption, fontSize: 20, fontWeight: 700, color: "white" }}>
           Primary Location
         </p>
         <div style={card}>
@@ -186,14 +187,14 @@ export default function LocationsClient({
             </div>
           </div>
           <p style={{ margin: "12px 0 0", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
-            Edit your primary location details in Site Editor → Profile.
+            Edit your main location in Business Info.
           </p>
         </div>
       </div>
 
       {/* Additional locations */}
       <div style={{ marginBottom: 16 }}>
-        <p style={{ margin: "0 0 8px", ...TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>
+        <p style={{ margin: "0 0 8px", ...TYPE.caption, fontSize: 20, fontWeight: 700, color: "white" }}>
           Second Location
         </p>
 
@@ -225,10 +226,10 @@ export default function LocationsClient({
                   <div>
                     <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 600, color: "white" }}>{loc.name}</p>
                     {loc.address && <p style={{ margin: "3px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{loc.address}</p>}
-                    {loc.phone && <p style={{ margin: "2px 0 0", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{loc.phone}</p>}
+                    {loc.phone && <p style={{ margin: "2px 0 0", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{formatPhoneDisplay(loc.phone)}</p>}
                     {loc.hours && <p style={{ margin: "2px 0 0", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>{loc.hours}</p>}
                   </div>
-                  <button onClick={() => setEditingId(loc.id)} style={{ background: "none", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 9, padding: "6px 14px", color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, ...TYPE.caption, fontWeight: 700, cursor: "pointer", flexShrink: 0, marginLeft: 12 }}>
+                  <button onClick={() => setEditingId(loc.id)} style={{ minHeight: 44, minWidth: 64, background: "#1A221D", border: "none", borderRadius: 22, padding: "0 16px", color: "#32D074", fontSize: 15, fontWeight: 650, cursor: "pointer", flexShrink: 0, marginLeft: 12 }}>
                     Edit
                   </button>
                 </div>

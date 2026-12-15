@@ -54,12 +54,12 @@ export const TYPE = {
     fontWeight: 700,
     lineHeight: 1.3,
   },
-  // Caption — Found's signature eyebrow/label style: heavy, uppercase, tracked out
+  // Caption — small labels. Sentence case like iOS (Dec 15, Apple review
+  // prep): the old heavy all-caps eyebrow read as dated next to the new pages.
   caption: {
     fontSize: "0.8125rem",  // 13px — same floor, never smaller
-    fontWeight: 800,
-    letterSpacing: "0.1em",
-    textTransform: "uppercase" as const,
+    fontWeight: 600,
+    letterSpacing: 0,
     lineHeight: 1.3,
   },
 } as const
