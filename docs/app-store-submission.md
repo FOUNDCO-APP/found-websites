@@ -1,0 +1,118 @@
+# FoundCo App Store submission kit
+
+Drafted December 15, 2026. Paste each block into App Store Connect. Fix anything that isn't accurate before you submit.
+
+## 1. Reviewer sign-in (App Review Information)
+
+- Sign-in required: Yes
+- Username: review@foundco.app
+- Password: the one you set (see "Set up the reviewer password" below)
+- Contact: Shawn Lopez, Found Co Apps LLC, your phone and email
+
+Demo business: "Audio Pro" at demo-audio.foundco.app. It is a separate test business, hidden from Google, comped (no billing). It has 3 sample estimate requests, a job with photos ("Bonus Room Theater"), a draft $14,650 estimate and about 55 photos. All customer names, phones and emails are made up.
+
+### Set up the reviewer password (one time, about 2 minutes)
+
+1. In the FoundCo app (or my.foundco.app), sign out.
+2. Tap "Forgot password?" and enter review@foundco.app.
+3. The code goes to review@foundco.app (the Namecheap catch-all delivers it to your inbox). Type it in.
+4. Choose a password, Save. Sign out and sign back in once to confirm.
+5. Put that password in App Store Connect only.
+
+## 2. Review Notes
+
+> FoundCo lets small business owners run their business website and customer requests from their phone. The website is a live service (my.foundco.app), and the app adds native iPhone features:
+>
+> 1. Camera: tap the camera button on Home. FoundCo has its own photo and video camera (zoom, flash, 16:9 / 4:3 / 1:1). Photos save on the phone first and upload in the background, even with no signal.
+> 2. Face ID: sign in with the demo account, then accept "Sign in with Face ID next time?". Sign out and the next sign-in uses Face ID.
+> 3. Push notifications: on Home, tap "Turn on" in the "Know the moment a lead comes in" card. A new customer request on the business's website (demo-audio.foundco.app/estimate) sends an alert that opens that request.
+> 4. Photos: native photo grid with pinch to zoom and a full-screen viewer.
+>
+> Requests: tap Requests in the bottom bar to see sample customer requests and open one. Estimates shows a sample estimate.
+>
+> Account deletion: gear on Home > Account > "Delete my whole account" (or Business Info > Delete this business). Please don't complete deletion on the demo account.
+>
+> Plans are bought on our website. The app shows a button that opens foundco.app in Safari. This app is offered on the United States storefront.
+
+## 3. Store page
+
+- Name: FoundCo
+- Subtitle (30 max): Your business site, from your phone
+- Category: Business (secondary: Productivity)
+- Age rating: 4+ (no objectionable content)
+- Privacy Policy URL: https://foundco.app/privacy
+- Support URL: https://foundco.app/support
+- Marketing URL: https://foundco.app
+- Copyright: 2026 Found Co Apps LLC
+- Price: Free (plans bought on the web)
+- Availability: United States only for this version
+
+### Promotional text (170 max)
+
+New requests land on your phone the moment a customer asks. Snap job photos, send an estimate, and keep your website fresh without a computer.
+
+### Description
+
+FoundCo is the business website you run from your phone.
+
+Answer a few questions and FoundCo builds a professional site for your business. Then run it from the app:
+
+- Get every request in one place. When someone fills out your website form, your phone buzzes and the request opens with everything they typed: what they need, budget, timeline and address.
+- Call, text or email a customer in one tap.
+- Take photos and video with the built-in camera. They save on your phone first and upload by themselves when you have signal.
+- Put your best work on your website. Choose a photo and the spot on your site; it's live right away.
+- Turn a request into an estimate and send it. Customers can accept and pay a deposit online.
+- Change your website from the driver's seat: specials, photos, services, menu or products, hours and contact info.
+- Sign in with Face ID.
+
+FoundCo works for contractors, home services, restaurants, salons, shops, photographers, event pros and more. Plans are available at foundco.app.
+
+### Keywords (100 max)
+
+website,small business,leads,estimates,contractor,job photos,crm,quotes,booking,invoice
+
+### What's New
+
+First release.
+
+## 4. App Privacy (nutrition label)
+
+Tracking: No. FoundCo does not track people across other companies' apps or websites.
+
+Data linked to the user, used for App Functionality (and Customer Support where noted):
+
+| Data | Collected | Why |
+|---|---|---|
+| Contact Info: Name, Email, Phone | Yes | Account, business profile, support |
+| User Content: Photos or Videos | Yes | Job photos and website photos |
+| User Content: Customer Support, Other User Content | Yes | Estimates, notes, business website text |
+| Identifiers: User ID | Yes | Account |
+| Identifiers: Device ID | Yes | Push notification token |
+| Diagnostics: Crash Data, Performance Data | Yes, not linked | Error reporting (Sentry) |
+| Purchases | No in-app; web only | — |
+| Location | No (address is typed, not GPS) | — |
+
+Contact info of the business's own customers (requests) is stored for the business owner as "Other User Content".
+
+Check before submitting: if Sentry is set to attach the signed-in user, mark Diagnostics as "linked to the user".
+
+## 5. Screenshots (6.9" iPhone, 1320 x 2868)
+
+Take on an iPhone 17 Pro Max signed in as the demo account, in this order:
+
+1. Requests list (rows with the green "new" dot)
+2. A request opened (service, budget, timeline, Call/Text/Email)
+3. The camera
+4. Photos grid
+5. Estimate for Maria Gonzalez
+6. My website editor
+7. Home
+
+## 6. Before you press Submit
+
+- [ ] Reviewer password set and tested (section 1)
+- [ ] Latest TestFlight build tested: sign in, Face ID, camera, a test request that buzzes, delete a throwaway test business
+- [ ] Export compliance answered (done Dec 11)
+- [ ] Storefront limited to United States
+- [ ] Screenshots uploaded
+- [ ] Privacy label and URLs filled in
