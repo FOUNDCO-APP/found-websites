@@ -3,17 +3,9 @@ import { notFound, redirect } from "next/navigation"
 import Stripe from "stripe"
 import { requireDashboardAccess } from "@/lib/auth/getAuthUser"
 import { getCompany, requireOwnerAccess } from "@/lib/dashboard/getCompany"
-import { TYPE, TEXT_OPACITY, GREEN, BLACK } from "@/lib/dashboard/typography"
+import { TEXT_OPACITY, GREEN, BLACK } from "@/lib/dashboard/typography"
 import ReceiptPrintButton from "@/components/dashboard/ReceiptPrintButton"
-
-function formatDate(value: number | null | undefined) {
-  if (!value) return "Not dated"
-  return new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(value * 1000))
-}
+import { TabPageHeader, BackArrow } from "@/components/dashboard/InnerPageBar"
 
 function formatMoney(amount: number, currency: string) {
   return new Intl.NumberFormat("en-US", {
@@ -21,6 +13,23 @@ function formatMoney(amount: number, currency: string) {
     currency: currency.toUpperCase(),
     maximumFractionDigits: amount % 100 === 0 ? 0 : 2,
   }).format(amount / 100)
+}
+
+function shortDate(value: number | null | undefined) {
+  if (!value) return "Not recorded"
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(value * 1000))
+}
+
+// Stripe's discount shape moved between API versions (coupon on the discount,
+// or under source). Read the name defensively; fall back to "Discount".
+function discountName(invoice: Stripe.Invoice): string {
+  for (const d of (invoice.discounts ?? []) as unknown[]) {
+    if (!d || typeof d !== "object") continue
+    const rec = d as { coupon?: { name?: string | null } | null; source?: { coupon?: { name?: string | null } | string | null } | null }
+    const name = rec.coupon?.name ?? (typeof rec.source?.coupon === "object" ? rec.source?.coupon?.name : null)
+    if (name) return name
+  }
+  return "Discount"
 }
 
 function cleanStatus(status: string | null | undefined) {
@@ -44,7 +53,7 @@ export default async function FoundReceiptPage({ params }: { params: Promise<{ i
 
   let invoice: Stripe.Invoice
   try {
-    invoice = await stripe.invoices.retrieve(invoiceId, { expand: ["lines.data.price.product"] })
+    invoice = await stripe.invoices.retrieve(invoiceId, { expand: ["lines.data.price.product", "discounts"] })
   } catch {
     notFound()
   }
@@ -54,98 +63,90 @@ export default async function FoundReceiptPage({ params }: { params: Promise<{ i
 
   const amount = invoice.amount_paid
   const subtotal = invoice.subtotal
-  const tax = Math.max(0, invoice.total - subtotal)
   const currency = invoice.currency || "usd"
   const receiptNumber = invoice.number || invoice.id
   const rows = invoice.lines.data.length > 0 ? invoice.lines.data : []
 
+  const discount = (invoice.total_discount_amounts ?? []).reduce((sum, d) => sum + (d.amount ?? 0), 0)
+  const tax = Math.max(0, invoice.total - subtotal + discount)
+  const label = { margin: "0 0 2px", fontSize: 12, color: "rgba(8,10,9,0.58)" } as const
+  const value = { margin: 0, fontSize: 15, fontWeight: 700, color: BLACK, overflowWrap: "anywhere" as const }
+  const paid = invoice.status === "paid"
+
   return (
-    <main style={{ padding: "24px 20px 60px" }}>
-      <Link className="receipt-no-print" href="/billing" style={{ display: "inline-flex", alignItems: "center", gap: 6, marginBottom: 22, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, textDecoration: "none", ...TYPE.footnote, fontWeight: 800 }}>
-        <span aria-hidden="true">{"<"}</span>
-        Billing
-      </Link>
+    <main style={{ padding: "0 20px 60px" }}>
+      <div className="receipt-no-print">
+        <TabPageHeader
+          bleed={20}
+          gutter={20}
+          title="Receipt"
+          leading={<Link href="/billing" aria-label="Back to Plan and Billing" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", color: GREEN }}><BackArrow /></Link>}
+        />
+      </div>
 
-      <section className="found-receipt" style={{ borderRadius: 22, padding: "24px 22px", backgroundColor: "rgba(255,255,255,0.98)", color: BLACK, boxShadow: "0 22px 80px rgba(0,0,0,0.24)" }}>
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, marginBottom: 28 }}>
+      <section className="found-receipt" style={{ marginTop: 16, borderRadius: 22, padding: 22, backgroundColor: "#FAFAF8", color: BLACK, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
           <div>
-            <p style={{ margin: "0 0 5px", ...TYPE.caption, color: "rgba(8,10,9,0.48)" }}>FOUND</p>
-            <h1 style={{ margin: 0, ...TYPE.title, color: BLACK }}>Billing Receipt</h1>
-            <p style={{ margin: "7px 0 0", ...TYPE.footnote, color: "rgba(8,10,9,0.58)" }}>Found Co. account billing</p>
+            <p style={{ margin: "0 0 4px", fontSize: 12, fontWeight: 700, letterSpacing: "1px", color: "rgba(8,10,9,0.58)" }}>FOUND</p>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: BLACK }}>Billing receipt</h1>
           </div>
-          <div style={{ textAlign: "right" as const }}>
-            <p style={{ margin: 0, ...TYPE.caption, color: "rgba(8,10,9,0.48)" }}>Status</p>
-            <p style={{ margin: "4px 0 0", ...TYPE.subhead, fontWeight: 850, color: invoice.status === "paid" ? "#188A42" : BLACK }}>{cleanStatus(invoice.status)}</p>
-          </div>
+          <span style={{ height: 26, padding: "0 10px", borderRadius: 13, backgroundColor: paid ? "#DDF5E7" : "#F2ECDD", color: paid ? "#12783C" : "#7A5A12", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", whiteSpace: "nowrap" }}>{cleanStatus(invoice.status)}</span>
         </div>
 
-        <div style={{ display: "grid", gap: 14, marginBottom: 26 }}>
-          <div>
-            <p style={{ margin: "0 0 3px", ...TYPE.caption, color: "rgba(8,10,9,0.45)" }}>Billed to</p>
-            <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 850, color: BLACK }}>{company.name}</p>
-            {company.email && <p style={{ margin: "3px 0 0", ...TYPE.footnote, color: "rgba(8,10,9,0.52)" }}>{company.email}</p>}
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-            <div>
-              <p style={{ margin: "0 0 3px", ...TYPE.caption, color: "rgba(8,10,9,0.45)" }}>Receipt</p>
-              <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 800, color: BLACK }}>{receiptNumber}</p>
-            </div>
-            <div>
-              <p style={{ margin: "0 0 3px", ...TYPE.caption, color: "rgba(8,10,9,0.45)" }}>Invoice created</p>
-              <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 800, color: BLACK }}>{formatDate(invoice.created)}</p>
-            </div>
-            <div>
-              <p style={{ margin: "0 0 3px", ...TYPE.caption, color: "rgba(8,10,9,0.45)" }}>Paid on</p>
-              <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 800, color: BLACK }}>{invoice.status_transitions.paid_at ? formatDate(invoice.status_transitions.paid_at) : "Not recorded"}</p>
-            </div>
-          </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+          <div><p style={label}>Billed to</p><p style={value}>{company.name}</p></div>
+          <div><p style={label}>Paid on</p><p style={value}>{shortDate(invoice.status_transitions.paid_at)}</p></div>
+          <div><p style={label}>Receipt</p><p style={value}>{receiptNumber}</p></div>
+          <div><p style={label}>Invoice date</p><p style={value}>{shortDate(invoice.created)}</p></div>
         </div>
 
-        <div style={{ borderTop: "1px solid rgba(8,10,9,0.12)", borderBottom: "1px solid rgba(8,10,9,0.12)", marginBottom: 22 }}>
-          {rows.map((line) => (
-            <div key={line.id} style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "14px 0", borderTop: line === rows[0] ? "none" : "1px solid rgba(8,10,9,0.08)" }}>
-              <div style={{ minWidth: 0 }}>
-                <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 850, color: BLACK }}>{line.description || "Found plan"}</p>
-                <p style={{ margin: "3px 0 0", ...TYPE.footnote, color: "rgba(8,10,9,0.52)" }}>{line.period?.start ? `${formatDate(line.period.start)} to ${formatDate(line.period.end)}` : "Found subscription"}</p>
-              </div>
-              <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 850, color: BLACK, flexShrink: 0 }}>{formatMoney(line.amount, currency)}</p>
-            </div>
-          ))}
-        </div>
+        <div style={{ height: 1, backgroundColor: "rgba(8,10,9,0.12)" }} />
 
-        <div style={{ display: "grid", gap: 9, maxWidth: 280, marginLeft: "auto" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 16 }}>
-            <p style={{ margin: 0, ...TYPE.footnote, color: "rgba(8,10,9,0.58)" }}>Subtotal</p>
-            <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 800, color: BLACK }}>{formatMoney(subtotal, currency)}</p>
-          </div>
-          {tax > 0 && (
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 16 }}>
-              <p style={{ margin: 0, ...TYPE.footnote, color: "rgba(8,10,9,0.58)" }}>Tax</p>
-              <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 800, color: BLACK }}>{formatMoney(tax, currency)}</p>
+        {rows.map((line) => (
+          <div key={line.id} style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+            <div style={{ minWidth: 0 }}>
+              <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: BLACK }}>{line.description || "Found plan"}</p>
+              <p style={{ margin: "2px 0 0", fontSize: 13, color: "rgba(8,10,9,0.58)" }}>{line.period?.start ? `${shortDate(line.period.start)} – ${shortDate(line.period.end)}` : "Found subscription"}</p>
             </div>
-          )}
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "baseline", paddingTop: 10, borderTop: "1px solid rgba(8,10,9,0.12)" }}>
-            <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 850, color: BLACK }}>Total paid</p>
-            <p style={{ margin: 0, ...TYPE.title, color: BLACK }}>{formatMoney(amount, currency)}</p>
+            <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: BLACK, flexShrink: 0 }}>{formatMoney(line.amount, currency)}</p>
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 16 }}>
-            <p style={{ margin: 0, ...TYPE.footnote, color: "rgba(8,10,9,0.58)" }}>Amount remaining</p>
-            <p style={{ margin: 0, ...TYPE.footnote, fontWeight: 800, color: BLACK }}>{formatMoney(invoice.amount_remaining, currency)}</p>
-          </div>
-        </div>
+        ))}
 
-        <p style={{ margin: "24px 0 0", ...TYPE.footnote, lineHeight: 1.5, color: "rgba(8,10,9,0.58)" }}>
-          This is your Found receipt for account billing. For help with your plan, reply to Found or text 520.222.6308.
-        </p>
+        {discount > 0 && (
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 15, color: "#12783C" }}>
+            <span>Discount · {discountName(invoice)}</span>
+            <span style={{ fontWeight: 700 }}>−{formatMoney(discount, currency)}</span>
+          </div>
+        )}
+        {tax > 0 && (
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 15, color: "rgba(8,10,9,0.7)" }}>
+            <span>Tax</span>
+            <span style={{ fontWeight: 700 }}>{formatMoney(tax, currency)}</span>
+          </div>
+        )}
+
+        <div style={{ height: 1, backgroundColor: "rgba(8,10,9,0.12)" }} />
+
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+          <span style={{ fontSize: 17, fontWeight: 800 }}>Total paid</span>
+          <span style={{ fontSize: 28, fontWeight: 800 }}>{formatMoney(amount, currency)}</span>
+        </div>
+        {invoice.amount_remaining > 0 && (
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 15, color: "#7A5A12" }}>
+            <span>Still due</span>
+            <span style={{ fontWeight: 700 }}>{formatMoney(invoice.amount_remaining, currency)}</span>
+          </div>
+        )}
       </section>
 
       <div className="receipt-no-print">
         <ReceiptPrintButton />
       </div>
 
-      <a className="receipt-no-print" href={`sms:+15202226308?&body=${encodeURIComponent(`Hi Found, I have a question about receipt ${receiptNumber} for ${company.name}.`)}`} style={{ display: "block", marginTop: 18, textAlign: "center" as const, color: GREEN, textDecoration: "none", ...TYPE.footnote, fontWeight: 850 }}>
-        Ask Found about this receipt
-      </a>
+      <p className="receipt-no-print" style={{ margin: "16px 0 0", textAlign: "center", fontSize: 14, lineHeight: 1.5, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
+        Questions about this receipt?{" "}
+        <a href={`sms:+15202226308?body=${encodeURIComponent(`Hi Found, I have a question about receipt ${receiptNumber} for ${company.name}.`)}`} style={{ color: GREEN, textDecoration: "none", fontWeight: 600 }}>Text us</a>
+      </p>
       <style>{`
         @page {
           size: Letter;

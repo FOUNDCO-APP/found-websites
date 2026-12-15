@@ -9,14 +9,14 @@ export default function ReceiptPrintButton() {
       onClick={() => window.print()}
       style={{
         width: "100%",
-        minHeight: 48,
+        minHeight: 54,
         marginTop: 18,
-        borderRadius: 999,
+        borderRadius: 16,
         border: `1px solid ${GREEN}`,
         backgroundColor: GREEN,
         color: "#080A09",
-        fontSize: 15,
-        fontWeight: 850,
+        fontSize: 17,
+        fontWeight: 700,
         cursor: "pointer",
       }}
     >

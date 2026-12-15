@@ -247,70 +247,38 @@ function PersonCard({
   industry,
   companyName,
   canEstimate,
+  compact = false,
 }: {
   person: PersonRecord
   industry: string | null
   companyName: string
   canEstimate: boolean
+  compact?: boolean
 }) {
   const [showDetail, setShowDetail] = useState(false)
   const displayName = person.name || "Unknown Guest"
-  const color = avatarColor(person.name)
-  const summary = visitSummary(person)
+  const initials = displayName.split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?"
+  const latest = person.leads[0]
+  const latestService = typeof latest?.partial_answers?.service === "string" ? latest.partial_answers.service : null
+  const line = compact
+    ? null
+    : [visitSummary(person), latestService].filter(Boolean).join(" · ")
 
   return (
     <>
       <button
         onClick={() => setShowDetail(true)}
-        style={{
-          width: "100%", textAlign: "left", background: "none",
-          border: "1px solid rgba(255,255,255,0.07)",
-          borderRadius: 16, padding: "14px 16px", cursor: "pointer",
-          display: "flex", alignItems: "center", gap: 14,
-        }}
+        style={{ width: "100%", textAlign: "left", background: "none", border: "none", padding: "0 0 0 20px", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, fontFamily: "inherit", color: "white" }}
       >
-        <div style={{
-          width: 44, height: 44, borderRadius: 14, flexShrink: 0,
-          backgroundColor: `${color}18`, border: `1.5px solid ${color}30`,
-          display: "flex", alignItems: "center", justifyContent: "center",
-        }}>
-          <span style={{ fontSize: "1.125rem", fontWeight: 300, color, lineHeight: 1 }}>
-            {displayName[0].toUpperCase()}
+        <span aria-hidden="true" style={{ width: compact ? 36 : 42, height: compact ? 36 : 42, borderRadius: 21, backgroundColor: "#1E2622", color: GREEN, fontWeight: 700, fontSize: compact ? 13 : 15, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{initials}</span>
+        <span style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, padding: compact ? "11px 20px 11px 0" : "13px 20px 13px 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayName}</span>
+            {line && <span style={{ display: "block", marginTop: 2, fontSize: 14, color: "rgba(255,255,255,0.6)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{line}</span>}
           </span>
-        </div>
-
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{ margin: 0, color: "white", ...TYPE.subhead, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {displayName}
-          </p>
-          <p style={{ margin: "2px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-            {summary}
-          </p>
-          <p style={{ margin: "2px 0 0", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-            Last visit {formatTimeAgo(person.lastSeen)}
-          </p>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
-          {person.phone && (
-            <a
-              href={`tel:${person.phone}`}
-              onClick={e => e.stopPropagation()}
-              style={{
-                width: 34, height: 34, borderRadius: 10, flexShrink: 0,
-                backgroundColor: `${GREEN}12`, border: `1px solid ${GREEN}30`,
-                display: "flex", alignItems: "center", justifyContent: "center",
-              }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81a19.79 19.79 0 01-3.07-8.64A2 2 0 012 .95h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 8.85a16 16 0 006.29 6.29l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/>
-              </svg>
-            </a>
-          )}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={`rgba(255,255,255,${TEXT_OPACITY.disabled})`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="9 18 15 12 9 6"/>
-          </svg>
-        </div>
+          {!compact && <span style={{ fontSize: 13, color: "rgba(255,255,255,0.5)", flexShrink: 0 }}>{formatTimeAgo(person.lastSeen)}</span>}
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M9 18l6-6-6-6" /></svg>
+        </span>
       </button>
 
       {showDetail && (
@@ -344,57 +312,73 @@ export default function PeopleClient({
   canEstimate?: boolean
 }) {
   const [search, setSearch] = useState("")
+  const [sort, setSort] = useState<"recent" | "az">("recent")
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
-    if (!q) return people
-    return people.filter(p =>
+    const list = !q ? people : people.filter(p =>
       p.name?.toLowerCase().includes(q) ||
       p.phone?.includes(q) ||
       p.email?.toLowerCase().includes(q)
     )
-  }, [people, search])
+    if (sort === "recent") return list
+    return [...list].sort((a, b) => (a.name || "~").localeCompare(b.name || "~", undefined, { sensitivity: "base" }))
+  }, [people, search, sort])
+
+  const groups = useMemo(() => {
+    if (sort !== "az") return []
+    const out: { letter: string; people: PersonRecord[] }[] = []
+    for (const p of filtered) {
+      const first = (p.name || "#").trim().charAt(0).toUpperCase()
+      const letter = /[A-Z]/.test(first) ? first : "#"
+      const last = out[out.length - 1]
+      if (last && last.letter === letter) last.people.push(p)
+      else out.push({ letter, people: [p] })
+    }
+    return out
+  }, [filtered, sort])
 
   return (
-    <main style={{ padding: "0 24px 32px" }}>
-      <TabPageHeader bleed={24} title={tabLabel} />
-      <div style={{ height: 16 }} />
+    <main style={{ padding: "0 20px 32px" }}>
+      <TabPageHeader bleed={20} gutter={20} title={tabLabel} />
+      <div style={{ margin: "0 -20px" }}>
 
-      {/* Search */}
       {people.length > 0 && (
-        <div style={{ position: "relative", marginBottom: 20 }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-            style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
-            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
-          <input
-            type="search"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder={`Search ${tabLabel.toLowerCase()}…`}
-            style={{
-              width: "100%", boxSizing: "border-box",
-              padding: "13px 40px 13px 40px",
-              borderRadius: 14,
-              backgroundColor: "rgba(255,255,255,0.05)",
-              border: "1px solid rgba(255,255,255,0.08)",
-              color: "white", fontSize: 15, outline: "none",
-            }}
-          />
-          {search && (
-            <button onClick={() => setSearch("")}
-              style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", padding: 4, color: "rgba(255,255,255,0.35)", display: "flex", alignItems: "center" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-              </svg>
-            </button>
-          )}
+        <div style={{ padding: "16px 20px 0", display: "flex", flexDirection: "column", gap: 12, marginBottom: 8 }}>
+          <div style={{ position: "relative" }}>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="2.4" strokeLinecap="round"
+              style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
+              <circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>
+            </svg>
+            <input
+              type="search"
+              aria-label={`Search ${tabLabel.toLowerCase()}`}
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder={`Search ${people.length} ${people.length === 1 ? tabLabelSingular.toLowerCase() : tabLabel.toLowerCase()}`}
+              style={{ width: "100%", boxSizing: "border-box", height: 44, padding: "0 40px 0 42px", borderRadius: 12, backgroundColor: "#161A18", border: "none", color: "white", fontSize: 16, outline: "none", fontFamily: "inherit" }}
+            />
+            {search && (
+              <button onClick={() => setSearch("")} aria-label="Clear search"
+                style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", padding: 6, color: "rgba(255,255,255,0.45)", display: "flex", alignItems: "center" }}>
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+            )}
+          </div>
+          <div role="tablist" aria-label="Sort" style={{ display: "flex", backgroundColor: "#161A18", borderRadius: 10, padding: 3 }}>
+            {(["recent", "az"] as const).map(k => (
+              <button key={k} role="tab" aria-selected={sort === k} onClick={() => setSort(k)}
+                style={{ flex: 1, height: 32, border: "none", borderRadius: 8, backgroundColor: sort === k ? "#2A302D" : "transparent", color: sort === k ? "white" : "rgba(255,255,255,0.6)", fontSize: 14, fontWeight: sort === k ? 650 : 600, fontFamily: "inherit", cursor: "pointer" }}>
+                {k === "recent" ? "Recent" : "A–Z"}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
       {/* List */}
       {people.length === 0 ? (
-        <div style={{ textAlign: "center", paddingTop: 80 }}>
+        <div style={{ textAlign: "center", padding: "80px 20px 0" }}>
           <div style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.05)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
@@ -416,24 +400,33 @@ export default function PeopleClient({
           )}
         </div>
       ) : filtered.length === 0 ? (
-        <div style={{ textAlign: "center", paddingTop: 60 }}>
+        <div style={{ textAlign: "center", padding: "60px 20px 0" }}>
           <p style={{ margin: 0, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})`, ...TYPE.subhead }}>
             No {tabLabel.toLowerCase()} match &ldquo;{search}&rdquo;
           </p>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {filtered.map(person => (
-            <PersonCard
-              key={person.key}
-              person={person}
-              industry={industry}
-              companyName={companyName}
-              canEstimate={canEstimate}
-            />
-          ))}
-        </div>
+        sort === "az" ? (
+          <div>
+            {groups.map(g => (
+              <div key={g.letter}>
+                <p style={{ margin: 0, padding: "10px 20px 4px", fontSize: 13, fontWeight: 700, color: GREEN }}>{g.letter}</p>
+                {g.people.map(person => (
+                  <PersonCard key={person.key} person={person} industry={industry} companyName={companyName} canEstimate={canEstimate} compact />
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div>
+            {filtered.map(person => (
+              <PersonCard key={person.key} person={person} industry={industry} companyName={companyName} canEstimate={canEstimate} />
+            ))}
+          </div>
+        )
       )}
+
+      </div>
 
       <style>{`
         @keyframes sheetUp    { from { transform: translateY(100%); } to { transform: translateY(0); } }
