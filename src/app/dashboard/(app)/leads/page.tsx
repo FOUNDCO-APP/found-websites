@@ -22,7 +22,39 @@ type LeadRow = {
   temperature: string | null
   status: string | null
   created_at: string | null
+  service?: string | null
   partial_answers: Record<string, unknown> | null
+}
+
+// What the customer filled in on the form, in the owner's words. Order matters.
+const REQUEST_DETAIL_FIELDS: { key: string; label: string }[] = [
+  { key: "project_type", label: "Project" },
+  { key: "job_address", label: "Job address" },
+  { key: "property_address", label: "Property address" },
+  { key: "budget", label: "Budget" },
+  { key: "timeline", label: "Timeline" },
+  { key: "booking_date_display", label: "Date" },
+  { key: "date", label: "Date" },
+  { key: "time", label: "Time" },
+  { key: "booking_time", label: "Time" },
+  { key: "party_size", label: "Party size" },
+  { key: "description", label: "Details" },
+]
+
+function requestDetails(lead: LeadRow) {
+  const answers = lead.partial_answers ?? {}
+  const rows: { label: string; value: string }[] = []
+  const service = (typeof lead.service === "string" && lead.service.trim()) || (typeof answers.service === "string" && answers.service.trim()) || ""
+  if (service) rows.push({ label: "Service", value: service })
+  const seen = new Set<string>()
+  for (const field of REQUEST_DETAIL_FIELDS) {
+    const raw = answers[field.key]
+    const value = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : ""
+    if (!value || seen.has(field.label)) continue
+    seen.add(field.label)
+    rows.push({ label: field.label, value })
+  }
+  return rows
 }
 
 
@@ -87,8 +119,12 @@ function sourceLabel(source: string | null | undefined): string | null {
     manual:         "Added manually",
     online_ordering: "Online ordering",
     shopping_cart:  "Shopping cart",
+    estimate_form:  "Estimate form",
+    contact_form:   "Contact form",
+    reservation_form: "Reservation form",
+    job_page:       "Shared job page",
   }
-  return map[source.toLowerCase()] ?? source
+  return map[source.toLowerCase()] ?? source.replace(/_/g, " ")
 }
 
 type DateBucket = "today" | "yesterday" | "this_week" | "older"
@@ -191,6 +227,17 @@ function LeadsPageInner() {
       router.replace("/leads")
     }
   }, [searchParams, router])
+
+  // A new-lead alert opens /leads?lead=<id>: show that request right away.
+  // The remembered list may not have it yet; wait for the fresh copy.
+  const openLeadId = searchParams.get("lead")
+  useEffect(() => {
+    if (!openLeadId) return
+    const match = leads.find(l => l.id === openLeadId)
+    if (!match) return
+    setSelectedLead(match)
+    router.replace("/leads")
+  }, [openLeadId, leads, router])
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   // The list last filled in from loaded data, and whether a load succeeded.
@@ -1299,13 +1346,16 @@ function LeadDetailSheet({ lead, intentLabel, industry, companyName, onClose, on
             )}
 
             <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 28 }}>
+              {!onlineOrder && requestDetails(lead).map(row => (
+                <DetailRow key={row.label} label={row.label} value={row.value} />
+              ))}
               {lead.phone && <DetailRow label="Phone" value={lead.phone} />}
               {lead.email && <DetailRow label="Email" value={lead.email} />}
               {lead.created_at && (
                 <DetailRow label="Received" value={new Date(lead.created_at).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} />
               )}
               {lead.source && (
-                <DetailRow label="Source" value={lead.source === "manual" ? "Added manually" : lead.source === "website" ? "Website form" : lead.source} />
+                <DetailRow label="Source" value={sourceLabel(lead.source) ?? lead.source} />
               )}
               {lead.message && (
                 <div>
