@@ -94,29 +94,7 @@ const STATUS_LABELS: Record<string, string> = {
   accepted: "Accepted", declined: "Declined", expired: "Expired",
 }
 
-const closeButtonStyle: React.CSSProperties = {
-  width: 38,
-  height: 38,
-  borderRadius: 19,
-  border: "1px solid rgba(255,255,255,0.075)",
-  backgroundColor: "rgba(255,255,255,0.028)",
-  color: "rgba(255,255,255,0.58)",
-  cursor: "pointer",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  flexShrink: 0,
-}
 
-function CloseIconButton({ onClick, label = "Close" }: { onClick: () => void; label?: string }) {
-  return (
-    <button type="button" onClick={onClick} aria-label={label} style={closeButtonStyle}>
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M18 6L6 18M6 6l12 12" />
-      </svg>
-    </button>
-  )
-}
 function BackBar({ title, subtitle, onBack }: { title: string; subtitle?: string | null; onBack: () => void }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "44px minmax(0, 1fr) 44px", alignItems: "center", gap: 4 }}>
@@ -1294,9 +1272,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   onDelete: () => void
   onSync: (fresh: Estimate) => void
 }) {
-  const [mode, setMode] = useState<"view" | "edit" | "confirm_delete" | "send_options">(() => (
-    estimate.estimate_line_items?.length ? "view" : "edit"
-  ))
+  const [mode, setMode] = useState<"view" | "edit" | "confirm_delete" | "send_options">("view")
   const initialItems = estimate.estimate_line_items ?? []
   const [editItems, setEditItems] = useState<LineItem[]>(() => initialItems.map(i => ({ ...i })))
   const [editTax, setEditTax] = useState(() => Number(estimate.tax_rate) || 0)
@@ -1311,12 +1287,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   const [sending, setSending] = useState<"email" | "payment_link" | null>(null)
   const [sendError, setSendError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  const [addingItem, setAddingItem] = useState(!(estimate.estimate_line_items?.length))
-  const [newDesc, setNewDesc] = useState("")
-  const [newQty, setNewQty] = useState("1")
-  const [newUnit, setNewUnit] = useState("")
-  const [newPrice, setNewPrice] = useState("")
-  const [newCat, setNewCat] = useState("labor")
+  const [addWorkOpen, setAddWorkOpen] = useState(false)
   const [fullEstimate, setFullEstimate] = useState<Estimate | null>(null)
   const hasFetched = useRef(false)
   const editSeededFor = useRef<string | null>(null)
@@ -1397,6 +1368,18 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   const displayTotal = displaySubtotal + displayTaxAmount
   const canSendEstimate = items.length > 0 && displayTotal > 0
   const link = shareUrl(estimate.id, companySlug, companyCustomDomain)
+  const totalText = fmt(displayTotal)
+  const totalDollars = totalText.includes(".") ? totalText.slice(0, totalText.lastIndexOf(".")) : totalText
+  const totalCents = totalText.includes(".") ? totalText.slice(totalText.lastIndexOf(".")) : ""
+  const depositPct = Number(est.deposit_pct) || 0
+  const canEditWork = est.status === "draft" || est.status === "sent" || est.status === "viewed" || est.status === "expired"
+  const heroNote = isPaidEstimate(est)
+    ? "Paid in full"
+    : paidAmount(est) > 0
+      ? `${fmt(balanceDue(est))} still due`
+      : canEditWork && companyStripeReady && depositPct > 0 && depositPct < 100 && displayTotal > 0
+        ? `${fmt(displayTotal * depositPct / 100)} deposit to start`
+        : null
 
   function seedEditFieldsFromEstimate(source: Estimate) {
     const sourceItems = source.estimate_line_items ?? []
@@ -1408,7 +1391,6 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
     setEditPhone(source.client_phone ?? "")
     setEditEmail(source.client_email ?? "")
     setEditAddress(normalizeAddressText(source.property_address))
-    setAddingItem(sourceItems.length === 0)
   }
 
   useEffect(() => {
@@ -1424,14 +1406,24 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
     setMode("edit")
   }
 
-  function addFromRateSheet(item: RateSheetItem) {
-    setEditItems(prev => [...prev, { ...item, quantity: 1 }])
+  function addEditItem(item: LineItem) {
+    setEditItems(prev => [...prev, item])
   }
 
-  function addManualItem() {
-    if (!newDesc.trim() || !newPrice) return
-    setEditItems(prev => [...prev, { description: newDesc.trim(), quantity: Number(newQty) || 1, unit: newUnit.trim(), unit_price: Number(newPrice) || 0, category: newCat }])
-    setNewDesc(""); setNewQty("1"); setNewUnit(""); setNewPrice(""); setAddingItem(false)
+  // Adding work from the estimate page saves right away.
+  async function addItemFromView(item: LineItem) {
+    setSaveError(null)
+    const nextItems = [...items, item]
+    const taxRate = Number(est.tax_rate) || 0
+    try {
+      await onUpdate({ line_items: nextItems, tax_rate: taxRate })
+      const subtotal = nextItems.reduce((sum, i) => sum + i.quantity * i.unit_price, 0)
+      const freshEstimate: Estimate = { ...est, estimate_line_items: nextItems, subtotal, tax_rate: taxRate, tax_amount: subtotal * taxRate, total: subtotal * (1 + taxRate) }
+      setFullEstimate(freshEstimate)
+      onSync(freshEstimate)
+    } catch {
+      setSaveError("Could not add that work. Try again.")
+    }
   }
 
   function removeEditItem(i: number) { setEditItems(prev => prev.filter((_, idx) => idx !== i)) }
@@ -1542,108 +1534,72 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
         overscrollBehavior: "contain",
         WebkitOverflowScrolling: "touch",
       } as React.CSSProperties}>
-        {/* Send options */}
+        {/* Review & send: what the customer sees, then how to send it */}
         {mode === "send_options" && (
-          <div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 22 }}>
-              <h2 style={{ margin: 0, color: "white", ...TYPE.title }}>Send Estimate</h2>
-              <CloseIconButton onClick={() => setMode("view")} />
+          <div style={{ paddingBottom: 8 }}>
+            <div style={{ margin: "-8px 0 14px" }}>
+              <BackBar title="Review" onBack={() => { setSendError(null); setMode("view") }} />
             </div>
 
-            <div style={{ marginBottom: 22, paddingBottom: 18, borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
+            <div style={{ backgroundColor: "#F6F7F6", color: "#111", borderRadius: 20, padding: 20 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ color: "white", fontSize: 16, fontWeight: 760, marginBottom: 4 }}>{est.client_name}</div>
-                  {normalizedEstimateAddress && <div style={{ color: "rgba(255,255,255,0.34)", fontSize: 13, lineHeight: 1.35 }}>{normalizedEstimateAddress}</div>}
+                  <div style={{ fontSize: 17, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{companyName}</div>
+                  <div style={{ fontSize: 12, color: "#666", marginTop: 2 }}>
+                    Estimate{est.estimate_number ? ` #${est.estimate_number}` : ""} · {new Date(est.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  </div>
                 </div>
-                <div style={{ color: SIGNAL_GREEN, fontSize: 18, fontWeight: 800, flexShrink: 0 }}>{fmt(displayTotal)}</div>
               </div>
-            </div>
-
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ color: "rgba(255,255,255,0.38)", fontSize: 13, fontWeight: 650, marginBottom: 8 }}>Send by</div>
-
-              <button
-                onClick={() => handleSendOption("email")}
-                disabled={!est.client_email || sending === "email"}
-                style={{
-                  width: "100%", padding: "15px 0", border: "none", borderBottom: "1px solid rgba(255,255,255,0.07)",
-                  backgroundColor: "transparent", cursor: est.client_email ? "pointer" : "default", opacity: est.client_email ? 1 : 0.38,
-                  display: "flex", alignItems: "center", gap: 12, textAlign: "left",
-                }}
-              >
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#0A84FF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
-                </svg>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ color: "white", fontSize: 15, fontWeight: 720 }}>{sending === "email" ? "Sending..." : "Email"}</div>
-                  <div style={{ color: "rgba(255,255,255,0.36)", fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{est.client_email ?? "No email on file"}</div>
+              <div style={{ fontSize: 13, color: "#666", marginTop: 16 }}>For {est.client_name}</div>
+              {est.title?.trim() && <div style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>{est.title}</div>}
+              <div style={{ borderTop: "1px solid #E3E5E3", margin: "14px 0 6px" }} />
+              {items.map((item, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13, padding: "5px 0" }}>
+                  <span style={{ color: "#333", minWidth: 0 }}>{item.description}</span>
+                  <span style={{ flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</span>
                 </div>
-                {est.client_email && sending !== "email" && (
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <polyline points="9 18 15 12 9 6"/>
-                  </svg>
-                )}
-              </button>
-
-              {sendError && (
-                <div style={{ marginTop: 10, padding: "10px 0", borderBottom: "1px solid rgba(255,69,58,0.14)" }}>
-                  <p style={{ margin: 0, color: "#FF453A", fontSize: 13, lineHeight: 1.5 }}>{sendError}</p>
+              ))}
+              <div style={{ borderTop: "1px solid #E3E5E3", margin: "6px 0" }} />
+              {displayTaxRate > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#666", padding: "3px 0" }}>
+                  <span>Tax {taxInputFromRate(displayTaxRate)}%</span><span>{fmt(displayTaxAmount)}</span>
                 </div>
               )}
-
-              <button
-                onClick={() => handleSendOption("sms")}
-                disabled={!est.client_phone}
-                style={{
-                  width: "100%", padding: "15px 0", border: "none", borderBottom: "1px solid rgba(255,255,255,0.07)",
-                  backgroundColor: "transparent", cursor: est.client_phone ? "pointer" : "default", opacity: est.client_phone ? 1 : 0.38,
-                  display: "flex", alignItems: "center", gap: 12, textAlign: "left",
-                }}
-              >
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                  <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-                </svg>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ color: "white", fontSize: 15, fontWeight: 720 }}>Text Message</div>
-                  <div style={{ color: "rgba(255,255,255,0.36)", fontSize: 13 }}>{est.client_phone ? formatPhoneDisplay(est.client_phone) : "No phone on file"}</div>
-                </div>
-                {est.client_phone && (
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <polyline points="9 18 15 12 9 6"/>
-                  </svg>
-                )}
-              </button>
-
-              <button
-                onClick={() => handleSendOption("link")}
-                style={{
-                  width: "100%", padding: "15px 0", border: "none", borderBottom: "1px solid rgba(255,255,255,0.07)",
-                  backgroundColor: "transparent", cursor: "pointer",
-                  display: "flex", alignItems: "center", gap: 12, textAlign: "left",
-                }}
-              >
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.48)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                  <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>
-                </svg>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ color: "white", fontSize: 15, fontWeight: 720 }}>{copied ? "Copied" : "Copy Link"}</div>
-                  <div style={{ color: "rgba(255,255,255,0.36)", fontSize: 13 }}>Share anywhere</div>
-                </div>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={copied ? SIGNAL_GREEN : "rgba(255,255,255,0.18)"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                  {copied ? <polyline points="20 6 9 17 4 12"/> : <polyline points="9 18 15 12 9 6"/>}
-                </svg>
-              </button>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 17, fontWeight: 800, paddingTop: 6 }}>
+                <span>Total</span><span>{fmt(displayTotal)}</span>
+              </div>
+            </div>
+            <div style={{ textAlign: "center", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 12 }}>
+              This is what {(est.client_name || "your customer").split(" ")[0]} sees.
             </div>
 
+            {sendError && (
+              <div style={{ marginTop: 14, padding: "11px 14px", borderRadius: 12, backgroundColor: "rgba(255,69,58,0.08)", border: "1px solid rgba(255,69,58,0.18)", color: "#FF453A", fontSize: 13, lineHeight: 1.45 }}>{sendError}</div>
+            )}
             {!companyStripeReady && (
-              <div style={{ marginBottom: 18, color: "rgba(255,255,255,0.34)", fontSize: 12, lineHeight: 1.45 }}>
+              <div style={{ marginTop: 14, color: "rgba(255,255,255,0.38)", fontSize: 12, lineHeight: 1.45, textAlign: "center" }}>
                 Online payments are off. Finish secure setup when you want clients to pay the moment they accept.
               </div>
             )}
-            <button onClick={() => setMode("view")} style={{ width: "100%", padding: "14px 0", borderRadius: 14, border: "none", backgroundColor: "transparent", color: "rgba(255,255,255,0.25)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
-              Cancel
-            </button>
+
+            <div style={{ position: "sticky", bottom: "calc(-36px - env(safe-area-inset-bottom, 0px))", margin: "18px -22px 0", padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)` }}>
+              <div style={{ display: "flex", gap: 10 }}>
+                <button onClick={() => handleSendOption("sms")} disabled={!est.client_phone} style={{ flex: 1, minHeight: 54, borderRadius: 16, border: "none", backgroundColor: "#141816", color: est.client_phone ? "white" : "rgba(255,255,255,0.3)", fontSize: 16, fontWeight: 700, cursor: est.client_phone ? "pointer" : "default" }}>
+                  Text it
+                </button>
+                <button onClick={() => handleSendOption("email")} disabled={!est.client_email || sending === "email"} style={{ flex: 1, minHeight: 54, borderRadius: 16, border: "none", backgroundColor: est.client_email ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: est.client_email ? FOUND_BLACK : "rgba(255,255,255,0.3)", fontSize: 16, fontWeight: 800, cursor: est.client_email ? "pointer" : "default" }}>
+                  {sending === "email" ? "Sending..." : "Email it"}
+                </button>
+              </div>
+              {(!est.client_phone || !est.client_email) && (
+                <div style={{ textAlign: "center", marginTop: 8, color: "rgba(255,255,255,0.4)", fontSize: 12 }}>
+                  {!est.client_phone && !est.client_email ? "Add a phone or email to the customer to send it." : !est.client_phone ? "No phone number on file." : "No email on file."}
+                </div>
+              )}
+              <button onClick={() => handleSendOption("link")} style={{ width: "100%", marginTop: 6, padding: "10px 0", border: "none", background: "none", color: SIGNAL_GREEN, fontSize: 14, fontWeight: 650, cursor: "pointer" }}>
+                {copied ? "Link copied" : "Copy link instead"}
+              </button>
+            </div>
           </div>
         )}
 
@@ -1669,76 +1625,81 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
         {/* View mode */}
         {mode === "view" && (
           <>
-            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, marginBottom: 20 }}>
-              <div style={{ minWidth: 0 }}>
-                <h2 style={{ margin: "0 0 4px", color: "white", ...TYPE.title }}>Review Estimate</h2>
-                {est.title?.trim() && (
-                  <div style={{ margin: "0 0 8px", color: "rgba(255,255,255,0.5)", ...TYPE.subhead }}>{est.client_name}</div>
-                )}
-                <StatusBadge status={est.status} label={displayStatus.label} color={displayStatus.color} />
+            <div style={{ margin: "-8px 0 4px", display: "grid", gridTemplateColumns: "64px minmax(0, 1fr) 64px", alignItems: "center" }}>
+              <button type="button" onClick={onClose} aria-label="Back" style={{ width: 44, height: 44, display: "flex", alignItems: "center", background: "none", border: "none", color: SIGNAL_GREEN, cursor: "pointer", padding: 0, marginLeft: -10 }}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+              </button>
+              <h2 style={{ margin: 0, color: "white", fontSize: 17, fontWeight: 750, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                Estimate{est.estimate_number ? ` #${est.estimate_number}` : ""}
+              </h2>
+              <button type="button" onClick={startEdit} style={{ justifySelf: "end", height: 44, background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 17, fontWeight: 600, cursor: "pointer", padding: 0 }}>Edit</button>
+            </div>
+
+            {/* The number first */}
+            <div style={{ textAlign: "center", padding: "12px 0 22px" }}>
+              <StatusBadge status={est.status} label={displayStatus.label} color={displayStatus.color} />
+              {est.title?.trim() && (
+                <div style={{ color: "rgba(255,255,255,0.6)", fontSize: 15, marginTop: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{est.title}</div>
+              )}
+              <div style={{ color: "white", fontSize: 46, fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.1, marginTop: est.title?.trim() ? 4 : 12 }}>
+                {totalDollars}<span style={{ fontSize: 26, color: "rgba(255,255,255,0.55)" }}>{totalCents}</span>
               </div>
-              <CloseIconButton onClick={onClose} label="Close estimate" />
+              {heroNote && <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, marginTop: 4 }}>{heroNote}</div>}
             </div>
 
-            {/* Details */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
-              {normalizedEstimateAddress && (
-                <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginTop: 2, flexShrink: 0 }}>
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/>
-                  </svg>
-                  <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 14 }}>{normalizedEstimateAddress}</span>
-                </div>
-              )}
-              {est.client_phone && (
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.1 1.22 2 2 0 012.11 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.09a16 16 0 006 6z"/>
-                  </svg>
-                  <a href={`tel:${est.client_phone}`} style={{ color: SIGNAL_GREEN, fontSize: 14, textDecoration: "none" }}>{formatPhoneDisplay(est.client_phone)}</a>
-                </div>
-              )}
-              {est.client_email && (
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
-                  </svg>
-                  <a href={`mailto:${est.client_email}`} style={{ color: SIGNAL_GREEN, fontSize: 14, textDecoration: "none" }}>{est.client_email}</a>
+            {/* Customer */}
+            <div style={cardStyle}>
+              <button type="button" onClick={() => { startEdit(); setEditingCustomer(true) }} style={{ ...rowButtonStyle }}>
+                <span style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#22302A", color: SIGNAL_GREEN, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700, flexShrink: 0 }}>
+                  {initialsOf(est.client_name)}
+                </span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", color: "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{est.client_name || "Add customer"}</span>
+                  {(normalizedEstimateAddress || est.client_phone || est.client_email) && (
+                    <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {normalizedEstimateAddress || (est.client_phone ? formatPhoneDisplay(est.client_phone) : est.client_email)}
+                    </span>
+                  )}
+                </span>
+                <Chevron />
+              </button>
+              {(est.client_phone || est.client_email) && (
+                <div style={{ display: "flex", gap: 8, padding: "0 16px 14px 68px" }}>
+                  {est.client_phone && <a href={`tel:${est.client_phone}`} style={miniChipStyle}>Call</a>}
+                  {est.client_phone && <a href={`sms:${est.client_phone}`} style={miniChipStyle}>Text</a>}
+                  {est.client_email && <a href={`mailto:${est.client_email}`} style={miniChipStyle}>Email</a>}
                 </div>
               )}
             </div>
 
-            {/* Job link */}
-            <div style={{ marginBottom: 20 }}>
+            {/* Job */}
+            <div style={{ ...cardStyle, marginTop: 10 }}>
               {est.job_id ? (
-                <a href={`/photos?album=${est.job_id}`} style={{ textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 14px", borderRadius: 14, backgroundColor: `${SIGNAL_GREEN}14`, border: `1px solid ${SIGNAL_GREEN}40` }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 650, color: SIGNAL_GREEN }}>Linked to Job</div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: "white", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <a href={`/photos?album=${est.job_id}`} style={{ ...rowButtonStyle, textDecoration: "none" }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13 }}>Job photos</span>
+                    <span style={{ display: "block", color: "white", fontSize: 16, fontWeight: 600, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {jobs.find(j => j.id === est.job_id)?.name ?? "View job photos"}
-                    </div>
-                  </div>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={SIGNAL_GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <polyline points="9 18 15 12 9 6"/>
-                  </svg>
+                    </span>
+                  </span>
+                  <Chevron />
                 </a>
               ) : (
                 <>
-                  <button onClick={() => setShowJobPicker(v => !v)} style={{ width: "100%", padding: "12px 14px", borderRadius: 14, border: "1.5px dashed rgba(255,255,255,0.18)", backgroundColor: "transparent", color: "rgba(255,255,255,0.55)", fontSize: 14, fontWeight: 700, cursor: "pointer", textAlign: "left" }}>
-                    + Attach to a Job
+                  <button type="button" onClick={() => setShowJobPicker(v => !v)} style={{ ...rowButtonStyle }}>
+                    <span style={{ flex: 1, color: SIGNAL_GREEN, fontSize: 16, fontWeight: 600 }}>Attach to a job</span>
+                    <Chevron />
                   </button>
                   {showJobPicker && (
-                    <div style={{ marginTop: 8, borderRadius: 14, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.03)", overflow: "hidden" }}>
-                      <button onClick={handleCreateAndAttachJob} disabled={attachingJob} style={{ width: "100%", textAlign: "left", padding: "12px 14px", background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,0.06)", color: SIGNAL_GREEN, fontSize: 14, fontWeight: 750, cursor: attachingJob ? "default" : "pointer" }}>
-                        {attachingJob ? "Working..." : `+ Create new Job for ${est.client_name}`}
+                    <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+                      <button onClick={handleCreateAndAttachJob} disabled={attachingJob} style={{ ...rowButtonStyle, color: SIGNAL_GREEN, fontSize: 15, fontWeight: 600 }}>
+                        {attachingJob ? "Working..." : `+ New job for ${est.client_name || "this customer"}`}
                       </button>
-                      {jobs.length === 0 ? (
-                        <div style={{ padding: "12px 14px", color: "rgba(255,255,255,0.35)", fontSize: 13 }}>No existing Jobs yet</div>
-                      ) : jobs.map(job => (
-                        <button key={job.id} onClick={() => attachJob(job.id)} disabled={attachingJob} style={{ width: "100%", textAlign: "left", padding: "12px 14px", background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,0.06)", cursor: attachingJob ? "default" : "pointer" }}>
-                          <div style={{ fontSize: 14, fontWeight: 700, color: "white" }}>{job.name}</div>
+                      {jobs.map(job => (
+                        <button key={job.id} onClick={() => attachJob(job.id)} disabled={attachingJob} style={{ ...rowButtonStyle, borderTop: "1px solid rgba(255,255,255,0.07)", display: "block" }}>
+                          <span style={{ display: "block", fontSize: 15, fontWeight: 600, color: "white" }}>{job.name}</span>
                           {job.customer_name && job.customer_name !== job.name && (
-                            <div style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 1 }}>{job.customer_name}</div>
+                            <span style={{ display: "block", fontSize: 13, color: "rgba(255,255,255,0.45)", marginTop: 2 }}>{job.customer_name}</span>
                           )}
                         </button>
                       ))}
@@ -1748,94 +1709,52 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
               )}
             </div>
 
-            {/* Work first */}
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                <span style={{ color: "rgba(255,255,255,0.46)", fontSize: 13, fontWeight: 650 }}>Work</span>
-                {items.length > 0 && <span style={{ color: "rgba(255,255,255,0.28)", fontSize: 12, fontWeight: 650 }}>{items.length} {items.length === 1 ? "item" : "items"}</span>}
-              </div>
-
-              {items.length === 0 ? (
-                <div style={{ padding: 18, borderRadius: 20, border: `1px solid ${SIGNAL_GREEN}33`, background: `linear-gradient(180deg, ${SIGNAL_GREEN}12, rgba(255,255,255,0.025))` }}>
-                  <div style={{ color: "white", fontSize: 22, fontWeight: 850, lineHeight: 1.1, letterSpacing: "-0.02em", marginBottom: 8 }}>
-                    Add work before sending.
-                  </div>
-                  <p style={{ margin: "0 0 16px", color: "rgba(255,255,255,0.52)", fontSize: 15, lineHeight: 1.45 }}>
-                    Add one line item. Found totals it before you send.
-                  </p>
-                  <button onClick={startEdit} style={{ width: "100%", minHeight: 54, borderRadius: 16, border: "none", backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 15, fontWeight: 900, cursor: "pointer" }}>
-                    Add first work item
-                  </button>
-                </div>
-              ) : (
-                <div style={{ borderRadius: 18, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.025)", overflow: "hidden" }}>
-                  {items.map((item, i) => (
-                    <div key={i} style={{
-                      display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12,
-                      padding: "15px 16px",
-                      borderBottom: "1px solid rgba(255,255,255,0.055)",
-                    }}>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ color: "white", fontSize: 15, fontWeight: 750, marginBottom: 3 }}>{item.description}</div>
-                        <div style={{ color: "rgba(255,255,255,0.35)", fontSize: 12 }}>
-                          {item.quantity} {item.unit || "x"} {fmt(item.unit_price)}
-                          {item.category && <span style={{ marginLeft: 6, textTransform: "capitalize" }}>- {item.category}</span>}
-                        </div>
-                      </div>
-                      <div style={{ color: "white", fontSize: 16, fontWeight: 800, flexShrink: 0 }}>
-                        {fmt(item.quantity * item.unit_price)}
-                      </div>
-                    </div>
-                  ))}
-                  <button onClick={startEdit} style={{ width: "100%", minHeight: 50, padding: "0 16px", border: "none", backgroundColor: "rgba(255,255,255,0.02)", color: SIGNAL_GREEN, fontSize: 14, fontWeight: 850, cursor: "pointer", textAlign: "left" }}>
-                    Edit Work
-                  </button>
-                </div>
+            {/* Work */}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 4px 8px" }}>
+              <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600 }}>Work{items.length > 0 ? ` · ${items.length}` : ""}</span>
+              {canEditWork && (
+                <button type="button" onClick={() => setAddWorkOpen(true)} style={{ background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 15, fontWeight: 650, cursor: "pointer", padding: "4px 0" }}>+ Add</button>
               )}
             </div>
-
-            {/* Review total */}
-            <div style={{ marginBottom: 18, padding: "18px", borderRadius: 20, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.025)" }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "rgba(255,255,255,0.42)", fontSize: 13 }}>Subtotal</span>
-                  <span style={{ color: "rgba(255,255,255,0.62)", fontSize: 13, fontWeight: 650 }}>{fmt(displaySubtotal)}</span>
-                </div>
-                {displayTaxRate > 0 && (
-                  <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span style={{ color: "rgba(255,255,255,0.42)", fontSize: 13 }}>Tax ({(displayTaxRate * 100).toFixed(2)}%)</span>
-                    <span style={{ color: "rgba(255,255,255,0.62)", fontSize: 13, fontWeight: 650 }}>{fmt(displayTaxAmount)}</span>
+            {items.length === 0 ? (
+              <div style={{ ...cardStyle, padding: "22px 18px", textAlign: "center" }}>
+                <div style={{ color: "white", fontSize: 17, fontWeight: 700 }}>No work on this estimate yet</div>
+                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, marginTop: 4 }}>Add the work and Found adds up the total.</div>
+                <button type="button" onClick={() => setAddWorkOpen(true)} style={{ marginTop: 14, minHeight: 46, padding: "0 22px", borderRadius: 14, border: "none", backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 15, fontWeight: 800, cursor: "pointer" }}>Add work</button>
+              </div>
+            ) : (
+              <div style={cardStyle}>
+                {items.map((item, i) => (
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ color: "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</div>
+                      {lineMeta(item) && <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>{lineMeta(item)}</div>}
+                    </div>
+                    <div style={{ color: "white", fontSize: 16, fontWeight: 600, flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</div>
                   </div>
-                )}
-              </div>
-              <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-                <span style={{ color: "white", fontSize: 17, fontWeight: 850 }}>Total</span>
-                <span style={{ color: SIGNAL_GREEN, fontSize: 34, fontWeight: 850, letterSpacing: "-0.03em", lineHeight: 1 }}>{fmt(displayTotal)}</span>
-              </div>
-            </div>
-
-            {/* Actions */}
-            {(est.status === "draft" || est.status === "sent" || est.status === "viewed") && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 22 }}>
-                {/* Send for draft, Resend for sent/viewed */}
-                <button onClick={() => canSendEstimate && setMode("send_options")} disabled={!canSendEstimate} style={{
-                  width: "100%", padding: "15px 0", borderRadius: 14,
-                  border: !canSendEstimate ? "1px solid rgba(255,255,255,0.08)" : est.status === "draft" ? "none" : `1px solid ${SIGNAL_GREEN}33`,
-                  backgroundColor: !canSendEstimate ? "rgba(255,255,255,0.06)" : est.status === "draft" ? SIGNAL_GREEN : "rgba(48,209,88,0.12)",
-                  color: !canSendEstimate ? "rgba(255,255,255,0.28)" : est.status === "draft" ? FOUND_BLACK : SIGNAL_GREEN,
-                  fontSize: 15, fontWeight: 800, cursor: canSendEstimate ? "pointer" : "default",
-                  display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-                }}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
-                  </svg>
-                  {!canSendEstimate ? "Add work before sending" : est.status === "draft" ? "Send Estimate" : "Resend Estimate"}
-                </button>
+                ))}
               </div>
             )}
 
+            {/* Totals */}
+            {items.length > 0 && (
+              <div style={{ ...cardStyle, marginTop: 12 }}>
+                <div style={totalRowStyle}><span style={{ color: "rgba(255,255,255,0.6)" }}>Subtotal</span><span>{fmt(displaySubtotal)}</span></div>
+                {displayTaxRate > 0 && (
+                  <div style={{ ...totalRowStyle, borderTop: "1px solid rgba(255,255,255,0.07)" }}><span style={{ color: "rgba(255,255,255,0.6)" }}>Tax {taxInputFromRate(displayTaxRate)}%</span><span>{fmt(displayTaxAmount)}</span></div>
+                )}
+                {paidAmount(est) > 0 && (
+                  <div style={{ ...totalRowStyle, borderTop: "1px solid rgba(255,255,255,0.07)" }}><span style={{ color: "rgba(255,255,255,0.6)" }}>Paid so far</span><span style={{ color: SIGNAL_GREEN }}>{fmt(paidAmount(est))}</span></div>
+                )}
+              </div>
+            )}
+
+            {saveError && (
+              <div style={{ marginTop: 12, padding: "11px 14px", borderRadius: 12, backgroundColor: "rgba(255,69,58,0.08)", border: "1px solid rgba(255,69,58,0.18)", color: "#FF453A", fontSize: 13 }}>{saveError}</div>
+            )}
+
             {est.status === "accepted" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 22 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, margin: "22px 0" }}>
                 <div style={{ padding: "2px 0 4px" }}>
                   <div style={{ color: displayStatus.color, fontSize: 14, fontWeight: 780, marginBottom: 5 }}>{displayStatus.label}</div>
                   <div style={{ color: "rgba(255,255,255,0.42)", fontSize: 13, lineHeight: 1.45 }}>
@@ -1908,118 +1827,255 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
             <div style={{ marginTop: 26, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.05)", textAlign: "center" }}>
               <button onClick={() => setMode("confirm_delete")} style={{ border: "none", backgroundColor: "transparent", color: "rgba(255,69,58,0.54)", fontSize: 13, fontWeight: 700, cursor: "pointer", padding: "6px 10px" }}>Delete estimate</button>
             </div>
+
+            {(est.status === "draft" || est.status === "sent" || est.status === "viewed") && (
+              <div style={{ position: "sticky", bottom: "calc(-36px - env(safe-area-inset-bottom, 0px))", margin: "18px -22px 0", padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)`, zIndex: 2 }}>
+                <button onClick={() => canSendEstimate && setMode("send_options")} disabled={!canSendEstimate} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: canSendEstimate ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: canSendEstimate ? FOUND_BLACK : "rgba(255,255,255,0.3)", fontSize: 17, fontWeight: 800, cursor: canSendEstimate ? "pointer" : "default" }}>
+                  {!canSendEstimate ? "Add work before sending" : est.status === "draft" ? "Review & send" : "Review & resend"}
+                </button>
+              </div>
+            )}
           </>
         )}
 
         {/* Edit mode */}
         {mode === "edit" && (
           <>
-            <div style={{ margin: "-8px 0 18px" }}>
-              <BackBar title="Estimate" subtitle={editName.trim() || null} onBack={() => returnToJob ? onClose() : setMode("view")} />
+            <div style={{ margin: "-8px 0 14px", display: "grid", gridTemplateColumns: "72px minmax(0, 1fr) 72px", alignItems: "center" }}>
+              <button type="button" onClick={() => returnToJob ? onClose() : setMode("view")} style={{ height: 44, background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 17, fontWeight: 600, cursor: "pointer", padding: 0, textAlign: "left" }}>Cancel</button>
+              <h2 style={{ margin: 0, color: "white", fontSize: 17, fontWeight: 750, textAlign: "center" }}>Edit estimate</h2>
+              <span aria-hidden="true" />
             </div>
 
-            <div style={{ marginBottom: 20 }}>
-              <p style={{ ...labelStyle }}>Customer</p>
-              {!editingCustomer && editName.trim() ? (
-                <button type="button" onClick={() => setEditingCustomer(true)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 16px", borderRadius: 16, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.04)", textAlign: "left", cursor: "pointer" }}>
-                  <span style={{ minWidth: 0 }}>
-                    <span style={{ display: "block", color: "white", fontSize: 16, fontWeight: 750, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{editName}</span>
+            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600, padding: "0 4px 8px" }}>Customer</div>
+            {!editingCustomer && editName.trim() ? (
+              <div style={cardStyle}>
+                <button type="button" onClick={() => setEditingCustomer(true)} style={rowButtonStyle}>
+                  <span style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#22302A", color: SIGNAL_GREEN, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700, flexShrink: 0 }}>{initialsOf(editName)}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", color: "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{editName}</span>
                     {(editAddress || editPhone || editEmail) && (
-                      <span style={{ display: "block", color: "rgba(255,255,255,0.42)", fontSize: 13, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{editAddress || editPhone || editEmail}</span>
+                      <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{editAddress || (editPhone ? formatPhoneDisplay(editPhone) : editEmail)}</span>
                     )}
                   </span>
-                  <span style={{ color: SIGNAL_GREEN, fontSize: 14, fontWeight: 750, flexShrink: 0 }}>Edit</span>
+                  <span style={{ color: SIGNAL_GREEN, fontSize: 15, fontWeight: 600, flexShrink: 0 }}>Edit</span>
                 </button>
-              ) : (
+              </div>
+            ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <input value={editName} onChange={e => setEditName(e.target.value)} placeholder="Full name *" style={inputStyle} />
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                   <input value={editPhone} onChange={e => setEditPhone(e.target.value)} type="tel" placeholder="Phone" style={inputStyle} />
                   <input value={editEmail} onChange={e => setEditEmail(e.target.value)} type="email" placeholder="Email" style={inputStyle} />
                 </div>
-                <PlacesInput value={editAddress} onChange={setEditAddress} locationBias={locationBias} placeholder="Property / Job address" style={inputStyle} />
+                <PlacesInput value={editAddress} onChange={setEditAddress} locationBias={locationBias} placeholder="Job address" style={inputStyle} />
               </div>
-              )}
-            </div>
+            )}
 
-            <div style={{ marginBottom: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                <p style={{ ...labelStyle, margin: 0 }}>Work</p>
-                <button onClick={() => setAddingItem(v => !v)} style={{ padding: "8px 13px", borderRadius: 100, border: `1px solid ${SIGNAL_GREEN}55`, backgroundColor: `${SIGNAL_GREEN}14`, color: SIGNAL_GREEN, fontSize: 13, fontWeight: 820, cursor: "pointer" }}>+ Add work</button>
-              </div>
-              {rateSheet.length > 0 && (
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-                  {rateSheet.map((item, i) => (
-                    <button key={i} onClick={() => addFromRateSheet(item)} style={{ padding: "5px 10px", borderRadius: 100, border: "1px solid rgba(255,255,255,0.12)", backgroundColor: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.6)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
-                      + {item.description}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {addingItem && (
-                <div style={{ borderRadius: 16, border: `1px solid ${SIGNAL_GREEN}33`, padding: 14, marginBottom: 10, backgroundColor: `${SIGNAL_GREEN}08` }}>
-                  <input value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder="What work are you doing? *" style={{ ...inputStyle, marginBottom: 8 }} />
-                  <div style={{ display: "grid", gridTemplateColumns: "80px 1fr 100px", gap: 8, marginBottom: 8 }}>
-                    <input value={newQty} onChange={e => setNewQty(e.target.value)} type="number" placeholder="Qty" style={inputStyle} />
-                    <select value={newUnit} onChange={e => setNewUnit(e.target.value)} style={{ ...inputStyle, appearance: "none" }}>{UNIT_OPTIONS.map(opt => <option key={opt.value} value={opt.value} style={{ color: "#111" }}>{opt.label}</option>)}</select>
-                    <input value={newPrice} onChange={e => setNewPrice(e.target.value)} type="number" placeholder="Price" style={inputStyle} />
-                  </div>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button onClick={() => { setAddingItem(false); setNewDesc(""); setNewQty("1"); setNewUnit(""); setNewPrice("") }} style={{ flex: 1, padding: "9px 0", borderRadius: 12, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "transparent", color: "rgba(255,255,255,0.35)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-                    <button onClick={addManualItem} disabled={!newDesc.trim() || !newPrice} style={{ flex: 2, padding: "9px 0", borderRadius: 12, border: "none", backgroundColor: newDesc.trim() && newPrice ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: newDesc.trim() && newPrice ? FOUND_BLACK : "rgba(255,255,255,0.2)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>Add work item</button>
-                  </div>
-                </div>
-              )}
-              {!addingItem && editItems.length === 0 && (
-                <button onClick={() => setAddingItem(true)} style={{ width: "100%", padding: "18px 16px", borderRadius: 18, border: `1px solid ${SIGNAL_GREEN}33`, background: `linear-gradient(180deg, ${SIGNAL_GREEN}10, rgba(255,255,255,0.025))`, color: "white", textAlign: "left", cursor: "pointer", marginBottom: 10 }}>
-                  <div style={{ fontSize: 18, fontWeight: 850, marginBottom: 5 }}>Add the first work item</div>
-                  <div style={{ color: "rgba(255,255,255,0.48)", fontSize: 13, lineHeight: 1.4 }}>Example: room addition framing, HVAC repair, delivery, labor, materials.</div>
-                </button>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 4px 8px" }}>
+              <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600 }}>Work{editItems.length > 0 ? ` · ${editItems.length}` : ""}</span>
+              <button type="button" onClick={() => setAddWorkOpen(true)} style={{ background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 15, fontWeight: 650, cursor: "pointer", padding: "4px 0" }}>+ Add</button>
+            </div>
+            <div style={cardStyle}>
+              {editItems.length === 0 && (
+                <button type="button" onClick={() => setAddWorkOpen(true)} style={{ ...rowButtonStyle, color: SIGNAL_GREEN, fontSize: 16, fontWeight: 600 }}>Add the first work item</button>
               )}
               {editItems.map((item, i) => (
-                <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.04)", marginBottom: 4 }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ color: "white", fontSize: 14, fontWeight: 600 }}>{item.description}</div>
-                    <div style={{ color: "rgba(255,255,255,0.35)", fontSize: 12 }}>{item.quantity} {item.unit || "x"} {fmt(item.unit_price)}</div>
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 12px 12px 16px", borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ color: "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</div>
+                    {lineMeta(item) && <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>{lineMeta(item)}</div>}
                   </div>
-                  <div style={{ color: "white", fontSize: 14, fontWeight: 700 }}>{fmt(item.quantity * item.unit_price)}</div>
-                  <button onClick={() => removeEditItem(i)} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.25)", cursor: "pointer", fontSize: 18, lineHeight: 1 }}>x</button>
+                  <div style={{ color: "white", fontSize: 16, fontWeight: 600, flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</div>
+                  <button type="button" onClick={() => removeEditItem(i)} aria-label={`Remove ${item.description}`} style={{ width: 36, height: 36, borderRadius: 18, border: "none", backgroundColor: "rgba(255,69,58,0.12)", color: "#FF6B61", fontSize: 20, lineHeight: 1, cursor: "pointer", flexShrink: 0 }}>−</button>
                 </div>
               ))}
             </div>
 
-            {/* Tax */}
-            <div style={{ marginBottom: 20, padding: "14px 16px", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, fontWeight: 600 }}>Tax rate</span>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <input type="text" inputMode="decimal" value={editTaxInput} onChange={e => handleEditTaxInput(e.target.value)} placeholder="8.7" style={{ ...inputStyle, width: 86, padding: "8px 12px", textAlign: "right" }} />
-                  <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 14 }}>%</span>
-                </div>
+            <div style={{ ...cardStyle, marginTop: 12 }}>
+              <div style={{ ...totalRowStyle, alignItems: "center" }}>
+                <span style={{ color: "rgba(255,255,255,0.6)" }}>Tax</span>
+                <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <input type="text" inputMode="decimal" value={editTaxInput} onChange={e => handleEditTaxInput(e.target.value)} placeholder="0" aria-label="Tax rate percent" style={{ width: 70, padding: "6px 10px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.06)", color: "white", fontSize: 16, textAlign: "right", outline: "none" }} />
+                  <span style={{ color: "rgba(255,255,255,0.5)" }}>%</span>
+                </span>
               </div>
-              {editSubtotal > 0 && (
-                <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span style={{ color: "white", fontSize: 16, fontWeight: 700 }}>Total</span>
-                    <span style={{ color: SIGNAL_GREEN, fontSize: 20, fontWeight: 700 }}>{fmt(editTotal)}</span>
-                  </div>
-                </div>
-              )}
+              <div style={{ ...totalRowStyle, borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+                <span style={{ color: "white", fontWeight: 700 }}>Total</span>
+                <span style={{ color: "white", fontWeight: 800, fontSize: 18 }}>{fmt(editTotal)}</span>
+              </div>
             </div>
 
             {saveError && (
-              <div style={{ marginBottom: 12, padding: "11px 14px", borderRadius: 12, backgroundColor: "rgba(255,69,58,0.08)", border: "1px solid rgba(255,69,58,0.18)", color: "#FF453A", fontSize: 13 }}>{saveError}</div>
+              <div style={{ marginTop: 12, padding: "11px 14px", borderRadius: 12, backgroundColor: "rgba(255,69,58,0.08)", border: "1px solid rgba(255,69,58,0.18)", color: "#FF453A", fontSize: 13 }}>{saveError}</div>
             )}
-            <div style={{ position: "sticky", bottom: "calc(-36px - env(safe-area-inset-bottom, 0px))", margin: "0 -22px", padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)` }}>
-              <button onClick={handleSaveEdit} disabled={saving || !editName.trim()} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: editName.trim() ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: editName.trim() ? FOUND_BLACK : "rgba(255,255,255,0.2)", fontSize: 16, fontWeight: 850, cursor: editName.trim() ? "pointer" : "default" }}>
-                {saving ? "Saving..." : "Review & send"}
+            <div style={{ position: "sticky", bottom: "calc(-36px - env(safe-area-inset-bottom, 0px))", margin: "18px -22px 0", padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)` }}>
+              <button onClick={handleSaveEdit} disabled={saving || !editName.trim()} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: editName.trim() ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: editName.trim() ? FOUND_BLACK : "rgba(255,255,255,0.3)", fontSize: 17, fontWeight: 800, cursor: editName.trim() ? "pointer" : "default" }}>
+                {saving ? "Saving..." : "Save"}
               </button>
-              <div style={{ textAlign: "center", marginTop: 8, color: "rgba(255,255,255,0.36)", fontSize: 13 }}>You can check everything before it goes out.</div>
             </div>
           </>
         )}
       </div>
+      {addWorkOpen && (
+        <AddWorkPage
+          rateSheet={rateSheet}
+          onClose={() => setAddWorkOpen(false)}
+          onAdd={item => mode === "edit" ? addEditItem(item) : addItemFromView(item)}
+        />
+      )}
     </>
+  )
+}
+
+const cardStyle: React.CSSProperties = { backgroundColor: "#141816", borderRadius: 16, overflow: "hidden" }
+const rowButtonStyle: React.CSSProperties = { width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", border: "none", background: "none", textAlign: "left", cursor: "pointer", color: "white", boxSizing: "border-box" }
+const totalRowStyle: React.CSSProperties = { display: "flex", justifyContent: "space-between", gap: 12, padding: "13px 16px", fontSize: 15, color: "white" }
+const miniChipStyle: React.CSSProperties = { padding: "6px 12px", borderRadius: 999, backgroundColor: "rgba(50,208,116,0.12)", color: SIGNAL_GREEN, fontSize: 13, fontWeight: 650, textDecoration: "none" }
+
+function Chevron() {
+  return (
+    <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true"><polyline points="1.5 1.5 7.5 7.5 1.5 13.5" /></svg>
+  )
+}
+
+function initialsOf(name: string | null | undefined) {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return "?"
+  return ((parts[0][0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] ?? "" : "")).toUpperCase()
+}
+
+function capitalize(value: string) {
+  return value ? value[0].toUpperCase() + value.slice(1) : value
+}
+
+function lineMeta(item: LineItem) {
+  const parts: string[] = []
+  if (item.category) parts.push(capitalize(item.category))
+  if (Number(item.quantity) !== 1) parts.push(`${item.quantity}${item.unit ? ` ${item.unit}` : ""} × ${fmt(item.unit_price)}`)
+  return parts.join(" · ")
+}
+
+const WORK_KINDS = [
+  { value: "labor", label: "Labor" },
+  { value: "materials", label: "Materials" },
+  { value: "equipment", label: "Equipment" },
+]
+
+// Adding one line of work is its own full page (no slide-ups).
+function AddWorkPage({ rateSheet, onAdd, onClose }: {
+  rateSheet: RateSheetItem[]
+  onAdd: (item: LineItem) => Promise<void> | void
+  onClose: () => void
+}) {
+  const [desc, setDesc] = useState("")
+  const [qty, setQty] = useState(1)
+  const [qtyInput, setQtyInput] = useState("1")
+  const [unit, setUnit] = useState("")
+  const [price, setPrice] = useState("")
+  const [kind, setKind] = useState("labor")
+  const [saving, setSaving] = useState(false)
+  const priceNumber = Number(price.replace(/[$,]/g, "")) || 0
+  const ready = desc.trim().length > 0 && priceNumber > 0 && qty > 0
+
+  function setQuantity(next: number) {
+    const value = Math.max(1, Math.round(next * 100) / 100)
+    setQty(value)
+    setQtyInput(String(value))
+  }
+
+  function pick(item: RateSheetItem) {
+    setDesc(item.description)
+    setUnit(item.unit ?? "")
+    setPrice(String(item.unit_price ?? ""))
+    if (item.category) setKind(item.category.toLowerCase())
+  }
+
+  async function add() {
+    if (!ready || saving) return
+    setSaving(true)
+    try {
+      await onAdd({ description: desc.trim(), quantity: qty, unit, unit_price: priceNumber, category: kind })
+      onClose()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const chip = (active: boolean): React.CSSProperties => ({ padding: "8px 13px", borderRadius: 999, border: "none", backgroundColor: active ? "rgba(50,208,116,0.16)" : "#141816", color: active ? SIGNAL_GREEN : "rgba(255,255,255,0.75)", fontSize: 14, fontWeight: 600, cursor: "pointer" })
+  const stepper: React.CSSProperties = { width: 34, height: 34, borderRadius: 17, border: "none", backgroundColor: "#22302A", color: SIGNAL_GREEN, fontSize: 20, lineHeight: 1, cursor: "pointer" }
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Add work" style={{ position: "fixed", inset: 0, zIndex: 90, backgroundColor: FOUND_BLACK, overflowY: "auto", overscrollBehavior: "contain", padding: "calc(env(safe-area-inset-top, 0px) + 6px) 22px calc(env(safe-area-inset-bottom, 0px) + 120px)" } as React.CSSProperties}>
+      <div style={{ display: "grid", gridTemplateColumns: "72px minmax(0, 1fr) 72px", alignItems: "center" }}>
+        <button type="button" onClick={onClose} style={{ height: 44, background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 17, fontWeight: 600, cursor: "pointer", padding: 0, textAlign: "left" }}>Cancel</button>
+        <h2 style={{ margin: 0, color: "white", fontSize: 17, fontWeight: 750, textAlign: "center" }}>Add work</h2>
+        <span aria-hidden="true" />
+      </div>
+
+      <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600, padding: "18px 4px 8px" }}>What&apos;s the work?</div>
+      <input
+        autoFocus
+        value={desc}
+        onChange={e => setDesc(e.target.value)}
+        placeholder="e.g. Install ceiling speakers"
+        style={{ width: "100%", boxSizing: "border-box", padding: "16px", borderRadius: 16, border: "none", backgroundColor: "#141816", color: "white", fontSize: 18, fontWeight: 600, outline: "none" }}
+      />
+      {rateSheet.length > 0 && (
+        <>
+          <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600, padding: "16px 4px 8px" }}>From my services</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {rateSheet.map((item, i) => (
+              <button key={i} type="button" onClick={() => pick(item)} style={chip(desc === item.description)}>{item.description}</button>
+            ))}
+          </div>
+        </>
+      )}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", paddingTop: 14 }}>
+        {WORK_KINDS.map(k => (
+          <button key={k.value} type="button" onClick={() => setKind(k.value)} style={chip(kind === k.value)}>{k.label}</button>
+        ))}
+      </div>
+
+      <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600, padding: "22px 4px 8px" }}>Price</div>
+      <div style={cardStyle}>
+        <div style={{ ...totalRowStyle, alignItems: "center", fontSize: 16 }}>
+          <span style={{ color: "rgba(255,255,255,0.6)" }}>Quantity</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <button type="button" aria-label="Less" onClick={() => setQuantity(qty - 1)} style={stepper}>−</button>
+            <input
+              type="text" inputMode="decimal" value={qtyInput} aria-label="Quantity"
+              onChange={e => { setQtyInput(e.target.value); const n = Number(e.target.value); if (Number.isFinite(n) && n > 0) setQty(n) }}
+              onBlur={() => setQtyInput(String(qty))}
+              style={{ width: 48, background: "none", border: "none", color: "white", fontSize: 17, fontWeight: 700, textAlign: "center", outline: "none" }}
+            />
+            <button type="button" aria-label="More" onClick={() => setQuantity(qty + 1)} style={stepper}>+</button>
+          </span>
+        </div>
+        <div style={{ ...totalRowStyle, alignItems: "center", fontSize: 16, borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+          <span style={{ color: "rgba(255,255,255,0.6)" }}>Unit</span>
+          <select value={unit} onChange={e => setUnit(e.target.value)} aria-label="Unit" style={{ background: "none", border: "none", color: "white", fontSize: 16, textAlign: "right", outline: "none", appearance: "none", cursor: "pointer" }}>
+            {UNIT_OPTIONS.map(opt => <option key={opt.value} value={opt.value} style={{ color: "#111" }}>{opt.label}</option>)}
+          </select>
+        </div>
+        <div style={{ ...totalRowStyle, alignItems: "center", fontSize: 16, borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+          <span style={{ color: "rgba(255,255,255,0.6)" }}>Price{unit ? ` per ${unit}` : " each"}</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 2 }}>
+            <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 17 }}>$</span>
+            <input type="text" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} placeholder="0.00" aria-label="Price" style={{ width: 110, background: "none", border: "none", color: "white", fontSize: 17, fontWeight: 600, textAlign: "right", outline: "none" }} />
+          </span>
+        </div>
+      </div>
+
+      <div style={{ textAlign: "center", marginTop: 26, color: "rgba(255,255,255,0.5)", fontSize: 14 }}>Line total</div>
+      <div style={{ textAlign: "center", color: "white", fontSize: 34, fontWeight: 800, letterSpacing: "-0.03em" }}>{fmt(qty * priceNumber)}</div>
+
+      <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)` }}>
+        <button type="button" onClick={add} disabled={!ready || saving} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: ready ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: ready ? FOUND_BLACK : "rgba(255,255,255,0.3)", fontSize: 17, fontWeight: 800, cursor: ready ? "pointer" : "default" }}>
+          {saving ? "Adding..." : "Add to estimate"}
+        </button>
+      </div>
+    </div>
   )
 }
 
