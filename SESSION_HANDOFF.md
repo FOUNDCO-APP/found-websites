@@ -1,4 +1,15 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 15 — Photo delete fixed and delete screens redesigned (approved by Shawn)
+
+- Shawn: test photos on the reviewer business said "still used on Home" but weren't; the delete pop-up and select bar looked dated.
+- Cause: `website_config.hero_images` keeps every photo ever set as the Home photo, but the site only shows the first. The delete check read the whole list. Now only the live Home photo (hero_image_url, hero_video_url, first of hero_images) blocks a delete, and a deleted photo is removed from that hidden history (`src/lib/deletePhotoPlacement.ts`, new test in `tests/independent-header-controls.mjs`, 38 pass).
+- Redesign from the approved mockups (fourth row of https://claude.ai/artifact/J5wjP8Ruawo17CWuGwB4zi), `photos/page.tsx`:
+  1. Select mode: Cancel, "2 Selected" and Select all in the top bar (album pages get the same top bar); a slim bottom bar with download on the left, count in the middle, trash on the right.
+  2. Delete pop-up: previews of the photos instead of the emoji, "Delete 2 photos?", "This can't be undone.", solid red Delete button, Cancel. Same pop-up for a single photo.
+  3. When a photo really is on the site: a pop-up saying where ("This photo is on your Home page") with "Change Home photo" (or "Remove from Gallery" when it's only in the Gallery); if others in the batch were deleted, it says so. Replaces the "0 of 2 deleted. 2 still selected..." message.
+- Website only, no app build. Not viewed on an iPhone.
+- Shawn's test: on the reviewer account, Select the Nissan and dashboard photos, tap the trash, Delete 2 Photos: both go away. Then try deleting the current Home photo: the "on your Home page" pop-up appears.
+
 ## December 15 — Apple review prep, Batch 2: older screens brought up to the new design (approved by Shawn)
 
 - Shawn asked whether the older screens are used: yes (196 contacts, 34 estimates, 6 email campaigns, 3 bookings, 1 location across test businesses), so they were updated, not removed. Mockups approved: https://claude.ai/artifact/J5wjP8Ruawo17CWuGwB4zi (third row).

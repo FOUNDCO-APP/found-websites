@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] Photo delete: old Home photos delete again; new select bar and delete pop-ups (Dec 15). Shawn to check on iPhone.
 - [x] Apple review prep Batch 1: privacy/terms/support rewritten, plan prices and claims fixed, in-app upgrade offers hidden, Get paid via Safari, delete/cancel confirms (Dec 15).
 - [x] Apple review prep Batch 2: Contacts, Schedule, Email customers, Home lead card, My Services, Locations, sentence-case labels (Dec 15). Shawn to check on iPhone.
 - [ ] Remaining slide-ups: dock camera picker, photo annotation, two in Edit My Site, card-update form, Safari hand-off sheet.
