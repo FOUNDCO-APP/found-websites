@@ -78,6 +78,7 @@ type JobEstimate = {
 
 type View = "all" | "website" | "albums"
 type PhotoFilter = "all" | "favorites" | "unused"
+type BlockedDelete = { photos: Photo[]; uses: string[]; deletedCount: number }
 type PhotoNotice = { text: string; tone: "gallery" | "favorite" | "page" | "delete"; persistent?: boolean }
 function dateGroupLabel(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
@@ -373,6 +374,7 @@ function PhotosPageInner() {
   const [shareAlbum, setShareAlbum] = useState<Album | null>(null)
   const [deleteConfirmPhoto, setDeleteConfirmPhoto] = useState<Photo | null>(null)
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false)
+  const [blockedDelete, setBlockedDelete] = useState<BlockedDelete | null>(null)
   const [deletingSelected, setDeletingSelected] = useState(false)
   const [selectMode, setSelectMode] = useState(false)
   // FoundCo iPhone app: Apple's own photo grid (approved Dec 14). Website/PWA keep the web grid.
@@ -714,7 +716,9 @@ function PhotosPageInner() {
   async function remove(photo: Photo) {
     const { failedIds, errors } = await deletePhotosConfirmed([photo.id])
     if (failedIds.length) {
-      showPhotoNotice({ text: photoDeleteErrorText(errors), tone: "delete", persistent: true })
+      const uses = Array.from(new Set(errors.flatMap(error => error.uses)))
+      if (uses.length) setBlockedDelete({ photos: [photo], uses, deletedCount: 0 })
+      else showPhotoNotice({ text: photoDeleteErrorText(errors), tone: "delete", persistent: true })
       return
     }
     removedPhotoIds.current.add(photo.id)
@@ -862,6 +866,10 @@ function PhotosPageInner() {
     setSelectedIds(new Set())
   }
 
+  function toggleSelectAll() {
+    setSelectedIds(allSelected ? new Set() : new Set(selectablePhotos.map(p => p.id)))
+  }
+
   async function downloadSelected() {
     if (selectedIds.size === 0 || downloadingZip) return
     setDownloadingZip(true)
@@ -900,7 +908,14 @@ function PhotosPageInner() {
       setPhotos(prev => prev.filter(p => !confirmed.has(p.id)))
       if (failedIds.length) {
         setSelectedIds(new Set(failedIds))
-        showPhotoNotice({ text: `${deletedIds.length} of ${ids.length} deleted. ${failedIds.length} still selected. ${photoDeleteErrorText(errors)}`, tone: "delete", persistent: true })
+        const uses = Array.from(new Set(errors.flatMap(error => error.uses)))
+        if (uses.length) {
+          const failed = new Set(failedIds)
+          setBlockedDelete({ photos: photos.filter(p => failed.has(p.id)), uses, deletedCount: deletedIds.length })
+        } else {
+          const done = deletedIds.length ? `${deletedIds.length} deleted. ` : ""
+          showPhotoNotice({ text: `${done}${photoDeleteErrorText(errors)}`, tone: "delete", persistent: true })
+        }
       } else {
         showPhotoNotice({ text: deletedIds.length === 1 ? "Photo deleted" : `${deletedIds.length} photos deleted`, tone: "delete" })
         exitSelectMode()
@@ -1154,6 +1169,10 @@ function PhotosPageInner() {
     view === "website" ? filteredGallery : []
 
   const lightroomPhotos = lightroomSource === "album" ? albumPhotos : currentPhotos
+  const selectablePhotos = activeAlbum ? albumPhotos : currentPhotos
+  const allSelected = selectablePhotos.length > 0 && selectablePhotos.every(p => selectedIds.has(p.id))
+  const selectTitle = selectedIds.size === 0 ? "Select photos" : `${selectedIds.size} Selected`
+  const selectedPhotos = photos.filter(p => selectedIds.has(p.id))
 
   const activeAllTabLabel = photoFilter === "favorites" ? "Favorites" : photoFilter === "unused" ? "Not on site" : "All Photos"
   const activeAllTabCount = photoFilter === "favorites" ? favorites.length : photoFilter === "unused" ? unused.length : allPhotos.length
@@ -1250,7 +1269,7 @@ function PhotosPageInner() {
   }, [viewerItemsKey])
 
   // The photo steps aside while one of the page's own full-screen pages is open over it.
-  const viewerCovered = Boolean(viewerIds && (placingPhoto || deleteConfirmPhoto || notePhoto || movePhoto))
+  const viewerCovered = Boolean(viewerIds && (placingPhoto || deleteConfirmPhoto || blockedDelete || notePhoto || movePhoto))
   useEffect(() => {
     if (viewerIds) void suspendNativeViewer(viewerCovered).catch(() => {})
   }, [viewerCovered, viewerIds])
@@ -1284,8 +1303,11 @@ function PhotosPageInner() {
           dock, title, Select and camera; tabs lock right under it. */}
       {activeAlbum ? null : (
         <TabPageHeader
-          title={workerSurface ? albumLabel.plural : "Photos"}
-          actions={<>
+          title={selectMode ? selectTitle : workerSurface ? albumLabel.plural : "Photos"}
+          leading={selectMode ? <SelectBarButton onClick={exitSelectMode}>Cancel</SelectBarButton> : undefined}
+          actions={selectMode ? (
+            <SelectBarButton onClick={toggleSelectAll}>{allSelected ? "Deselect all" : "Select all"}</SelectBarButton>
+          ) : (<>
             {!workerSurface && !selectMode && photos.length > 0 && (
               <button onClick={() => setSelectMode(true)} style={{
                 padding: "8px 14px", borderRadius: 100,
@@ -1307,7 +1329,7 @@ function PhotosPageInner() {
                 <CameraGlyph size={17} color={FOUND_BLACK} strokeWidth={2.5} />
               )}
             </button>
-          </>}
+          </>)}
         >
           {!workerSurface ? (<>
             <div style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "stretch", gap: 10, width: "100%" }}>
@@ -1633,30 +1655,23 @@ function PhotosPageInner() {
       {/* Delete confirm - friendly, not a system warning, since this is the
           one irreversible action available straight from the thumbnail. */}
       {deleteConfirmPhoto && (
-        <>
-          <div onClick={() => setDeleteConfirmPhoto(null)} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.72)", zIndex: 150, backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}/>
-          <div style={{ position: "fixed", left: 20, right: 20, top: "50%", transform: "translateY(-50%)", zIndex: 151, borderRadius: 24, backgroundColor: "#161616", border: "1px solid rgba(255,255,255,0.1)", padding: "26px 22px", boxShadow: "0 24px 70px rgba(0,0,0,0.5)" }}>
-            <div style={{ fontSize: 30, marginBottom: 10 }}>🗑️</div>
-            <p style={{ margin: "0 0 8px", fontSize: 19, fontWeight: 800, color: "white", lineHeight: 1.3 }}>Delete this one?</p>
-            <p style={{ margin: "0 0 22px", fontSize: 15, lineHeight: 1.5, color: "rgba(255,255,255,0.72)" }}>
-              Photos used on your site must be removed or replaced there first. Other copies are kept.
-            </p>
-            <div style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
-              <button
-                onClick={() => { remove(deleteConfirmPhoto); setDeleteConfirmPhoto(null) }}
-                style={{ padding: "15px 0", borderRadius: 14, border: "none", backgroundColor: "rgba(255,70,70,0.16)", color: "#FF6B6B", fontSize: 15, fontWeight: 900, cursor: "pointer" }}
-              >
-                Yes, delete it
-              </button>
-              <button
-                onClick={() => setDeleteConfirmPhoto(null)}
-                style={{ padding: "15px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.14)", backgroundColor: "transparent", color: "rgba(255,255,255,0.75)", fontSize: 15, fontWeight: 800, cursor: "pointer" }}
-              >
-                Keep it
-              </button>
-            </div>
-          </div>
-        </>
+        <DeletePhotosDialog
+          photos={[deleteConfirmPhoto]}
+          onConfirm={() => { remove(deleteConfirmPhoto); setDeleteConfirmPhoto(null) }}
+          onCancel={() => setDeleteConfirmPhoto(null)}
+        />
+      )}
+
+      {blockedDelete && (
+        <PhotoInUseDialog
+          blocked={blockedDelete}
+          onGalleryRemove={async () => {
+            const items = blockedDelete.photos
+            setBlockedDelete(null)
+            for (const photo of items) if (photo.in_gallery || (photo.for_website && !photo.website_section)) await toggleGallery(photo)
+          }}
+          onClose={() => setBlockedDelete(null)}
+        />
       )}
 
       {/* Upgrade sheet */}
@@ -1717,102 +1732,200 @@ function PhotosPageInner() {
         />
       )}
 
-      {/* Select mode - pick specific photos to download, not just all of them */}
-      {selectMode && !workerSurface && (
-        <div style={{
-          position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 75,
-          padding: "16px 24px max(env(safe-area-inset-bottom, 0px), 22px)",
-          background: "linear-gradient(to top, rgba(8,10,9,0.97) 0%, rgba(8,10,9,0.94) 70%, rgba(8,10,9,0.86) 100%)",
-          backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
+      {/* Select mode: album pages have their own bar, so they get a top select bar here. */}
+      {selectMode && !workerSurface && activeAlbum && (
+        <div className="found-glass" style={{
+          position: "fixed", top: 0, left: 0, right: 0, zIndex: 76,
+          padding: "calc(env(safe-area-inset-top, 0px) + 4px) 10px 4px",
+          display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", minHeight: 52,
+          borderBottom: "1px solid rgba(255,255,255,0.08)",
         }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-            <button onClick={exitSelectMode} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", ...TYPE.body, cursor: "pointer", padding: 0 }}>
-              Cancel
-            </button>
-            <span style={{ ...TYPE.footnote, fontWeight: 700, color: "rgba(255,255,255,0.55)" }}>
-              {selectedIds.size === 0 ? "Tap photos to select" : `${selectedIds.size} selected`}
-            </span>
-            <div style={{ width: 46 }} aria-hidden="true" />
-          </div>
-          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "center", gap: 56 }}>
-            <button
-              onClick={() => setShowBulkDeleteConfirm(true)}
-              disabled={selectedIds.size === 0}
-              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 9, background: "none", border: "none", cursor: selectedIds.size === 0 ? "default" : "pointer", padding: 0 }}
-            >
-              <div style={{
-                width: 60, height: 60, borderRadius: "50%",
-                backgroundColor: selectedIds.size === 0 ? "rgba(255,255,255,0.06)" : "rgba(255,70,70,0.14)",
-                border: `2px solid ${selectedIds.size === 0 ? "rgba(255,255,255,0.1)" : "rgba(255,70,70,0.3)"}`,
-                display: "flex", alignItems: "center", justifyContent: "center",
-              }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={selectedIds.size === 0 ? "rgba(255,255,255,0.25)" : "rgba(255,100,100,0.9)"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
-                </svg>
-              </div>
-              <span style={{ fontSize: "0.75rem", fontWeight: 700, color: selectedIds.size === 0 ? "rgba(255,255,255,0.3)" : "rgba(255,100,100,0.85)" }}>Delete</span>
-            </button>
-            <button
-              onClick={downloadSelected}
-              disabled={selectedIds.size === 0 || downloadingZip}
-              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 9, background: "none", border: "none", cursor: selectedIds.size === 0 ? "default" : "pointer", padding: 0 }}
-            >
-              <div style={{
-                width: 60, height: 60, borderRadius: "50%",
-                backgroundColor: selectedIds.size === 0 ? "rgba(255,255,255,0.06)" : `${SIGNAL_GREEN}18`,
-                border: `2px solid ${selectedIds.size === 0 ? "rgba(255,255,255,0.1)" : `${SIGNAL_GREEN}44`}`,
-                display: "flex", alignItems: "center", justifyContent: "center",
-              }}>
-                {downloadingZip ? (
-                  <div style={{ width: 18, height: 18, borderRadius: "50%", border: `2px solid ${SIGNAL_GREEN}35`, borderTopColor: SIGNAL_GREEN, animation: "spin 0.7s linear infinite" }} />
-                ) : (
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={selectedIds.size === 0 ? "rgba(255,255,255,0.25)" : SIGNAL_GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-                  </svg>
-                )}
-              </div>
-              <span style={{ fontSize: "0.75rem", fontWeight: 700, color: selectedIds.size === 0 ? "rgba(255,255,255,0.3)" : SIGNAL_GREEN }}>
-                {downloadingZip ? "Zipping..." : "Download"}
-              </span>
-            </button>
+          <div><SelectBarButton onClick={exitSelectMode}>Cancel</SelectBarButton></div>
+          <div style={{ fontSize: 17, fontWeight: 700, color: "white" }}>{selectTitle}</div>
+          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            <SelectBarButton onClick={toggleSelectAll}>{allSelected ? "Deselect all" : "Select all"}</SelectBarButton>
           </div>
         </div>
       )}
 
-      {/* Bulk delete confirm - same friendly, non-system-warning tone as the
-          single-photo delete, scaled to the selected count. */}
+      {/* Select toolbar (approved Dec 15): slim iPhone Photos-style bar, save on the left, trash on the right. */}
+      {selectMode && !workerSurface && (
+        <div className="found-glass" style={{
+          position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 75,
+          padding: "10px 20px max(env(safe-area-inset-bottom, 0px), 14px)",
+          borderTop: "1px solid rgba(255,255,255,0.08)",
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+        }}>
+          <button
+            onClick={downloadSelected}
+            disabled={selectedIds.size === 0 || downloadingZip}
+            aria-label="Download selected photos"
+            style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", padding: 0, cursor: selectedIds.size === 0 ? "default" : "pointer", color: selectedIds.size === 0 ? "rgba(255,255,255,0.25)" : SIGNAL_GREEN }}
+          >
+            {downloadingZip ? <Spinner size={20} color={SIGNAL_GREEN} /> : (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3v12M7 10l5 5 5-5M5 15v4a2 2 0 002 2h10a2 2 0 002-2v-4"/>
+              </svg>
+            )}
+          </button>
+          <span style={{ fontSize: 15, fontWeight: 600, color: "rgba(255,255,255,0.75)" }}>
+            {downloadingZip ? "Getting photos ready..." : selectedIds.size === 0 ? "Tap photos to select" : `${selectedIds.size} photo${selectedIds.size !== 1 ? "s" : ""} selected`}
+          </span>
+          <button
+            onClick={() => setShowBulkDeleteConfirm(true)}
+            disabled={selectedIds.size === 0}
+            aria-label="Delete selected photos"
+            style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", padding: 0, cursor: selectedIds.size === 0 ? "default" : "pointer", color: selectedIds.size === 0 ? "rgba(255,255,255,0.25)" : "#FF6B61" }}
+          >
+            <TrashGlyph />
+          </button>
+        </div>
+      )}
+
       {showBulkDeleteConfirm && (
-        <>
-          <div onClick={() => !deletingSelected && setShowBulkDeleteConfirm(false)} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.72)", zIndex: 150, backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}/>
-          <div style={{ position: "fixed", left: 20, right: 20, top: "50%", transform: "translateY(-50%)", zIndex: 151, borderRadius: 24, backgroundColor: "#161616", border: "1px solid rgba(255,255,255,0.1)", padding: "26px 22px", boxShadow: "0 24px 70px rgba(0,0,0,0.5)" }}>
-            <div style={{ fontSize: 30, marginBottom: 10 }}>🗑️</div>
-            <p style={{ margin: "0 0 8px", fontSize: 19, fontWeight: 800, color: "white", lineHeight: 1.3 }}>
-              Delete {selectedIds.size} photo{selectedIds.size !== 1 ? "s" : ""}?
-            </p>
-            <p style={{ margin: "0 0 22px", fontSize: 15, lineHeight: 1.5, color: "rgba(255,255,255,0.72)" }}>
-              Photos used on your site must be removed or replaced there first. Other copies are kept.
-            </p>
-            <div style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
-              <button
-                onClick={deleteSelected}
-                disabled={deletingSelected}
-                style={{ padding: "15px 0", borderRadius: 14, border: "none", backgroundColor: "rgba(255,70,70,0.16)", color: "#FF6B6B", fontSize: 15, fontWeight: 900, cursor: deletingSelected ? "default" : "pointer" }}
-              >
-                {deletingSelected ? "Deleting..." : `Yes, delete ${selectedIds.size === 1 ? "it" : "them"}`}
-              </button>
-              <button
-                onClick={() => setShowBulkDeleteConfirm(false)}
-                disabled={deletingSelected}
-                style={{ padding: "15px 0", borderRadius: 14, border: "1px solid rgba(255,255,255,0.14)", backgroundColor: "transparent", color: "rgba(255,255,255,0.75)", fontSize: 15, fontWeight: 800, cursor: deletingSelected ? "default" : "pointer" }}
-              >
-                Keep them
-              </button>
-            </div>
-          </div>
-        </>
+        <DeletePhotosDialog
+          photos={selectedPhotos}
+          busy={deletingSelected}
+          onConfirm={deleteSelected}
+          onCancel={() => setShowBulkDeleteConfirm(false)}
+        />
       )}
     </main>
+  )
+}
+
+// Delete dialogs (approved Dec 15): centered Found pop-ups, photo previews instead of an emoji.
+function SelectBarButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} style={{ height: 44, padding: "0 8px", background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 17, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
+      {children}
+    </button>
+  )
+}
+
+function TrashGlyph({ size = 24 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/>
+    </svg>
+  )
+}
+
+function photoPreviewUrl(photo: Photo) {
+  if (isVideoMedia(photo.url)) return photo.poster_url || null
+  return photo.thumb_url || photo.url
+}
+
+function DialogThumbs({ photos, badge }: { photos: Photo[]; badge?: React.ReactNode }) {
+  const shown = photos.slice(0, 3)
+  const extra = photos.length - shown.length
+  const one = shown.length === 1
+  return (
+    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", marginBottom: 16, minHeight: one ? 76 : 68 }}>
+      {shown.map((photo, i) => {
+        const src = photoPreviewUrl(photo)
+        const tilt = one ? 0 : (i - (shown.length - 1) / 2) * 6
+        return (
+          <div key={photo.id} style={{
+            position: "relative", width: one ? 76 : 64, height: one ? 76 : 64, borderRadius: 14,
+            marginLeft: i === 0 ? 0 : -18, transform: `rotate(${tilt}deg)`,
+            border: "2px solid #161A18", backgroundColor: "#24292A", overflow: "visible",
+            boxShadow: "0 6px 18px rgba(0,0,0,0.35)",
+          }}>
+            {src && <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 12, display: "block" }} />}
+            {one && badge}
+          </div>
+        )
+      })}
+      {extra > 0 && <span style={{ marginLeft: 10, fontSize: 15, fontWeight: 700, color: "rgba(255,255,255,0.6)" }}>+{extra}</span>}
+    </div>
+  )
+}
+
+function FoundDialog({ onDismiss, children }: { onDismiss: () => void; children: React.ReactNode }) {
+  return (
+    <>
+      <div onClick={onDismiss} style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.6)", zIndex: 150, backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}/>
+      <div role="dialog" aria-modal="true" style={{
+        position: "fixed", left: 24, right: 24, top: "50%", transform: "translateY(-50%)", zIndex: 151,
+        maxWidth: 400, margin: "0 auto", borderRadius: 22, backgroundColor: "#161A18",
+        border: "1px solid rgba(255,255,255,0.08)", padding: "22px 20px 14px",
+        boxShadow: "0 24px 70px rgba(0,0,0,0.55)", textAlign: "center",
+      }}>
+        {children}
+      </div>
+    </>
+  )
+}
+
+const dialogTitleStyle: React.CSSProperties = { margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: "-0.3px", color: "white", lineHeight: 1.3 }
+const dialogBodyStyle: React.CSSProperties = { margin: "6px 0 0", fontSize: 15, lineHeight: 1.45, color: "rgba(255,255,255,0.65)" }
+const dialogSecondaryStyle: React.CSSProperties = { width: "100%", height: 46, marginTop: 4, borderRadius: 14, border: "none", background: "none", color: "rgba(255,255,255,0.8)", fontSize: 17, fontWeight: 600, cursor: "pointer" }
+function dialogPrimaryStyle(color: string, text: string, busy = false): React.CSSProperties {
+  return { width: "100%", height: 50, marginTop: 20, borderRadius: 14, border: "none", backgroundColor: color, color: text, fontSize: 17, fontWeight: 700, cursor: busy ? "default" : "pointer", opacity: busy ? 0.7 : 1, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }
+}
+
+function DeletePhotosDialog({ photos, busy = false, onConfirm, onCancel }: {
+  photos: Photo[]; busy?: boolean; onConfirm: () => void; onCancel: () => void
+}) {
+  const count = photos.length
+  const videos = photos.length > 0 && photos.every(p => isVideoMedia(p.url))
+  const noun = count === 1 ? (videos ? "video" : "photo") : (videos ? "videos" : "photos")
+  return (
+    <FoundDialog onDismiss={() => !busy && onCancel()}>
+      <DialogThumbs photos={photos} />
+      <p style={dialogTitleStyle}>{count === 1 ? `Delete this ${noun}?` : `Delete ${count} ${noun}?`}</p>
+      <p style={dialogBodyStyle}>{count === 1 ? "It'll be removed from Found." : "They'll be removed from Found."} This can't be undone.</p>
+      <button type="button" onClick={onConfirm} disabled={busy} style={dialogPrimaryStyle("#FF453A", "#fff", busy)}>
+        {busy ? "Deleting..." : count === 1 ? `Delete ${noun === "video" ? "Video" : "Photo"}` : `Delete ${count} ${noun === "videos" ? "Videos" : "Photos"}`}
+      </button>
+      <button type="button" onClick={onCancel} disabled={busy} style={dialogSecondaryStyle}>Cancel</button>
+    </FoundDialog>
+  )
+}
+
+const USE_PLACE: Record<string, string> = {
+  Home: "Home page", About: "About page", Services: "Services page", Contact: "Contact page",
+  Gallery: "Gallery", "Gallery header": "Gallery page", "Special or news": "Special or news",
+  Products: "Products page", Menu: "Menu page", Booking: "Booking page", Estimate: "Estimate page",
+  "Online ordering": "ordering page", "Home bottom and shared page backgrounds": "Home page",
+}
+
+function PhotoInUseDialog({ blocked, onGalleryRemove, onClose }: {
+  blocked: BlockedDelete; onGalleryRemove: () => void; onClose: () => void
+}) {
+  const places = Array.from(new Set(blocked.uses.map(use => USE_PLACE[use] ?? (use.startsWith("Gallery album") ? "a shared album" : use))))
+  const many = blocked.photos.length > 1
+  const subject = many ? `These ${blocked.photos.length} photos are` : "This photo is"
+  const title = places.length === 1 ? `${subject} on your ${places[0]}` : `${subject} on your site`
+  const galleryOnly = places.every(place => place === "Gallery")
+  const homeOnly = places.every(place => place === "Home page")
+  const where = places.length > 1 ? `It's used on: ${places.join(", ")}. ` : ""
+  const action = galleryOnly ? "Take it off the Gallery first, then you can delete it." : "Swap it out there first, then you can delete it."
+  const done = blocked.deletedCount > 0 ? ` ${blocked.deletedCount === 1 ? "The other photo was" : `The other ${blocked.deletedCount} were`} deleted.` : ""
+  const badge = (
+    <div style={{ position: "absolute", right: -7, bottom: -7, width: 28, height: 28, borderRadius: 14, backgroundColor: SIGNAL_GREEN, border: "3px solid #161A18", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={FOUND_BLACK} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {galleryOnly ? <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></> : <path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>}
+      </svg>
+    </div>
+  )
+  return (
+    <FoundDialog onDismiss={onClose}>
+      <DialogThumbs photos={blocked.photos} badge={badge} />
+      <p style={dialogTitleStyle}>{title}</p>
+      <p style={dialogBodyStyle}>{where}{action}{done}</p>
+      {galleryOnly ? (
+        <button type="button" onClick={onGalleryRemove} style={dialogPrimaryStyle(SIGNAL_GREEN, FOUND_BLACK)}>
+          Remove from Gallery
+        </button>
+      ) : (
+        <a href="/site" style={dialogPrimaryStyle(SIGNAL_GREEN, FOUND_BLACK)}>
+          {homeOnly ? "Change Home photo" : "Open Edit My Site"}
+        </a>
+      )}
+      <button type="button" onClick={onClose} style={dialogSecondaryStyle}>Not now</button>
+    </FoundDialog>
   )
 }
 
