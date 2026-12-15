@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { listenForOpenedAlerts, pushPermission, turnOnPushAlerts } from "@/lib/nativePush"
+import { listenForOpenedAlerts, pushPermission, pushTurnedOff, turnOnPushAlerts } from "@/lib/nativePush"
 
 // New-lead alerts in the FoundCo iPhone app (approved Dec 14).
 // - Already allowed: quietly re-saves this iPhone for the signed-in owner on each open.
@@ -40,6 +40,7 @@ export default function PushAlertsSetup({ enabled }: { enabled: boolean }) {
     void (async () => {
       const permission = await pushPermission()
       if (cancelled || !permission) return
+      if (pushTurnedOff()) return // switched off in Account > App settings
       if (permission === "granted") {
         void turnOnPushAlerts()
         return

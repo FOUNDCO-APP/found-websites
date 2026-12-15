@@ -1,4 +1,14 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 15 — App settings: Face ID and new lead alerts switches (approved by Shawn)
+
+- Shawn: is there a setting to turn Face ID and notifications on/off? There wasn't: each was asked once, and "Not now" left no way back.
+- Mockup approved: https://claude.ai/artifact/Rmy8VGviJ1T7hf8GwjhxSZ
+- Built (`account/AppSettings.tsx`, `nativePush.ts`, `PushAlertsSetup.tsx`, website only, no app build): Account page has an "App settings" section, only inside the FoundCo iPhone app (website/PWA unchanged), owners only.
+  1. Face ID sign-in switch: off forgets the saved login on this iPhone; on asks the password once (checked with the server), then saves it for Face ID. Touch ID phones say Touch ID.
+  2. New lead alerts switch: on asks the iPhone; off stops alerts on this iPhone (server stops sending to it) and the app no longer re-saves it on open. If the iPhone already said no, the switch is grayed out with steps to turn it on in iPhone Settings.
+- Not viewed on an iPhone.
+- Shawn's test: in the app, gear > Account > App settings: switch Face ID off, sign out (no Face ID), sign in, switch it on with your password. Switch alerts off, send a test request (no buzz), switch on (buzz).
+
 ## December 15 — Shared job link card shows photos upright
 
 - Shawn's test after the shared-link fix: the link opens and now shows a card, but the photo is sideways.

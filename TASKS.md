@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] App settings on Account: Face ID sign-in and new lead alerts switches (Dec 15).
 - [x] Estimate screen redesigned: total first, add work as its own page, review card (Dec 15). Shawn to check on iPhone.
 - [ ] Bring the New estimate builder up to the same design.
 - [ ] Photo viewer back arrow (native app) does nothing; swipe down works. Needs an app build to fix.
