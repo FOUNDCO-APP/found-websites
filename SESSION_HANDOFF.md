@@ -1,4 +1,12 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 15 — Shared job link card shows photos upright
+
+- Shawn's test after the shared-link fix: the link opens and now shows a card, but the photo is sideways.
+- Cause: iPhone photos are stored sideways with a "turn upright" tag (EXIF orientation 6 on Maria's first photo); the card maker ignored it.
+- Fixed (`src/app/[slug]/gallery/[album]/opengraph-image.tsx`): the card photo is turned upright and cropped to the card shape (sharp, same as the Photos-grid previews) before the card is drawn; if that fails it falls back to the original.
+- Checked on Maria's real photo: upright. Website only, no app build. Not viewed on an iPhone.
+- Shawn's test: text yourself the Bonus Room Theater link again as a new message (Messages remembers old cards per link; if it still shows sideways, add ?v=2 to the end of the link).
+
 ## December 15 — Shared job links open again, with a photo card (approved by Shawn)
 
 - Shawn (showing the app): sharing Bonus Room Theater with a customer sent a link with no picture card, and opening it said "We couldn't find this site".
