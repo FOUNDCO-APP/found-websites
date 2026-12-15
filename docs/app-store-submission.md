@@ -32,7 +32,7 @@ Demo business: "Audio Pro" at demo-audio.foundco.app. It is a separate test busi
 >
 > Account deletion: gear on Home > Account > "Delete my whole account" (or Business Info > Delete this business). Please don't complete deletion on the demo account.
 >
-> Plans are bought on our website. The app shows a button that opens foundco.app in Safari. This app is offered on the United States storefront.
+> The app does not sell anything. Plans and add-ons are bought and managed on our website, foundco.app; in the app, Plan & Billing only shows the current plan, card and receipts. This app is offered on the United States storefront only.
 
 ## 3. Store page
 
@@ -69,7 +69,7 @@ FoundCo works for contractors, home services, restaurants, salons, shops, photog
 
 ### Keywords (100 max)
 
-website,small business,leads,estimates,contractor,job photos,crm,quotes,booking,invoice
+website,small business,leads,estimates,contractor,job photos,quotes,booking,customers,schedule
 
 ### What's New
 
@@ -84,17 +84,21 @@ Data linked to the user, used for App Functionality (and Customer Support where 
 | Data | Collected | Why |
 |---|---|---|
 | Contact Info: Name, Email, Phone | Yes | Account, business profile, support |
+| Contact Info: Physical Address | Yes | Business address on the website; job addresses on requests |
 | User Content: Photos or Videos | Yes | Job photos and website photos |
 | User Content: Customer Support, Other User Content | Yes | Estimates, notes, business website text |
 | Identifiers: User ID | Yes | Account |
 | Identifiers: Device ID | Yes | Push notification token |
+| Usage Data: Product Interaction | Yes | Which dashboard features an owner uses, for support and product improvement |
 | Diagnostics: Crash Data, Performance Data | Yes, not linked | Error reporting (Sentry) |
 | Purchases | No in-app; web only | — |
 | Location | No (address is typed, not GPS) | — |
 
 Contact info of the business's own customers (requests) is stored for the business owner as "Other User Content".
 
-Check before submitting: if Sentry is set to attach the signed-in user, mark Diagnostics as "linked to the user".
+Sentry is not set to attach the signed-in user (checked Dec 15), so Diagnostics stays "not linked".
+
+Push (Review Notes item 3): the Apple push key is saved in Vercel and one iPhone is registered. Confirm a real alert buzzes on the TestFlight build before submitting; if it doesn't, remove item 3 from the Review Notes.
 
 ## 5. Screenshots (6.9" iPhone, 1320 x 2868)
 

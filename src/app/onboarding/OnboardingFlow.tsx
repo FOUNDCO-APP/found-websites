@@ -1111,7 +1111,7 @@ function PlanChoiceScreen({
       name: "Found Starter",
       eyebrow: "Done for you",
       headline: "Get online without building it yourself.",
-      bullets: ["Website built for you", "Leads sent to you", "New leads get an automatic reply from your business", "Update your site, photos, and social posts"],
+      bullets: ["Website built for you", "Leads sent to you", "New leads get an automatic reply from your business", "Update your site and photos from your phone"],
     },
     {
       key: "found_pro",

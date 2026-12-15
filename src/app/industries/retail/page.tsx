@@ -25,7 +25,7 @@ export default function RetailPage() {
         { label: "Hours, location, and contact — always current", desc: "Update your hours for holidays, new location details, or seasonal changes directly from Found. Customers always have the right information before they make the trip." },
         { label: "Inquiries and special orders, captured instantly", desc: "Customers looking for something specific or wanting to place a special order can contact you through your site. Every message comes to your phone immediately." },
         { label: "A professional presence when local shoppers search nearby", desc: "Found sites are built with your neighborhood, your product category, and your store name structured for local search — so shoppers looking for what you sell can find you." },
-        { label: "Turn product photos into social posts", desc: "Star a product photo in Found and it becomes a branded post draft you can share, download, or caption-copy from your phone." },
+        { label: "Product photos, everywhere at once", desc: "Snap a product photo and put it on your site in one tap, or share it straight from Found to Instagram or Messages." },
       ]}
       faqs={[
         { q: "How do I get a website for my retail store?", a: "Answer a few questions about your shop and products. Review your site, then activate when ready. Custom-domain setup can take longer." },

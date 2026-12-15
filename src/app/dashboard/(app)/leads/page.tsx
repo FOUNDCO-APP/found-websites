@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useLayoutEffect, Suspense } from "react"
+import { isFoundNativeApp } from "@/lib/nativeApp"
 import { loadTabJson, readTabCache, writeTabCache } from "@/lib/dashboard/tabDataCache"
 import { useSearchParams, useRouter } from "next/navigation"
 import { TYPE, TEXT_OPACITY, ICON, GREEN as SIGNAL_GREEN, BLACK as FOUND_BLACK, formIntentLabelFor, FormIntentLabel } from "@/lib/dashboard/typography"
@@ -199,6 +200,9 @@ function LeadsPageInner() {
   const [primaryIntent, setPrimaryIntent] = useState<string | null>(null)
   const [hasCalendar, setHasCalendar] = useState(false)
   const [showComparison, setShowComparison] = useState(false)
+  // Apple review: no upgrade offers inside the FoundCo app; plans live on the website.
+  const [inNativeApp, setInNativeApp] = useState(false)
+  useEffect(() => { setInNativeApp(isFoundNativeApp()) }, [])
   const [filterTemp, setFilterTemp] = useState<"all" | "hot" | "warm" | "cold">("all")
   const [showClosedSection, setShowClosedSection] = useState(false)
   const [showSpamSection, setShowSpamSection] = useState(false)
@@ -399,7 +403,7 @@ function LeadsPageInner() {
       {/* Upgrade prompt — celebrate the real leads first, then name the
           friction they're about to feel. Only for businesses taking
           reservation requests manually (no calendar add-on active). */}
-      {isReservationsView && isSchedulingIntent && !hasCalendar && workingLeads.length > 0 && (
+      {!inNativeApp && isReservationsView && isSchedulingIntent && !hasCalendar && workingLeads.length > 0 && (
         <div style={{
           marginBottom: 20, padding: "18px 20px", borderRadius: 18,
           background: `linear-gradient(135deg, ${SIGNAL_GREEN}18, rgba(255,255,255,0.03))`,

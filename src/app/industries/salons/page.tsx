@@ -23,7 +23,7 @@ export default function SalonsPage() {
         { label: "A gallery that shows your work", desc: "Finish a look and take a photo. The heart saves a private Favorite; it does not publish. Turn on Gallery to publish, or choose Use on Page for a page background." },
         { label: "Booking inquiries straight to you", desc: "Every contact form submission comes to you immediately with the client's name, number, and what they're looking for. No third-party booking app required to get started." },
         { label: "Your services and pricing, clearly presented", desc: "Found builds a clean services page with your cuts, colors, treatments, and pricing. Clients know exactly what to expect before they book." },
-        { label: "Turn finished looks into social posts", desc: "Star a photo in Found and it becomes branded square, portrait, and story post drafts. Post your best work without opening a separate editing app." },
+        { label: "Show off every finished look", desc: "Snap the look with the Found camera and put it in your Gallery in one tap. Share the photo straight from your phone to Instagram or Messages." },
         { label: "A professional presence when clients search nearby", desc: "Found sites are built with your neighborhood, your specialty, and your business name structured for local search — so your business is easy to find online." },
         { label: "Professional copy that builds trust instantly", desc: "Your website copy is written around what makes your salon worth choosing — your experience, your style, your approach. Not generic salon copy. Yours." },
       ]}

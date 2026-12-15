@@ -49,7 +49,7 @@ export default function TermsPage() {
           Terms of Service
         </h1>
         <p className="text-sm font-medium text-white/40">
-          Last updated: June 21, 2026
+          Last updated: December 15, 2026
         </p>
         <p className="mt-6 text-base text-white/55 font-medium leading-8 max-w-2xl">
           These are the rules of the road for using Found. We wrote them in plain language because you are running a business, not a law firm. Please read them — they explain what we do, what you own, and what to expect.
@@ -91,7 +91,7 @@ export default function TermsPage() {
               By creating an account, starting a free trial, or paying for a Found subscription, you agree to these Terms and Conditions in full. If you do not agree, do not use the platform.
             </Body>
             <Body>
-              These Terms form a binding agreement between you (the business owner) and Found Co. LLC, a company operating at foundco.app ("Found," "we," "us," or "our"). "You" means the person or entity that owns the Found account.
+              These Terms form a binding agreement between you (the business owner) and Found Co Apps LLC, an Arizona company operating foundco.app, the Found dashboard at my.foundco.app, and the FoundCo iPhone app ("Found," "we," "us," or "our"). "You" means the person or entity that owns the Found account.
             </Body>
             <Body>
               We may update these Terms from time to time. When we do, we will update the "Last updated" date at the top of this page and, for material changes, send a notice to the email address on your account. Continuing to use Found after an update takes effect means you accept the revised Terms.
@@ -102,7 +102,7 @@ export default function TermsPage() {
           <div id="section-2">
             <SectionHeading number={2} title="Description of Service" />
             <Body>
-              Found is a subscription-based website platform for local small businesses. When you sign up, we build you a professional website — complete with pages, copy, and photos — and host it for you at a subdomain (for example, <span className="font-mono text-white/70 text-sm">yourbusiness.foundco.app</span>) or, on paid plans, at a custom domain you own.
+              Found is a subscription-based website platform for local small businesses. When you sign up, we build you a professional website — complete with pages, copy, and photos — and host it for you at a subdomain (for example, <span className="font-mono text-white/70 text-sm">yourbusiness.foundco.app</span>) or at a custom domain you own, on any plan. You manage your business from the Found dashboard on the web or in the FoundCo iPhone app.
             </Body>
             <Body>
               Depending on your plan, Found may also provide: lead capture forms, automated email replies to your leads, a photo upload and gallery system, contact management, appointment booking, estimate tools, and team access. Features vary by plan — see{" "}
@@ -132,7 +132,7 @@ export default function TermsPage() {
             </Body>
             <Subheading>Cancellation</Subheading>
             <Body>
-              You may cancel your subscription at any time from your account dashboard or by contacting us at hello@foundco.app. Cancellation stops future billing immediately. Your site and account remain active through the end of the billing period you have already paid for.
+              You may cancel your subscription at any time from Plan &amp; Billing at my.foundco.app or by contacting us at hello@foundco.app. Plans are bought and managed on the web; the FoundCo app does not sell subscriptions. Cancellation stops future billing immediately. Your site and account remain active through the end of the billing period you have already paid for.
             </Body>
             <Subheading>Refunds</Subheading>
             <Body>
@@ -199,7 +199,7 @@ export default function TermsPage() {
             </Body>
             <Subheading>Found owns the platform</Subheading>
             <Body>
-              Everything else — the Found platform, codebase, design system, templates, onboarding flow, dashboard, and all software — is owned by Found Co. LLC. These Terms do not transfer any ownership of the Found platform to you. You receive a limited, non-exclusive, non-transferable license to use the platform during your active subscription.
+              Everything else — the Found platform, codebase, design system, templates, onboarding flow, dashboard, and all software — is owned by Found Co Apps LLC. These Terms do not transfer any ownership of the Found platform to you. You receive a limited, non-exclusive, non-transferable license to use the platform during your active subscription.
             </Body>
             <Subheading>AI-generated copy</Subheading>
             <Body>
@@ -241,7 +241,7 @@ export default function TermsPage() {
               "Found is not liable for errors, omissions, or inaccuracies in AI-generated copy that you have published on your site.",
             ]} />
             <Body>
-              You can update your site copy at any time from your dashboard. On Found Pro and Found Business plans, you can request a full page rewrite.
+              You can update your site copy at any time from your dashboard, including asking the AI to rewrite a section.
             </Body>
           </div>
 
@@ -287,7 +287,7 @@ export default function TermsPage() {
           <div id="section-11">
             <SectionHeading number={11} title="Limitation of Liability" />
             <Body>
-              To the fullest extent permitted by applicable law, Found Co. LLC and its officers, employees, and contractors will not be liable for any indirect, incidental, special, consequential, or punitive damages arising out of or related to your use of Found — including lost profits, lost revenue, lost data, or business interruption — even if we have been advised of the possibility of such damages.
+              To the fullest extent permitted by applicable law, Found Co Apps LLC and its officers, employees, and contractors will not be liable for any indirect, incidental, special, consequential, or punitive damages arising out of or related to your use of Found — including lost profits, lost revenue, lost data, or business interruption — even if we have been advised of the possibility of such damages.
             </Body>
             <Body>
               Our total liability to you for any claim arising out of or related to these Terms or the Found platform will not exceed the total amount you paid to Found in the three (3) months immediately preceding the event giving rise to the claim.
@@ -304,7 +304,7 @@ export default function TermsPage() {
           <div id="section-12">
             <SectionHeading number={12} title="Indemnification" />
             <Body>
-              You agree to defend, indemnify, and hold harmless Found Co. LLC and its officers, employees, and contractors from and against any claims, damages, losses, liabilities, costs, and expenses (including reasonable attorneys' fees) arising from:
+              You agree to defend, indemnify, and hold harmless Found Co Apps LLC and its officers, employees, and contractors from and against any claims, damages, losses, liabilities, costs, and expenses (including reasonable attorneys' fees) arising from:
             </Body>
             <BulletList items={[
               "Content you publish on your Found website, including inaccurate business information or claims.",
@@ -346,7 +346,7 @@ export default function TermsPage() {
             </Body>
             <Subheading>Your data after cancellation</Subheading>
             <Body>
-              After your subscription ends, we retain your account data for 90 days, during which you may contact us at hello@foundco.app to request an export of your content. After 90 days, your data may be permanently deleted. We do not guarantee data retention after account closure.
+              If you delete your account (in the FoundCo app or at my.foundco.app: gear, Account, Delete my whole account), your site goes offline right away and you have 30 days to restore it by signing back in. After 30 days, your content is permanently deleted, except payment records the law requires us to keep. If your subscription simply ends without deleting the account, contact hello@foundco.app to request an export of your content.
             </Body>
             <Subheading>Custom domains</Subheading>
             <Body>
@@ -375,7 +375,7 @@ export default function TermsPage() {
               className="mt-6 rounded-2xl p-7"
               style={{ backgroundColor: "rgba(50,208,116,0.05)", border: "1px solid rgba(50,208,116,0.15)" }}
             >
-              <p className="text-sm font-black text-white mb-1">Found Co. LLC</p>
+              <p className="text-sm font-black text-white mb-1">Found Co Apps LLC</p>
               <p className="text-sm text-white/55 mb-1">Tucson, Arizona, USA</p>
               <a
                 href="mailto:hello@foundco.app"
@@ -396,7 +396,7 @@ export default function TermsPage() {
         style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}
       >
         <p className="text-xs text-white/25 font-medium">
-          &copy; {new Date().getFullYear()} Found Co. LLC. All rights reserved.{" "}
+          &copy; {new Date().getFullYear()} Found Co Apps LLC. All rights reserved.{" "}
           <Link href="/privacy" className="underline transition-colors hover:text-white/50" style={{ color: "rgba(255,255,255,0.25)" }}>
             Privacy Policy
           </Link>

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { isFoundNativeApp } from "@/lib/nativeApp"
 
 type PaymentSetupButtonProps = {
   children?: React.ReactNode
@@ -57,6 +58,21 @@ export default function PaymentSetupButton({
         throw new Error(detail)
       }
 
+      if (isFoundNativeApp()) {
+        // In the FoundCo app, Stripe's page isn't an allowed host, so the app
+        // hands this link to Safari. Stay put here, and refresh once the owner
+        // comes back so the new payout status shows.
+        const onVisible = () => {
+          if (document.visibilityState !== "visible") return
+          document.removeEventListener("visibilitychange", onVisible)
+          window.location.reload()
+        }
+        document.addEventListener("visibilitychange", onVisible)
+        window.location.href = data.url
+        setLoading(false)
+        setShowHandoff(false)
+        return
+      }
       window.location.href = data.url
     } catch (err) {
       console.error("[PaymentSetupButton] setup failed", err)
@@ -175,7 +191,9 @@ export default function PaymentSetupButton({
               Set up payouts with Stripe
             </p>
             <p style={{ margin: "0 0 12px", color: "rgba(255,255,255,0.72)", fontSize: 16, lineHeight: 1.45, fontWeight: 520 }}>
-              Stripe securely handles payout setup for Found.
+              {typeof navigator !== "undefined" && isFoundNativeApp()
+                ? "Safari opens for Stripe's secure setup. When you're done, come back to FoundCo."
+                : "Stripe securely handles payout setup for Found."}
             </p>
             <p style={{ margin: "0 0 18px", color: "rgba(255,255,255,0.54)", fontSize: 14, lineHeight: 1.5, fontWeight: 480 }}>
               You may see Payments by Found because Found powers your payment tools. Payouts still belong to {payoutOwner}.

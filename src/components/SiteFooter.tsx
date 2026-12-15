@@ -14,7 +14,7 @@ export default function SiteFooter() {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <FoundWordmark height={18} color="white" />
           <p className="text-xs text-white/25 font-medium">
-            &copy; {new Date().getFullYear()} Found Co. LLC. All rights reserved.
+            &copy; {new Date().getFullYear()} Found Co Apps LLC. All rights reserved.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">

@@ -20,14 +20,14 @@ export default function FoundPlanPage() {
       name="Found Starter"
       identity="Start here."
       price={29}
-      normalPrice={39}
+      normalPrice={29}
       closingLine="Your business, ready for its next chapter."
       tagline="Your business, professionally presented."
       description="A complete website, your own web address, and a photo system you control. Answer a few questions, review your site, then activate when ready. Custom-domain setup can take longer."
       features={[
         { label: "A complete website", desc: "Five pages built for your business — Home, About, Services, Gallery, and Contact. Professional copy written for you, matched to what you actually do." },
         { label: "Your own web address", desc: "Connect yourbusiness.com and show up professionally everywhere — Google, text messages, business cards, everywhere." },
-        { label: "Beautiful photos for your industry", desc: "Curated, professional photos matched to your type of business. Not random stock images — photos that look like your work." },
+        { label: "Professional starter photos", desc: "Your site launches with professional example photos matched to your type of business, clearly yours to replace. Add 3 of your own and they take over." },
         { label: "Leads come straight to you", desc: "Every inquiry from your website is saved and forwarded to you the moment it comes in. Nothing falls through the cracks." },
         { label: "Inquiries get an automatic reply right away", desc: "When someone fills out your form, they automatically get a professional reply — making your business look responsive around the clock, even when you're on a job." },
         { label: "Choose which photos appear on your site", desc: "Take or upload a photo. The heart saves a private Favorite; it does not publish. Turn on Gallery to publish it, or choose Use on Page for a page background." },

@@ -4,6 +4,7 @@ import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
 import React, { useState, useEffect } from "react"
 import { TYPE, TEXT_OPACITY, GREEN } from "@/lib/dashboard/typography"
 import { saveAvailability, blockDate, blockRange, removeBlock, cancelBooking } from "./actions"
+import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -282,8 +283,22 @@ export default function SchedulePage() {
     setBlocks(prev => prev.filter(b => b.id !== id))
   }
 
-  async function handleCancelBooking(id: string) {
-    await cancelBooking(id)
+  const { confirm: foundConfirm, confirmElement } = useFoundConfirm()
+
+  async function handleCancelBooking(id: string, who: string | null) {
+    const ok = await foundConfirm({
+      title: "Cancel this booking?",
+      message: `${who?.trim() ? `${who.trim()}'s` : "This"} time slot opens back up. Let them know you canceled.`,
+      confirmLabel: "Cancel booking",
+      cancelLabel: "Keep it",
+      destructive: true,
+    })
+    if (!ok) return
+    const result = await cancelBooking(id)
+    if (!result?.success) {
+      await foundConfirm({ title: "Couldn't cancel", message: "Something went wrong. Please try again.", confirmLabel: "OK" })
+      return
+    }
     setBookings(prev => prev.map(b => b.id === id ? { ...b, status: "cancelled" } : b))
   }
 
@@ -329,6 +344,7 @@ export default function SchedulePage() {
 
   return (
     <div style={{ maxWidth: 640, margin: "0 auto", padding: "0 16px 112px" }}>
+      {confirmElement}
       {/* One glass bar (approved Dec 12); tabs lock under it. */}
       <TabPageHeader bleed={16} gutter={16} title="Schedule">
         <div style={{ display: "flex", gap: 4, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 14, padding: 4 }}>
@@ -723,7 +739,7 @@ export default function SchedulePage() {
                       {b.confirmation_code && (
                         <span style={{ ...TYPE.footnote, fontWeight: 700, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>#{b.confirmation_code}</span>
                       )}
-                      <button onClick={() => handleCancelBooking(b.id)} style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: "rgba(255,59,48,0.14)", color: "#FF3B30", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
+                      <button onClick={() => handleCancelBooking(b.id, b.customer_name ?? null)} style={{ minHeight: 44, padding: "0 16px", borderRadius: 12, border: "none", background: "rgba(255,59,48,0.14)", color: "#FF6B61", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Cancel</button>
                     </div>
                   </div>
                 </div>

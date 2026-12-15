@@ -19,23 +19,23 @@ export default function FoundBusinessPlanPage() {
       plan="found_business"
       name="Found Business"
       identity="Run your whole business."
-      price={69}
-      normalPrice={99}
-      closingLine="Your business is built to impress — from the first search to the final invoice."
+      price={79}
+      normalPrice={79}
+      closingLine="Your business is built to impress — from the first search to the final payment."
       tagline="Run your entire business from your phone."
-      description="Found Business is everything a growing local business needs — from the first website visit to the final invoice. One platform. One monthly fee. No other software to pay for, learn, or switch between."
+      description="Found Business is everything a growing local business needs — from the first website visit to the final payment. One platform. One monthly fee. No other software to pay for, learn, or switch between."
       features={[
-        { label: "Everything in Found Pro", desc: "Complete website, your domain, automated lead follow-up, contact database, crew photo uploads, and copy that updates on demand." },
+        { label: "Everything in Found Pro", desc: "Complete website, your domain, automated lead follow-up, contact database, crew photos from the field, and copy that updates on demand." },
         { label: "Clients book themselves", desc: "Clients schedule directly from your website. You control your availability. No more back-and-forth texts to find a time — they pick a slot, you show up." },
         { label: "Send professional estimates, collect deposits", desc: "Build a quote in Found, attach photos from your last job, set your line items, and send it. The client sees a clean estimate page, approves it, and you collect a deposit — all before you start the job." },
         { label: "Reach your full client list", desc: "Send a message to everyone who's ever worked with you — or just past clients, or just open leads. Seasonal offers, re-engagement, announcements. One tap, sent." },
-        { label: "Your whole team, no extra charge", desc: "Add as many team members as your business needs. Control exactly what each person can see and do — estimators, crew, office staff, anyone." },
+        { label: "Your whole crew, no extra charge", desc: "Invite as many crew members as you need. They get the camera and job photos only — never your leads, customers, estimates, or billing." },
         { label: "Show clients their finished job", desc: "After a job is done, share a gallery link with the client — every photo from the project, organized and professional. Something they'll remember and share." },
       ]}
       faqs={[
-        { q: "Is this really everything I need to run my business?", a: "For most local service businesses — yes. Website, booking, estimates, invoicing, team management, and social content all in one place. The goal is to replace the scattered stack of tools you're already paying for." },
-        { q: "How does the estimate system work?", a: "You build a quote in Found, attach photos from previous jobs to show your quality, set your line items and pricing, and send it. The client receives a professional estimate page on their phone or computer, approves it, and you collect a deposit. When the job is done, Found sends the invoice." },
-        { q: "Can my team members see client information?", a: "You control that completely. A crew member on upload-only access can submit photos and nothing else — they can't see your leads, contacts, financials, or any business data. Managers can see more. You decide." },
+        { q: "Is this really everything I need to run my business?", a: "For most local service businesses — yes. Website, booking, estimates with online payments, your customer list, email to your clients, and crew photos, all in one place. The goal is to replace the scattered stack of tools you're already paying for." },
+        { q: "How does the estimate system work?", a: "You build a quote in Found, attach photos from previous jobs to show your quality, set your line items and pricing, and send it. The client receives a professional estimate page on their phone or computer, approves it, and you collect a deposit. When the job is done, you can collect the rest online too." },
+        { q: "Can my team members see client information?", a: "No. Crew members get the camera and job photos only. They can't see your leads, contacts, estimates, billing, or change your website. Only you, the owner, see the business side." },
         { q: "What if I want to start on Pro and upgrade to Business later?", a: "Contact Found to confirm the upgrade price, billing timing, and any remaining promotional period before changing plans." },
       ]}
     />

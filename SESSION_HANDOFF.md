@@ -1,4 +1,21 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 15 — Apple review prep, Batch 1: privacy, terms, support, plan pages, in-app offers (team audit, approved by Shawn)
+
+- Team audit (app + website, role views by one assistant) before App Store submission. Shawn approved Batch 1 and confirmed US-only release.
+- Services checked against code and production settings: Supabase, Vercel (hosting, analytics, BotID), Stripe, Resend, Apple push (key saved in Vercel, 1 iPhone registered), Sentry (errors, not linked to the user, no replays), Anthropic (AI website copy), Google Places, Pexels (stock photos, no personal data), PostHog + Microsoft Clarity + Vercel Analytics on foundco.app only. GitHub and UptimeRobot hold no customer data.
+- Built (website only, no app build, no database changes):
+  1. Privacy Policy rewritten (`privacy/page.tsx`): Found Co Apps LLC, Dec 15 date, a section for the iPhone app (camera, mic, photos, notifications, Face ID in Keychain, offline uploads), every service above, form protection (hashed IP, 2 days), "Use my current city" location, real in-app deletion with 30-day restore, no all-caps labels.
+  2. Terms (`terms/page.tsx`): Found Co Apps LLC, Dec 15, custom domain on any plan, app mentioned, plans managed on the web, deletion with 30-day restore; removed the "full page rewrite on Pro/Business" promise.
+  3. Footer, About and Contact: Found Co Apps LLC.
+  4. Support page rewritten: text or email, the app, billing on the web, step-by-step in-app deletion, content export.
+  5. Plan pages: $29/$49/$79 (were $39/$69/$99); removed features we don't have (open/click tracking, crew upload link, custom roles, invoicing, social content, "not stock" photos). Home hero chips now Websites · Bookings · Estimates · Payments. Industry pages (salons, photographers, retail) no longer promise social post drafts. Intro prices in `foundPlans.ts` match regular prices.
+  6. In the app only (FoundCoApp user agent): Plan & Billing hides prices, upgrade offers and add-ons ("Plans and add-ons are managed on the web at foundco.app"); Photos' Pro prompt shows "Included with Found Pro." with no upgrade link; Requests hides the calendar upgrade card. Website/PWA unchanged. New `src/lib/nativeAppServer.ts`.
+  7. "Get paid" (Stripe setup) in the app: hands off to Safari, then refreshes when you return.
+  8. "Are you sure?" pop-ups for deleting a contact and canceling a booking, with an error message if the server call fails; booking Cancel button 44pt tall.
+  9. `docs/app-store-submission.md`: keywords without crm/invoice, Review Notes say the app sells nothing, privacy label adds Physical Address and Product Interaction, push check note.
+- Not legal advice; not viewed on an iPhone.
+- Shawn's test: foundco.app/privacy, /terms, /support, /plans/found-pro; in the app: Plan & Billing (no prices or upgrade offers), delete a test contact (pop-up appears).
+
 ## December 15 — Clients list like Contacts; receipt gets a back bar and discount line (approved by Shawn)
 
 - Shawn: the Clients list (big boxed cards, all-caps "LAST VISIT", a call button on each) looked dated, and he couldn't get back from a receipt to Plan & Billing.

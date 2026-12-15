@@ -11,6 +11,7 @@ import BillingCardUpdateSheet from "@/components/dashboard/BillingCardUpdateShee
 import { TYPE, TEXT_OPACITY, ICON, GREEN, BLACK } from "@/lib/dashboard/typography"
 import { getEffectiveAddons, getAllAddonsRanked, ALL_ADDONS } from "@/lib/featureAccess"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { isFoundNativeAppRequest } from "@/lib/nativeAppServer"
 
 const PLAN_META: Record<string, { label: string; intro: number; normal: number; color: string }> = {
   found:          { label: "Found Starter",  intro: 29, normal: 29,  color: GREEN },
@@ -283,7 +284,10 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     .eq("active", true)
   const activeAddonSlugs = (addonRows ?? []).map((r: { addon_slug: string }) => r.addon_slug)
 
-  const billingSummary = await getFoundBillingSummary(company.stripe_customer_id)
+  const [billingSummary, inNativeApp] = await Promise.all([
+    getFoundBillingSummary(company.stripe_customer_id),
+    isFoundNativeAppRequest(),
+  ])
   const displayedStatus = billingSummary ? billingSummary.stripeStatus : hasStripe ? "unavailable" : null
   const isTrialing = displayedStatus === "trialing"
   const displayedActive = displayedStatus === "active" || isTrialing
@@ -364,9 +368,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 46, fontWeight: 800, letterSpacing: "-1.5px", lineHeight: 1, color: "white" }}>{company.is_comp ? "Free" : `$${displayPrice}`}</span>
-            {!company.is_comp && <span style={{ fontSize: 17, color: "rgba(255,255,255,0.65)" }}>/month</span>}
-            {!company.is_comp && isActive && hasIntroRate && meta.normal > meta.intro && (
+            <span style={{ fontSize: inNativeApp ? 30 : 46, fontWeight: 800, letterSpacing: inNativeApp ? "-0.5px" : "-1.5px", lineHeight: 1, color: "white" }}>{company.is_comp ? "Free" : inNativeApp ? (isActive ? "Your plan is active" : "Not active yet") : `$${displayPrice}`}</span>
+            {!company.is_comp && !inNativeApp && <span style={{ fontSize: 17, color: "rgba(255,255,255,0.65)" }}>/month</span>}
+            {!company.is_comp && !inNativeApp && isActive && hasIntroRate && meta.normal > meta.intro && (
               <span style={{ fontSize: 14, color: "rgba(255,255,255,0.5)", textDecoration: "line-through", marginLeft: 4 }}>${meta.normal}</span>
             )}
           </div>
@@ -384,7 +388,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   <span style={{ fontSize: 15, lineHeight: 1.45, color: "rgba(255,255,255,0.8)" }}>{f}</span>
                 </div>
               ))}
-              <Link href="https://foundco.app/plans" target="_blank" rel="noreferrer" style={{ marginTop: 6, fontSize: 15, fontWeight: 600, color: GREEN, textDecoration: "none" }}>Compare all plans</Link>
+              {!inNativeApp && <Link href="https://foundco.app/plans" target="_blank" rel="noreferrer" style={{ marginTop: 6, fontSize: 15, fontWeight: 600, color: GREEN, textDecoration: "none" }}>Compare all plans</Link>}
             </div>
           </details>
         </div>
@@ -416,7 +420,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {/* Unified features list - every add-on always visible (relevant ones
           first), each row showing Included / Active / Available so a
           customer never has to guess what's free vs billed vs findable. */}
-      {plan !== "found_business" && company.id && company.slug && (
+      {!inNativeApp && plan !== "found_business" && company.id && company.slug && (
         <AddonsPanel
           companyId={company.id}
           companySlug={company.slug}
@@ -433,7 +437,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {/* Plan details stay below Account only when they add useful detail. Active
           Business accounts already have their full plan/price/status summary at
           the top, so repeating the same facts here creates noise. */}
-      {!isActive && (
+      {!inNativeApp && !isActive && (
       <section style={{ marginBottom: 24 }}>
         <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
           Plan Details
@@ -514,7 +518,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       )}
 
       {/* Upgrade */}
-      {upgrade && company.id && (
+      {!inNativeApp && upgrade && company.id && (
         <section style={{ marginBottom: 24 }}>
           <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
             Recommendations
@@ -580,7 +584,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      {businessUpgrade && plan === "found" && company.id && (
+      {!inNativeApp && businessUpgrade && plan === "found" && company.id && (
         <section style={{ marginBottom: 24 }}>
           <div style={{
             borderRadius: 18,
@@ -640,7 +644,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       )}
 
       {/* Smart upsell banner */}
-      {isActive && showUpsellBanner && upgrade && company.id && (
+      {!inNativeApp && isActive && showUpsellBanner && upgrade && company.id && (
         <section style={{ marginBottom: 24 }}>
           <div style={{
             borderRadius: 18,
@@ -665,6 +669,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
+      {inNativeApp && (
+        <p style={{ margin: "0 0 18px", textAlign: "center", fontSize: 14, lineHeight: 1.5, color: "rgba(255,255,255,0.6)" }}>
+          Plans and add-ons are managed on the web at foundco.app.
+        </p>
+      )}
       {company.id && (
         <p style={{ margin: "8px 0 0", textAlign: "center", fontSize: 14, lineHeight: 1.5, color: "rgba(255,255,255,0.6)" }}>
           Need to change or cancel your plan?<br />
