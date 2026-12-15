@@ -7,6 +7,7 @@ import { performSignOut } from "@/lib/auth/clientSignOut"
 import InstallButton from "@/components/dashboard/InstallButton"
 import { TYPE, TEXT_OPACITY, ICON, GREEN } from "@/lib/dashboard/typography"
 import RecentlyDeleted from "./RecentlyDeleted"
+import AppSettings from "./AppSettings"
 
 type Other = { id: string; name: string; color: string | null; teamMember: boolean }
 
@@ -151,6 +152,9 @@ export default function AccountClient({
       {!isAdminView && recentlyDeleted.length > 0 && (
         <RecentlyDeleted items={recentlyDeleted} />
       )}
+
+      {/* App settings: FoundCo iPhone app only (renders nothing elsewhere) */}
+      {!isAdminView && email && <AppSettings email={email.toLowerCase()} />}
 
       {/* 4. You */}
       <section>
