@@ -1,4 +1,17 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 15 — Estimate screen redesigned (approved by Shawn)
+
+- Shawn: Maria's estimate looked "weak, like just a website form". It was also empty: the reviewer demo estimate had been saved with no work lines and a $0 total (my setup mistake). Fixed the data: 5 made-up lines, tax 8.7%, total $14,620.15; App Store notes updated.
+- Mockups approved: fifth row of https://claude.ai/artifact/J5wjP8Ruawo17CWuGwB4zi
+- Built (`estimates/page.tsx`, website only, no app build; opening an existing estimate):
+  1. Estimate page: back arrow, "Estimate #1001", Edit. The total is the big number at the top with the status, job name and "deposit to start" (or "still due" / "Paid in full"). Customer as one row with Call / Text / Email chips, job row, work as clean rows ("Labor · 24 hr × $85"), Subtotal and Tax. "Review & send" pinned at the bottom.
+  2. Add work: its own full page (no form in the middle). Work name, chips from your services, Labor / Materials / Equipment, quantity − / +, unit, price, a big line total, "Add to estimate". From the estimate page it saves right away.
+  3. Edit estimate: Cancel / Save, customer, work rows with a remove button, tax and total.
+  4. Review & send: a white card showing exactly what the customer sees, then "Text it" and "Email it", with "Copy link instead".
+- The New estimate builder (starting a brand-new one) still uses the older layout.
+- Not viewed in a browser or on an iPhone.
+- Shawn's test: open Maria's estimate (#1001): big total, 5 work lines; tap + Add, add a line; tap Review & send: white preview card.
+
 ## December 15 — Photo delete fixed and delete screens redesigned (approved by Shawn)
 
 - Shawn: test photos on the reviewer business said "still used on Home" but weren't; the delete pop-up and select bar looked dated.
