@@ -5,7 +5,8 @@ import { redirect } from "next/navigation"
 import SiteEditor from "./SiteEditor"
 import { getImportedStockPhotos } from "@/lib/ownerStockLibrary"
 
-export default async function SitePage() {
+export default async function SitePage({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
+  const { open } = await searchParams
   const user = await requireDashboardAccess()
   const company = await getCompany(user?.id ?? "", user?.email ?? "")
   if (!company) redirect(user ? "/select" : "/admin")
@@ -61,6 +62,7 @@ export default async function SitePage() {
       navbarDark={company.navbar_dark ?? false}
       includedAddonSlug={company.included_addon_slug ?? null}
       disabledAddons={company.disabled_addons ?? []}
+      startOnContact={open === "contact"}
       enableDomainConnectProbe={enableDomainConnectProbe}
     />
   )

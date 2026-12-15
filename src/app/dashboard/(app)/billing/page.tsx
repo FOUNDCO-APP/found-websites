@@ -287,15 +287,17 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const displayedStatus = billingSummary ? billingSummary.stripeStatus : hasStripe ? "unavailable" : null
   const isTrialing = displayedStatus === "trialing"
   const displayedActive = displayedStatus === "active" || isTrialing
-  const nextBill = company.is_comp ? "Comped by Found"
-    : !billingSummary ? hasStripe ? "Unavailable" : "Unknown"
-    : !billingSummary.stripeStatus ? "Unknown"
-    : billingSummary.nextBillingDate ?? (displayedStatus === "canceled" || displayedStatus === "incomplete_expired" ? "Not scheduled" : "Not confirmed")
   const activeAddonSum = activeAddonSlugs.reduce((sum, slug) => {
     const def = ALL_ADDONS.find(a => a.slug === slug)
     return sum + (def?.price ?? 0)
   }, 0)
   const totalMonthly = displayPrice + activeAddonSum
+  const heroOk = !!company.is_comp || displayedActive
+  const heroLine = company.is_comp
+    ? "Comped by Found. No charge."
+    : billingSummary?.nextBillingDate
+      ? `${isTrialing ? "First bill" : "Next bill"} ${billingSummary.nextBillingDate}${billingSummary.card ? ` on ${billingSummary.card}` : ""}`
+      : subscriptionStatusDetail(displayedStatus, billingSummary?.nextBillingDate)
   const showUpsellBanner = upgrade && activeAddonSum > 0 && totalMonthly >= (upgradePrice - 15)
 
   return (
@@ -345,40 +347,71 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </div>
       )}
 
-      <section style={{ marginBottom: 24 }}>
-        <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-          Account
-        </p>
+      {/* One clear answer first: what plan, is it working, when is the next
+          bill. Then the card, then receipts. Everything else sits below. */}
+      <section style={{ marginBottom: 26 }}>
         <div style={{
-          borderRadius: 20,
-          padding: "18px 20px",
-          backgroundColor: "rgba(255,255,255,0.04)",
-          border: "1px solid rgba(255,255,255,0.08)",
+          borderRadius: 22, padding: 22,
+          background: "linear-gradient(160deg, #15251C 0%, #0F1411 70%)",
+          border: `1px solid ${heroOk ? "rgba(50,208,116,0.28)" : "rgba(255,179,64,0.35)"}`,
+          display: "flex", flexDirection: "column", gap: 14,
         }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-            <div>
-              <p style={{ margin: "0 0 4px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>Plan</p>
-              <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 800, color: "white" }}>{meta.label}</p>
-              <p style={{ margin: "3px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>${displayPrice}/month</p>
-            </div>
-            <div>
-              <p style={{ margin: "0 0 4px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>Status</p>
-              <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 800, color: displayedActive ? GREEN : "white" }}>{subscriptionStatusLabel(displayedStatus, company.is_comp)}</p>
-              <p style={{ margin: "3px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{company.is_comp ? "Comped account" : subscriptionStatusDetail(displayedStatus, isTrialing ? billingSummary?.trialEndDate : billingSummary?.nextBillingDate)}</p>
-            </div>
-            <div>
-              <p style={{ margin: "0 0 4px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>Card</p>
-              <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 800, color: billingSummary?.card ? "white" : "#FFB340" }}>{billingSummary?.card ?? "No card on file"}</p>
-              <p style={{ margin: "3px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{billingSummary?.card ? "Secure card on file" : "Add one before billing starts"}</p>
-            </div>
-            <div>
-              <p style={{ margin: "0 0 4px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})` }}>{isTrialing ? "First bill" : "Next bill"}</p>
-              <p style={{ margin: 0, ...TYPE.subhead, fontWeight: 800, color: "white" }}>{nextBill}</p>
-              <p style={{ margin: "3px 0 0", ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>{company.is_comp ? "Comped account" : billingSummary?.nextBillingDate ? isTrialing ? "Trial ends then" : "Monthly subscription" : "Next charge date not confirmed"}</p>
-            </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.6px", textTransform: "uppercase", color: GREEN }}>{meta.label}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6, height: 26, padding: "0 10px", borderRadius: 13, backgroundColor: heroOk ? "rgba(50,208,116,0.16)" : "rgba(255,179,64,0.16)", color: heroOk ? "#5FE095" : "#FFB340", fontSize: 13, fontWeight: 650, whiteSpace: "nowrap" }}>
+              <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: heroOk ? GREEN : "#FFB340" }} />
+              {company.is_comp ? "Comped" : subscriptionStatusLabel(displayedStatus, false)}
+            </span>
           </div>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 46, fontWeight: 800, letterSpacing: "-1.5px", lineHeight: 1, color: "white" }}>{company.is_comp ? "Free" : `$${displayPrice}`}</span>
+            {!company.is_comp && <span style={{ fontSize: 17, color: "rgba(255,255,255,0.65)" }}>/month</span>}
+            {!company.is_comp && isActive && hasIntroRate && meta.normal > meta.intro && (
+              <span style={{ fontSize: 14, color: "rgba(255,255,255,0.5)", textDecoration: "line-through", marginLeft: 4 }}>${meta.normal}</span>
+            )}
+          </div>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4, color: "rgba(255,255,255,0.8)" }}>{heroLine}</p>
+          <div style={{ height: 1, backgroundColor: "rgba(255,255,255,0.08)" }} />
+          <details>
+            <summary style={{ listStyle: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 15, fontWeight: 600, color: GREEN }}>
+              See what&apos;s included
+              <ChevronRight />
+            </summary>
+            <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
+              {(PLAN_FEATURES[plan] ?? PLAN_FEATURES.found).map((f) => (
+                <div key={f} style={{ display: "flex", alignItems: "flex-start", gap: 9 }}>
+                  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0, marginTop: 3 }} stroke={GREEN} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span style={{ fontSize: 15, lineHeight: 1.45, color: "rgba(255,255,255,0.8)" }}>{f}</span>
+                </div>
+              ))}
+              <Link href="https://foundco.app/plans" target="_blank" rel="noreferrer" style={{ marginTop: 6, fontSize: 15, fontWeight: 600, color: GREEN, textDecoration: "none" }}>Compare all plans</Link>
+            </div>
+          </details>
         </div>
       </section>
+
+      {hasStripe && company.id && (
+        <section style={{ marginBottom: 26 }}>
+          <h2 style={{ margin: "0 0 10px", fontSize: 20, fontWeight: 700, color: "white" }}>Card on file</h2>
+          <BillingCardUpdateSheet currentCard={billingSummary?.card ?? null} />
+        </section>
+      )}
+
+      {billingSummary?.invoices && billingSummary.invoices.length > 0 && (
+        <section style={{ marginBottom: 26 }}>
+          <h2 style={{ margin: "0 0 10px", fontSize: 20, fontWeight: 700, color: "white" }}>Receipts</h2>
+          <div style={{ borderRadius: 16, backgroundColor: "#121614" }}>
+            {billingSummary.invoices.map((invoice, index) => (
+              <Link key={invoice.id} href={`/billing/receipts/${invoice.id}`} style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", borderTop: index === 0 ? "none" : "1px solid rgba(255,255,255,0.07)" }}>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 600, color: "white" }}>{invoice.label}</span>
+                <span style={{ fontSize: 16, fontWeight: 600, color: "white" }}>{invoice.amount}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: invoice.status === "Paid" ? "#5FE095" : "#FFB340" }}>{invoice.status}</span>
+                <ChevronRight />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Unified features list - every add-on always visible (relevant ones
           first), each row showing Included / Active / Available so a
@@ -400,7 +433,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {/* Plan details stay below Account only when they add useful detail. Active
           Business accounts already have their full plan/price/status summary at
           the top, so repeating the same facts here creates noise. */}
-      {!(plan === "found_business" && isActive) && (
+      {!isActive && (
       <section style={{ marginBottom: 24 }}>
         <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
           Plan Details
@@ -632,68 +665,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      <div style={{ marginBottom: 24 }}>
-        <Link href="https://foundco.app/plans" target="_blank" rel="noreferrer" style={{ textDecoration: "none", display: "block" }}>
-          <div style={{
-            borderRadius: 14, backgroundColor: "rgba(255,255,255,0.04)",
-            border: "1px solid rgba(255,255,255,0.06)",
-            padding: "15px 18px",
-            display: "flex", alignItems: "center", justifyContent: "space-between",
-          }}>
-            <span style={{ ...TYPE.subhead, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>Compare plan details</span>
-            <ChevronRight />
-          </div>
-        </Link>
-      </div>
-
-      {hasStripe && company.id && (
-        <section style={{ marginBottom: 20 }}>
-          <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-            Card
-          </p>
-          <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", borderBottom: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.025)" }}>
-            <BillingCardUpdateSheet currentCard={billingSummary?.card ?? null} />
-          </div>
-        </section>
-      )}
-
-      {billingSummary?.invoices && billingSummary.invoices.length > 0 && (
-        <section style={{ marginBottom: 20 }}>
-          <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
-            Receipts
-          </p>
-          <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", borderBottom: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.025)" }}>
-            {billingSummary.invoices.map((invoice, index) => (
-              <Link key={invoice.id} href={`/billing/receipts/${invoice.id}`} style={{ textDecoration: "none" }}>
-                <div style={{ minHeight: 68, padding: "13px 0", borderTop: index === 0 ? "none" : "1px solid rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                  <span style={{ minWidth: 0 }}>
-                    <span style={{ display: "block", ...TYPE.subhead, color: "white" }}>Created {invoice.label}</span>
-                    <span style={{ display: "block", marginTop: 2, ...TYPE.footnote, color: invoice.status === "Paid" ? GREEN : "white" }}>{invoice.status}</span>
-                    <span style={{ display: "block", marginTop: 2, ...TYPE.footnote, color: `rgba(255,255,255,${TEXT_OPACITY.disabled})`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{invoice.description}</span>
-                  </span>
-                  <span style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
-                    <span style={{ ...TYPE.footnote, fontWeight: 850, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>Total {invoice.amount}</span>
-                    <ChevronRight />
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
       {company.id && (
-        <section style={{ marginBottom: 20 }}>
-          <div style={{ marginTop: 16, borderRadius: 16, padding: "15px 16px", backgroundColor: "rgba(255,255,255,0.035)", border: "1px solid rgba(255,255,255,0.07)" }}>
-            <p style={{ margin: "0 0 4px", ...TYPE.subhead, fontWeight: 760, color: "white" }}>Need to change or cancel?</p>
-            <p style={{ margin: "0 0 12px", ...TYPE.footnote, lineHeight: 1.5, color: `rgba(255,255,255,${TEXT_OPACITY.secondary})` }}>
-              Found will walk through what happens to your site, billing date, photos, leads, and domain before anything is turned off.
-            </p>
-            <a href={`sms:+15202226308?&body=${encodeURIComponent(`Hi Found, I need help with billing for ${company.name}.`)}`} style={{ ...TYPE.footnote, fontWeight: 850, color: GREEN, textDecoration: "none" }}>
-              Text Found about my plan
-            </a>
-          </div>
-        </section>
+        <p style={{ margin: "8px 0 0", textAlign: "center", fontSize: 14, lineHeight: 1.5, color: "rgba(255,255,255,0.6)" }}>
+          Need to change or cancel your plan?<br />
+          <a href={`sms:+15202226308?body=${encodeURIComponent(`Hi Found, I need help with billing for ${company.name}.`)}`} style={{ fontWeight: 600, color: GREEN, textDecoration: "none" }}>Text us, we&apos;ll help</a>
+        </p>
       )}
     </main>
   )

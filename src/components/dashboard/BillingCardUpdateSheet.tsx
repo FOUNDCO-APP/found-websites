@@ -185,16 +185,15 @@ export default function BillingCardUpdateSheet({ currentCard }: { currentCard: s
           onClose={() => setNativeOpen(false)}
         />
       )}
-      <button type="button" onClick={openSheet} style={{ width: "100%", background: "transparent", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}>
-        <div style={{ minHeight: 70, padding: "14px 0", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <span>
-            <span style={{ display: "block", fontSize: 15, lineHeight: 1.25, fontWeight: 700, color: "white" }}>{currentCard ? "Update card" : "Add card"}</span>
-            <span style={{ display: "block", marginTop: 2, fontSize: 13, lineHeight: 1.35, fontWeight: 400, color: "rgba(255,255,255,0.36)" }}>Securely update the card used for Found</span>
-          </span>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.36)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-            <polyline points="9 18 15 12 9 6"/>
-          </svg>
-        </div>
+      <button type="button" onClick={openSheet} aria-label={currentCard ? "Update card" : "Add card"} style={{ width: "100%", background: "#121614", border: "none", borderRadius: 16, padding: "14px 16px", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: 14, fontFamily: "inherit" }}>
+        <span aria-hidden="true" style={{ width: 46, height: 32, borderRadius: 6, backgroundColor: currentCard ? "#1F2A55" : "rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 16, fontWeight: 600, color: currentCard ? "white" : "#FFB340" }}>{currentCard ?? "No card on file"}</span>
+          <span style={{ display: "block", marginTop: 2, fontSize: 14, color: "rgba(255,255,255,0.6)" }}>{currentCard ? "Used for your Found plan" : "Add one before billing starts"}</span>
+        </span>
+        <span style={{ height: 36, padding: "0 16px", borderRadius: 18, backgroundColor: "#22291F", color: GREEN, fontSize: 15, fontWeight: 650, display: "flex", alignItems: "center", flexShrink: 0 }}>{currentCard ? "Update" : "Add"}</span>
       </button>
 
       {open && (
