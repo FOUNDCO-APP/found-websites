@@ -2,6 +2,16 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 15 — App Store reviewer demo business and submission kit
+
+- Shawn approved setting up the reviewer account and App Store text.
+- Live data (Supabase, test only): new business "Audio Pro" at demo-audio.foundco.app (id 0a9f0c1e-7d1a-4f3b-9c2e-5a1b2c3d4e5f), cloned from Audio Pro's website settings and ~55 of its photos. Owner email review@foundco.app, comped, account_kind test (hidden from Google). Made-up sample data only: 3 estimate requests (Maria Gonzalez, David Chen, Sarah Mitchell, 555 numbers, example.com emails), a job "Bonus Room Theater", a draft $14,650 estimate #1001. No paying client touched; Audio Pro itself unchanged.
+- The photos point at Audio Pro's stored files (not copies).
+- No login exists yet. Shawn sets the password himself: Forgot password with review@foundco.app (the code should reach his Namecheap inbox through the catch-all).
+- New `docs/app-store-submission.md`: reviewer info, Review Notes, store text, keywords, App Privacy answers, screenshot list, pre-submit checklist.
+- Not viewed on an iPhone.
+- Shawn's test: set the reviewer password, sign in as review@foundco.app in the app, check Requests, the job and the estimate.
+
 ## December 15 — Requests: slim actions and Mail-style list (Step 1, approved by Shawn)
 
 - Shawn: Call/Text/Email were too big (scrolling on small phones) and the request list repeated a big green "Create Estimate" on every card.
