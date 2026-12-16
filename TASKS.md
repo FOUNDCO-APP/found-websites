@@ -7,7 +7,7 @@
 - [x] App settings on Account: Face ID sign-in and new lead alerts switches (Dec 15).
 - [x] Estimate screen redesigned: total first, add work as its own page, review card (Dec 15). Shawn to check on iPhone.
 - [ ] Bring the New estimate builder up to the same design.
-- [ ] Photo viewer back arrow (native app) does nothing; swipe down works. Needs an app build to fix.
+- [x] (Fix built Dec 16, in the next app build; Shawn to confirm) Photo viewer back arrow (native app) does nothing; swipe down works.
 - [x] Shared job link card photo upright (Dec 15).
 - [x] Shared job links open again with a photo card (Dec 15). Shawn to check on iPhone.
 - [x] (Fixed Dec 16: add one line at a time, edits checked against saved lines) Estimate work lines can be wiped: adding or saving work sends the whole list from the phone, so a screen opened before lines existed can replace them. Maria's demo estimate lost its 5 lines this way (restored Dec 15). Fix: add/remove one line at a time on the server.

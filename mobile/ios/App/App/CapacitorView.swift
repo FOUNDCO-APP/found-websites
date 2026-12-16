@@ -21,6 +21,10 @@ final class FoundBridgeViewController: CAPBridgeViewController {
 
     private let photoGrid = FoundPhotoGridPlugin()
 
+    override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
+        FoundWebView(frame: frame, configuration: configuration)
+    }
+
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(FoundCameraPlugin())
         bridge?.registerPluginInstance(photoGrid)
@@ -188,5 +192,21 @@ final class FoundOpeningView: UIView {
         breathe.repeatCount = .infinity
         breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         wordmark.layer.add(breathe, forKey: "breathe")
+    }
+}
+
+/// The web view that hosts the page. An open native photo gets every touch on it first:
+/// the web view adds its own views along the top edge, which could otherwise sit above the
+/// photo's back arrow and swallow the tap.
+final class FoundWebView: WKWebView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        for case let viewer as FoundPhotoViewerView in subviews.reversed()
+        where !viewer.isHidden && viewer.alpha > 0.01 && viewer.isUserInteractionEnabled {
+            let local = convert(point, to: viewer)
+            if viewer.point(inside: local, with: event), let hit = viewer.hitTest(local, with: event) {
+                return hit
+            }
+        }
+        return super.hitTest(point, with: event)
     }
 }

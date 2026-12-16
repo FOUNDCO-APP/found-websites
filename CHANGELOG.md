@@ -2,6 +2,17 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Photo viewer back arrow fixed (needs an app build)
+
+- Shawn: in the FoundCo app, the back arrow on an open photo did nothing; swipe down and the bottom buttons worked.
+- Likely cause: the open photo lives inside the web view, and on iOS 26 the web view adds its own views along the top edge of the screen. Those can sit above the photo's top buttons and swallow the tap. Only the top row is affected, which matches what Shawn saw.
+- Fixed (`mobile/ios/App/App/CapacitorView.swift`, `FoundPhotoViewer.swift`; merging starts an Xcode Cloud build):
+  1. A small FoundWebView gives an open photo first claim on every touch, before anything the web view adds.
+  2. A touch that starts on a button never turns into swipe-down.
+  3. The back and ••• circles take taps a little outside their edge, like Apple's.
+- Swift not compiled here (Xcode Cloud compiles it). Not viewed on an iPhone. The cause is the best explanation from the code, not seen on a device.
+- Shawn's test after the build installs: Photos > open a photo > tap the back arrow: it flies back into its square. Also try ••• (menu opens).
+
 ## December 16 — Estimate work lines can no longer be erased
 
 - Found Dec 15 while taking App Store screenshots: Maria's demo estimate lost its 5 work lines (restored then).
