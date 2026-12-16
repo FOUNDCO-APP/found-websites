@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react"
 import { biometricKind, forgetSavedLogin, hasSavedLogin, rememberDeclined, saveLogin, type BiometricKind } from "@/lib/nativeBiometric"
 import { pushAvailable, pushPermission, turnOffPushAlerts, turnOnPushAlerts, pushTurnedOff, type PushPermission } from "@/lib/nativePush"
+import { appLockEnabled, setAppLockEnabled, markUnlocked } from "@/lib/nativeAppLock"
 import { TYPE, TEXT_OPACITY, GREEN } from "@/lib/dashboard/typography"
 
 // "App settings" on the Account page (approved Dec 15). Only inside the
 // FoundCo iPhone app: the website and the PWA render nothing here.
+// - Require Face ID to open (Dec 16): on by default; see AppLock.
 // - Face ID sign-in: off forgets the saved login on this iPhone; on asks for
 //   the password once (checked with the server), then saves it in the Keychain.
 // - New lead alerts: on asks the iPhone; off stops alerts on this iPhone.
@@ -61,6 +63,7 @@ export default function AppSettings({ email }: { email: string }) {
   const [ready, setReady] = useState(false)
   const [bio, setBio] = useState<BiometricKind | null>(null)
   const [bioOn, setBioOn] = useState(false)
+  const [lockOn, setLockOn] = useState(true)
   const [askPassword, setAskPassword] = useState(false)
   const [password, setPassword] = useState("")
   const [bioBusy, setBioBusy] = useState(false)
@@ -78,6 +81,7 @@ export default function AppSettings({ email }: { email: string }) {
       if (cancelled) return
       setBio(kind)
       setBioOn(saved)
+      setLockOn(appLockEnabled())
       setHasPush(pushAvailable() && perm !== null)
       setPermission(perm)
       setPushOn(perm === "granted" && !pushTurnedOff())
@@ -159,6 +163,18 @@ export default function AppSettings({ email }: { email: string }) {
       <div style={groupStyle}>
         {bio && (
           <>
+            <Row
+              icon={<><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>}
+              title={`Require ${bio} to open`}
+              sub={lockOn ? "Locks FoundCo when you open it, and after 5 minutes away" : "Off. Anyone holding this iPhone can open FoundCo"}
+              control={<Switch on={lockOn} label={`Require ${bio} to open`} onChange={() => {
+                const next = !lockOn
+                setAppLockEnabled(next)
+                if (next) markUnlocked() // you're already in: lock starts next time
+                setLockOn(next)
+              }} />}
+            />
+            <div style={{ height: 1, backgroundColor: "rgba(255,255,255,0.06)", marginLeft: 66 }} />
             <Row
               icon={bio === "Touch ID"
                 ? <><path d="M12 11v3" /><path d="M8.5 8.5a5 5 0 0 1 8.5 3.5v2" /><path d="M7 12v1.5a8 8 0 0 0 1.2 4.2" /><path d="M12 6a6.5 6.5 0 0 0-6.4 5.4" /><path d="M15.5 17.5a11 11 0 0 0 .5-3.5" /></>

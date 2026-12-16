@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] Face ID required to open the app, plus App settings switch (Dec 16).
 - [x] App settings on Account: Face ID sign-in and new lead alerts switches (Dec 15).
 - [x] Estimate screen redesigned: total first, add work as its own page, review card (Dec 15). Shawn to check on iPhone.
 - [ ] Bring the New estimate builder up to the same design.

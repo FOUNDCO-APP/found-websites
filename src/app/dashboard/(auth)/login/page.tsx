@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import FoundWordmark from "@/components/FoundWordmark"
+import { markUnlocked } from "@/lib/nativeAppLock"
 import { biometricKind, declinedFor, forgetSavedLogin, hasSavedLogin, readSavedLogin, rememberDeclined, saveLogin, type BiometricKind } from "@/lib/nativeBiometric"
 
 const GREEN = "#32D074"
@@ -93,7 +94,7 @@ function LoginForm() {
       setBioKind(kind)
       setBioSaved(saved)
       // Opening the app: go straight to Face ID once, like a banking app.
-      if (saved && !autoPrompted.current && !searchParams.get("error")) {
+      if (saved && !autoPrompted.current && !searchParams.get("error") && !searchParams.get("password")) {
         autoPrompted.current = true
         void signInWithBiometric()
       }
@@ -109,7 +110,7 @@ function LoginForm() {
     if (!saved) { setLoading(false); return } // cancelled
     try {
       const result = await postJson("/api/auth/login", { email: saved.email, password: saved.password })
-      if (result.ok) { window.location.href = "/select"; return }
+      if (result.ok) { markUnlocked(); window.location.href = "/select"; return }
       if (result.status === 400 || result.status === 401) {
         await forgetSavedLogin()
         setBioSaved(false)
@@ -129,7 +130,7 @@ function LoginForm() {
     setLoading(true)
     if (accept) await saveLogin(offerSave.email, offerSave.password)
     else rememberDeclined(offerSave.email)
-    window.location.href = "/select"
+    { markUnlocked(); window.location.href = "/select" }
   }
 
   useEffect(() => {
@@ -165,7 +166,7 @@ function LoginForm() {
         // Signed in: offer Face ID for next time before going in.
         setOfferSave({ email: email.trim(), password })
         return
-      } else window.location.href = "/select"
+      } else { markUnlocked(); window.location.href = "/select" }
     } catch {
       setError("Couldn't connect. Please try again.")
     } finally {
@@ -210,7 +211,7 @@ function LoginForm() {
       if (!result.ok) {
         setError(result.error || "That code didn't work. Check it, or send a new one.")
       } else {
-        window.location.href = mode === "reset" ? "/auth/set-password?reset=1" : "/select"
+        markUnlocked(); window.location.href = mode === "reset" ? "/auth/set-password?reset=1" : "/select"
         return
       }
     } catch {

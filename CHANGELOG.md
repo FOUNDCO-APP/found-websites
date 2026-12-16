@@ -2,6 +2,21 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Face ID required to open the FoundCo app (approved by Shawn)
+
+- Shawn: closing and reopening the app went straight in, with no Face ID. Customer info needs protecting, like Mambo Studio.
+- Mockup approved: https://claude.ai/artifact/9GoS16CrsCkqrjNtyb1Gmg
+- Built (website only, no app build; uses the Face ID plugin already in the app):
+  1. Lock screen (`components/dashboard/AppLock.tsx`): FOUND on black, "FoundCo is locked". Face ID runs by itself; "Unlock with Face ID" to try again; failing Face ID offers the iPhone passcode. "Sign in with password instead" signs out and opens sign-in without auto Face ID (`/login?password=1`).
+  2. Locks on every fresh open and after 5 minutes in the background. While in the background a black cover hides customer info from the app switcher.
+  3. A small script at the top of the dashboard covers the screen in black before the page paints, so nothing shows before the lock (`lib/nativeAppLock.ts`).
+  4. Signing in (password, code or Face ID) counts as unlocked, so no second Face ID right after sign-in.
+  5. Account > App settings: new switch "Require Face ID to open", on by default, this iPhone only.
+- Only inside the app with Face ID or Touch ID set up. Website and PWA unchanged.
+- A camera session longer than 5 minutes may ask for Face ID on return (the page counts as in the background).
+- Not viewed on an iPhone.
+- Shawn's test: close FoundCo fully, reopen: lock screen and Face ID. Leave the app 5+ minutes, come back: locked. Gear > Account > App settings: switch it off, close and reopen: no lock.
+
 ## December 15 — App settings: Face ID and new lead alerts switches (approved by Shawn)
 
 - Shawn: is there a setting to turn Face ID and notifications on/off? There wasn't: each was asked once, and "Not now" left no way back.

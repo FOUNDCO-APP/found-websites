@@ -10,6 +10,7 @@ type BiometricPlugin = {
   setCredentials(options: { username: string; password: string; server: string; accessControl?: number }): Promise<void>
   getSecureCredentials(options: { server: string; reason?: string; title?: string }): Promise<{ username: string; password: string }>
   deleteCredentials(options: { server: string }): Promise<void>
+  verifyIdentity(options?: { reason?: string; title?: string; useFallback?: boolean }): Promise<void>
 }
 
 const SERVER = "my.foundco.app"
@@ -70,6 +71,23 @@ export async function readSavedLogin(): Promise<{ email: string; password: strin
   } catch {
     return null
   }
+}
+
+/** Face ID / Touch ID check only (falls back to the iPhone passcode). True when it passed. */
+export async function verifyOwner(reason: string): Promise<boolean> {
+  try {
+    const b = await load()
+    if (!b) return false
+    await b.plugin.verifyIdentity({ reason, title: reason, useFallback: true })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** True when the NativeBiometric plugin is in this app build (sync, no import). */
+export function biometricPluginPresent(): boolean {
+  return present()
 }
 
 export async function saveLogin(email: string, password: string): Promise<boolean> {
