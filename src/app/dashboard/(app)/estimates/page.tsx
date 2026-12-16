@@ -11,6 +11,7 @@ import DashboardLaunchLoader from "@/components/dashboard/DashboardLaunchLoader"
 import { getPublicSiteOrigin } from "@/lib/siteUrl"
 import { normalizeAddressText } from "@/lib/addressNormalization"
 import { TabPageHeader } from "@/components/dashboard/InnerPageBar"
+import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -268,6 +269,8 @@ function EstimatesPageInner() {
   const [showBuilder, setShowBuilder] = useState(false)
   const [builderLead, setBuilderLead] = useState<LeadSuggestion | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // A brand-new estimate saved with Review & send opens straight on the review page.
+  const [openInReview, setOpenInReview] = useState(false)
   const [showRateSheet, setShowRateSheet] = useState(false)
 
   function refreshEstimates() {
@@ -279,6 +282,7 @@ function EstimatesPageInner() {
   function closeSelectedEstimate() {
     const returnJobId = searchParams.get("fromJob")
     setSelectedId(null)
+    setOpenInReview(false)
     refreshEstimates()
     if (returnJobId) {
       router.replace(`/photos?album=${encodeURIComponent(returnJobId)}`)
@@ -320,7 +324,7 @@ function EstimatesPageInner() {
     setCompanyStripeReady(Boolean(sd.stripe_connect_ready))
     setDefaultTaxRate(Number(sd.default_tax_rate ?? 0))
     setLocationBias([sd.city, sd.state].filter(Boolean).join(", "))
-    const mappedLeads: LeadSuggestion[] = (ld.leads ?? []).map((l: LeadSuggestion) => ({ id: l.id, name: l.name || "Unknown", phone: l.phone, email: l.email, message: l.message ?? null, partial_answers: l.partial_answers ?? null }))
+    const mappedLeads: LeadSuggestion[] = (ld.leads ?? []).map((l: LeadSuggestion) => ({ id: l.id, name: l.name || "Unknown", phone: l.phone, email: l.email, message: l.message ?? null, partial_answers: l.partial_answers ?? null, service: l.service ?? null, status: l.status ?? null, created_at: l.created_at ?? null }))
     setLeads(mappedLeads)
     if (!deepLinksHandled.current) {
       // A link to one estimate or lead is resolved once its target is found,
@@ -403,18 +407,21 @@ function EstimatesPageInner() {
     paid: estimates.filter(isPaidEstimate).length,
     won: estimates.filter((e) => e.status === "accepted").length,
   }
-  async function handleCreate(data: Partial<Estimate> & { line_items: LineItem[]; tax_rate: number }) {
+  async function handleCreate(data: Partial<Estimate> & { line_items: LineItem[]; tax_rate: number }, next: "view" | "review") {
     const res = await fetch("/api/estimates", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     })
-    const json = await res.json()
-    if (json.estimate) {
-      setEstimates(prev => [json.estimate, ...prev])
-      setShowBuilder(false)
-      setSelectedId(json.estimate.id)
-    }
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json.estimate) throw new Error(json.error || "Could not save")
+    // A job that already has an estimate returns that one unchanged; open it as it is.
+    const created: Estimate = json.reused ? json.estimate : { ...json.estimate, estimate_line_items: data.line_items }
+    setEstimates(prev => [created, ...prev.filter(e => e.id !== created.id)])
+    setShowBuilder(false)
+    setBuilderLead(null)
+    setOpenInReview(next === "review" && !json.reused && data.line_items.length > 0)
+    setSelectedId(created.id)
   }
 
   async function handleUpdate(id: string, patch: Record<string, unknown>) {
@@ -555,7 +562,7 @@ function EstimatesPageInner() {
               estimate={est}
               companyStripeReady={companyStripeReady}
               activeFilter={filter}
-              onClick={() => setSelectedId(est.id)}
+              onClick={() => { setOpenInReview(false); setSelectedId(est.id) }}
             />
           ))}
         </div>
@@ -566,6 +573,7 @@ function EstimatesPageInner() {
         <BuilderSheet
           rateSheet={rateSheet}
           leads={leads}
+          pastEstimates={estimates}
           initialLead={builderLead}
           defaultTaxRate={defaultTaxRate}
           locationBias={locationBias}
@@ -594,6 +602,7 @@ function EstimatesPageInner() {
           rateSheet={rateSheet}
           jobs={jobs}
           returnToJob={Boolean(searchParams.get("fromJob"))}
+          initialMode={openInReview ? "send_options" : "view"}
           onJobCreated={(job) => { setJobs(prev => [job, ...prev]); forgetTabCache("/api/albums") }}
           onClose={closeSelectedEstimate}
           onUpdate={(patch) => handleUpdate(selected.id, patch)}
@@ -694,201 +703,182 @@ function EstimateCard({ estimate, companyStripeReady, activeFilter, onClick }: {
   )
 }
 
-type LeadSuggestion = { id: string; name: string; phone: string | null; email: string | null; message?: string | null; partial_answers?: Record<string, unknown> | null }
+type LeadSuggestion = { id: string; name: string; phone: string | null; email: string | null; message?: string | null; partial_answers?: Record<string, unknown> | null; service?: string | null; status?: string | null; created_at?: string | null }
 
-function BuilderSheet({ rateSheet, leads, initialLead, defaultTaxRate, locationBias, jobs, onJobCreated, onSave, onSaveDefaultTax, onClose }: {
+type CustomerDraft = { first: string; last: string; company: string; phone: string; email: string; address: string }
+
+const EMPTY_CUSTOMER: CustomerDraft = { first: "", last: "", company: "", phone: "", email: "", address: "" }
+
+function customerName(c: CustomerDraft | null) {
+  return c ? [c.first.trim(), c.last.trim()].filter(Boolean).join(" ") : ""
+}
+
+function splitName(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  return { first: parts[0] ?? "", last: parts.slice(1).join(" ") }
+}
+
+function leadAnswer(lead: LeadSuggestion, keys: string[]) {
+  const answers = lead.partial_answers ?? {}
+  const found = keys.map(key => answers[key]).find(value => typeof value === "string" && value.trim())
+  return typeof found === "string" ? found.trim() : ""
+}
+
+function leadAddress(lead: LeadSuggestion) {
+  return normalizeAddressText(leadAnswer(lead, ["job_address", "property_address", "address", "service_address", "event_address", "location"]))
+}
+
+function leadProject(lead: LeadSuggestion) {
+  return leadAnswer(lead, ["project_type", "job_name", "job_title", "project_name", "service"]) || (lead.service ?? "").trim()
+}
+
+function whenLabel(iso?: string | null) {
+  if (!iso) return ""
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ""
+  const today = new Date()
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const days = Math.round((startOf(today) - startOf(d)) / 86400000)
+  if (days <= 0) return "Today"
+  if (days === 1) return "Yesterday"
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+}
+
+function PageTop({ left, title, right }: { left: React.ReactNode; title: string; right?: React.ReactNode }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "72px minmax(0, 1fr) 72px", alignItems: "center", marginBottom: 6 }}>
+      <div style={{ justifySelf: "start" }}>{left}</div>
+      <h2 style={{ margin: 0, color: "white", fontSize: 17, fontWeight: 750, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</h2>
+      <div style={{ justifySelf: "end" }}>{right}</div>
+    </div>
+  )
+}
+
+const topTextButton = (enabled = true): React.CSSProperties => ({ height: 44, background: "none", border: "none", color: SIGNAL_GREEN, opacity: enabled ? 1 : 0.35, fontSize: 17, fontWeight: 600, cursor: enabled ? "pointer" : "default", padding: 0 })
+
+function BackArrowButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label="Back" style={{ width: 44, height: 44, display: "flex", alignItems: "center", background: "none", border: "none", color: SIGNAL_GREEN, cursor: "pointer", padding: 0, marginLeft: -10 }}>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+    </button>
+  )
+}
+
+const fullPageStyle = (zIndex: number): React.CSSProperties => ({
+  position: "fixed", inset: 0, zIndex, backgroundColor: FOUND_BLACK, color: "white",
+  overflowY: "auto", overscrollBehavior: "contain",
+  padding: "calc(env(safe-area-inset-top, 0px) + 6px) 22px calc(env(safe-area-inset-bottom, 0px) + 130px)",
+  boxSizing: "border-box",
+} as React.CSSProperties)
+
+const sectionLabelStyle: React.CSSProperties = { color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600, padding: "22px 4px 8px" }
+
+function Avatar({ name, quiet }: { name: string; quiet?: boolean }) {
+  return (
+    <span style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: quiet ? "rgba(255,255,255,0.07)" : "#22302A", color: quiet ? "rgba(255,255,255,0.45)" : SIGNAL_GREEN, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700, flexShrink: 0 }}>
+      {name ? initialsOf(name) : "?"}
+    </span>
+  )
+}
+
+function RowText({ title, sub, titleColor }: { title: string; sub?: string; titleColor?: string }) {
+  return (
+    <span style={{ flex: 1, minWidth: 0 }}>
+      <span style={{ display: "block", color: titleColor ?? "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
+      {sub && <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</span>}
+    </span>
+  )
+}
+
+// A new estimate opens as the estimate itself (same layout as a saved one).
+// Customer, job and each line of work have their own full pages (no slide-ups).
+function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTaxRate, locationBias, jobs, onJobCreated, onSave, onSaveDefaultTax, onClose }: {
   rateSheet: RateSheetItem[]
   leads: LeadSuggestion[]
+  pastEstimates: Estimate[]
   initialLead?: LeadSuggestion | null
   defaultTaxRate: number
   locationBias?: string
   jobs: JobAlbum[]
   onJobCreated: (job: JobAlbum) => void
-  onSave: (data: Partial<Estimate> & { line_items: LineItem[]; tax_rate: number }) => Promise<void>
+  onSave: (data: Partial<Estimate> & { line_items: LineItem[]; tax_rate: number }, next: "view" | "review") => Promise<void>
   onSaveDefaultTax: (rate: number) => void
   onClose: () => void
 }) {
-  const [clientFirst, setClientFirst] = useState("")
-  const [clientLast, setClientLast] = useState("")
-  const [clientCompany, setClientCompany] = useState("")
-  const [clientPhone, setClientPhone] = useState("")
-  const [clientEmail, setClientEmail] = useState("")
-  const [address, setAddress] = useState("")
+  const [customer, setCustomer] = useState<CustomerDraft | null>(null)
+  const [title, setTitle] = useState("")
   const [lineItems, setLineItems] = useState<LineItem[]>([])
   const [taxRate, setTaxRate] = useState(defaultTaxRate)
   const [taxInput, setTaxInput] = useState(taxInputFromRate(defaultTaxRate))
   const [taxSaved, setTaxSaved] = useState(false)
-  const [suggestions, setSuggestions] = useState<LeadSuggestion[]>([])
-  const [showSuggestions, setShowSuggestions] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
-  const [newDesc, setNewDesc] = useState("")
-  const [newQty, setNewQty] = useState("1")
-  const [newUnit, setNewUnit] = useState("")
-  const [newPrice, setNewPrice] = useState("")
-  const [newCat, setNewCat] = useState("labor")
-  const [pricingMode, setPricingMode] = useState<"flat" | "rate">("flat")
-  const [addingItem, setAddingItem] = useState(true)
   const [jobId, setJobId] = useState<string | null>(null)
-  const [showJobPicker, setShowJobPicker] = useState(false)
   const [creatingJob, setCreatingJob] = useState(false)
+  const [page, setPage] = useState<null | "pick" | "customer" | "job">(null)
+  const [workPage, setWorkPage] = useState<null | { index: number | null }>(null)
+  const [saving, setSaving] = useState<null | "view" | "review">(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const initialLeadApplied = useRef<string | null>(null)
+  const { confirm, confirmElement } = useFoundConfirm()
+
+  const name = customerName(customer)
+  const subtotal = lineItems.reduce((s, i) => s + i.quantity * i.unit_price, 0)
+  const taxAmt = subtotal * taxRate
+  const total = subtotal + taxAmt
+  const totalText = fmt(total)
+  const totalDollars = totalText.includes(".") ? totalText.slice(0, totalText.lastIndexOf(".")) : totalText
+  const totalCents = totalText.includes(".") ? totalText.slice(totalText.lastIndexOf(".")) : ""
+  const canSave = name.length > 0 && !saving
+  const canReview = canSave && lineItems.length > 0
+  const job = jobId ? jobs.find(j => j.id === jobId) : undefined
+
+  function applyLead(lead: LeadSuggestion) {
+    const n = splitName(lead.name === "Unknown" ? "" : lead.name)
+    setCustomer({ ...EMPTY_CUSTOMER, first: n.first, last: n.last, phone: lead.phone ?? "", email: lead.email ?? "", address: leadAddress(lead) })
+    const project = leadProject(lead)
+    if (project) setTitle(project)
+  }
+
+  useEffect(() => {
+    if (!initialLead || initialLeadApplied.current === initialLead.id) return
+    initialLeadApplied.current = initialLead.id
+    applyLead(initialLead)
+  }, [initialLead]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleCancel() {
+    if (saving) return
+    if (customer || lineItems.length > 0) {
+      const ok = await confirm({ title: "Discard this estimate?", message: "What you've added won't be saved.", confirmLabel: "Discard", cancelLabel: "Keep editing", destructive: true })
+      if (!ok) return
+    }
+    onClose()
+  }
 
   async function handleCreateJob() {
     if (creatingJob) return
     setCreatingJob(true)
     try {
-      const name = [clientFirst.trim(), clientLast.trim()].filter(Boolean).join(" ") || "New Job"
+      const jobName = title.trim() || name || "New Job"
       const res = await fetch("/api/albums", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name,
+          name: jobName,
           album_type: "job",
-          customer_name: name,
-          customer_phone: clientPhone.trim() || null,
-          customer_email: clientEmail.trim() || null,
-          service_address: normalizeAddressText(address) || null,
+          customer_name: name || null,
+          customer_phone: customer?.phone.trim() || null,
+          customer_email: customer?.email.trim() || null,
+          service_address: normalizeAddressText(customer?.address) || null,
         }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (data.album) {
         onJobCreated(data.album)
         setJobId(data.album.id)
-        setShowJobPicker(false)
+        setPage(null)
       }
     } finally {
       setCreatingJob(false)
     }
-  }
-
-  const subtotal = lineItems.reduce((s, i) => s + i.quantity * i.unit_price, 0)
-  const taxAmt = subtotal * taxRate
-  const total = subtotal + taxAmt
-  const canSave = clientFirst.trim().length > 0 && !saving
-
-  const STEP_LABELS = ["Customer", "Job", "Work", "Price", "Review"] as const
-  const [activeStep, setActiveStep] = useState(0)
-  const sectionRefs = useRef<(HTMLElement | null)[]>([])
-  const initialLeadApplied = useRef<string | null>(null)
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const tapScrolling = useRef(false)
-
-  // Header is genuinely position:fixed, never sticky-within-scroll - that
-  // approach was fragile on iOS (momentum/bounce scroll could visually
-  // desync a sticky element from true viewport top). Measure its real
-  // height instead of guessing, so the scroll content clears it exactly.
-  const headerRef = useRef<HTMLDivElement>(null)
-  const [headerHeight, setHeaderHeight] = useState(150)
-  useEffect(() => {
-    const el = headerRef.current
-    if (!el) return
-    const update = () => setHeaderHeight(el.offsetHeight)
-    update()
-    const ro = new ResizeObserver(update)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  const fieldStyle: React.CSSProperties = {
-    ...inputStyle,
-    borderRadius: 16,
-    padding: "15px 16px",
-    backgroundColor: "rgba(255,255,255,0.045)",
-    border: "1px solid rgba(255,255,255,0.08)",
-    fontSize: 16,
-  }
-  const sectionBlockStyle: React.CSSProperties = {
-    scrollMarginTop: headerHeight,
-  }
-  // Scroll-spy: the quiet progress rail follows whichever section is actually on screen.
-  // Suppressed for a beat after a tap-to-jump so the target step doesn't flicker mid-scroll.
-  useEffect(() => {
-    const root = scrollRef.current
-    if (!root) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (tapScrolling.current) return
-        const visible = entries.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)
-        if (visible.length === 0) return
-        const idx = sectionRefs.current.findIndex(el => el === visible[0].target)
-        if (idx !== -1) setActiveStep(idx)
-      },
-      { root, threshold: [0.25, 0.5, 0.75], rootMargin: "-15% 0px -55% 0px" }
-    )
-    sectionRefs.current.forEach(el => el && observer.observe(el))
-    return () => observer.disconnect()
-  }, [])
-
-  function handleBuilderScroll() {
-    const root = scrollRef.current
-    if (!root || tapScrolling.current) return
-    const distanceFromBottom = root.scrollHeight - root.scrollTop - root.clientHeight
-    if (distanceFromBottom < 96) setActiveStep(STEP_LABELS.length - 1)
-  }
-
-  function jumpToStep(index: number) {
-    const target = sectionRefs.current[index]
-    if (!target) return
-    tapScrolling.current = true
-    setActiveStep(index)
-    if (index === STEP_LABELS.length - 1) {
-      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
-    } else {
-      target.scrollIntoView({ behavior: "smooth", block: "start" })
-    }
-    setTimeout(() => { tapScrolling.current = false; handleBuilderScroll() }, 700)
-  }
-
-  function sectionAnchor(step: string, title: string, value?: string) {
-    return (
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 14, marginBottom: 18 }}>
-        <div>
-          <div style={{ color: SIGNAL_GREEN, fontSize: 13, fontWeight: 650, marginBottom: 7 }}>{step.padStart(2, "0")}</div>
-          <h3 style={{ margin: 0, color: "white", fontSize: 23, lineHeight: 1.1, fontWeight: 850, letterSpacing: 0 }}>{title}</h3>
-        </div>
-        {value && <span style={{ color: "rgba(255,255,255,0.38)", fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{value}</span>}
-      </div>
-    )
-  }
-
-  const dividerStyle: React.CSSProperties = { border: "none", borderTop: "1px solid rgba(255,255,255,0.06)", margin: "34px 0" }
-  function handleFirstNameChange(value: string) {
-    setClientFirst(value)
-    if (value.trim().length >= 1) {
-      const q = value.toLowerCase()
-      const matches = leads.filter(l => l.name.toLowerCase().includes(q)).slice(0, 5)
-      setSuggestions(matches)
-      setShowSuggestions(matches.length > 0)
-    } else {
-      setShowSuggestions(false)
-    }
-  }
-
-  function selectSuggestion(lead: LeadSuggestion) {
-    const parts = lead.name.trim().split(" ")
-    setClientFirst(parts[0] ?? "")
-    setClientLast(parts.slice(1).join(" "))
-    setClientPhone(lead.phone ?? "")
-    setClientEmail(lead.email ?? "")
-    setShowSuggestions(false)
-    setSuggestions([])
-  }
-
-
-  useEffect(() => {
-    if (!initialLead || initialLeadApplied.current === initialLead.id) return
-    initialLeadApplied.current = initialLead.id
-    selectSuggestion(initialLead)
-    const answers = initialLead.partial_answers ?? {}
-    const addressAnswer = ["job_address", "property_address", "address", "service_address", "event_address", "location"].map(key => answers[key]).find(value => typeof value === "string" && value.trim())
-    const projectAnswer = ["project_type", "job_name", "job_title", "project_name", "service"].map(key => answers[key]).find(value => typeof value === "string" && value.trim())
-    if (typeof addressAnswer === "string") setAddress(normalizeAddressText(addressAnswer))
-    if (typeof projectAnswer === "string" && !newDesc.trim()) setNewDesc(projectAnswer.trim())
-    else if (initialLead.message && !newDesc.trim()) setNewDesc(initialLead.message.trim())
-  }, [initialLead]) // eslint-disable-line react-hooks/exhaustive-deps
-  function saveDefaultTax() {
-    onSaveDefaultTax(taxRate)
-    setTaxSaved(true)
-    setTimeout(() => setTaxSaved(false), 2000)
   }
 
   function handleTaxInput(value: string) {
@@ -896,368 +886,351 @@ function BuilderSheet({ rateSheet, leads, initialLead, defaultTaxRate, locationB
     setTaxRate(taxRateFromInput(value))
   }
 
-  function addFromRateSheet(item: RateSheetItem) {
-    setLineItems(prev => [...prev, { ...item, quantity: 1 }])
-    setAddingItem(false)
+  function saveDefaultTax() {
+    onSaveDefaultTax(taxRate)
+    setTaxSaved(true)
+    setTimeout(() => setTaxSaved(false), 2000)
   }
 
-  function resetNewItem() {
-    setNewDesc("")
-    setNewQty("1")
-    setNewUnit("")
-    setNewPrice("")
-    setNewCat("labor")
-    setPricingMode("flat")
-  }
-
-  function addManualItem() {
-    const price = Number(newPrice) || 0
-    if (!newDesc.trim() || price <= 0) return
-    const quantity = pricingMode === "rate" ? Number(newQty) || 1 : 1
-    const unit = pricingMode === "rate" ? newUnit.trim() : ""
-    setLineItems(prev => [...prev, {
-      description: newDesc.trim(),
-      quantity,
-      unit,
-      unit_price: price,
-      category: newCat,
-    }])
-    resetNewItem()
-    setAddingItem(false)
-  }
-
-  function removeItem(i: number) {
-    setLineItems(prev => prev.filter((_, idx) => idx !== i))
-  }
-
-  async function handleSave() {
-    if (!canSave) return
-    const fullName = [clientFirst.trim(), clientLast.trim()].filter(Boolean).join(" ")
-    setSaving(true)
+  async function handleSave(next: "view" | "review") {
+    if (next === "review" ? !canReview : !canSave) return
+    const c = customer ?? EMPTY_CUSTOMER
+    setSaving(next)
     setSaveError(null)
     try {
       await onSave({
-        client_name: fullName,
-        client_first_name: clientFirst.trim(),
-        client_last_name: clientLast.trim() || null,
-        client_company: clientCompany.trim() || null,
-        client_phone: clientPhone,
-        client_email: clientEmail,
-        property_address: normalizeAddressText(address),
+        client_name: name,
+        client_first_name: c.first.trim(),
+        client_last_name: c.last.trim() || null,
+        client_company: c.company.trim() || null,
+        client_phone: c.phone.trim(),
+        client_email: c.email.trim(),
+        property_address: normalizeAddressText(c.address),
+        title: title.trim() || null,
         line_items: lineItems,
         tax_rate: taxRate,
         job_id: jobId,
-      })
+      }, next)
     } catch {
-      setSaveError("Could not save. Check the customer name and try again.")
-    } finally {
-      setSaving(false)
+      setSaveError("Couldn't save the estimate. Check your connection and try again.")
+      setSaving(null)
     }
   }
 
+  const heroSub = title.trim() || job?.name || (lineItems.length === 0 ? "Add work and the total builds here" : "")
+  const hint = !name && lineItems.length === 0 ? "Add who it's for and one line of work" : !name ? "Add who it's for" : lineItems.length === 0 ? "Add one line of work" : ""
+
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 70, backgroundColor: "#0B0F0C", color: "white" }}>
-      {/* Genuinely position:fixed, measured height - not sticky-within-scroll.
-          Sticky was unreliable on iOS during momentum/bounce scroll, letting
-          content above it show through. This can't desync from the top. */}
-      <header ref={headerRef} style={{
-        position: "fixed", top: 0, left: 0, right: 0, zIndex: 10,
-        padding: "calc(env(safe-area-inset-top, 0px) + 6px) 18px 12px",
-        backgroundColor: "#0B0F0C",
-        borderBottom: "1px solid rgba(255,255,255,0.045)",
-      }}>
-        <div style={{ maxWidth: 680, margin: "0 auto" }}>
-          <div style={{ marginBottom: 10 }}>
-            <BackBar title="New estimate" subtitle={jobId ? (jobs.find(j => j.id === jobId)?.name ?? null) : null} onBack={onClose} />
-          </div>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
-              <span style={{ color: "rgba(255,255,255,0.44)", fontSize: 12, fontWeight: 750 }}>{STEP_LABELS[activeStep]}</span>
-              <span style={{ color: "rgba(255,255,255,0.28)", fontSize: 12, fontWeight: 700 }}>{fmt(total)}</span>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 5 }}>
-              {STEP_LABELS.map((step, index) => (
-                <button key={step} type="button" aria-label={step} title={step} onClick={() => jumpToStep(index)} style={{ border: "none", background: "transparent", padding: "9px 0", cursor: "pointer" }}>
-                  <span style={{ display: "block", height: 3, borderRadius: 3, backgroundColor: index <= activeStep ? SIGNAL_GREEN : "rgba(255,255,255,0.12)" }} />
-                </button>
-              ))}
-            </div>
+    <>
+      <div role="dialog" aria-modal="true" aria-label="New estimate" style={fullPageStyle(70)}>
+        <PageTop
+          left={<button type="button" onClick={handleCancel} style={topTextButton()}>Cancel</button>}
+          title="New estimate"
+          right={<button type="button" onClick={() => handleSave("view")} disabled={!canSave} style={topTextButton(canSave)}>{saving === "view" ? "Saving…" : "Save"}</button>}
+        />
+
+        {/* The number first */}
+        <div style={{ textAlign: "center", padding: "12px 0 22px" }}>
+          {heroSub && (
+            <div style={{ color: "rgba(255,255,255,0.6)", fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{heroSub}</div>
+          )}
+          <div style={{ color: lineItems.length ? "white" : "rgba(255,255,255,0.28)", fontSize: 46, fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.1, marginTop: heroSub ? 4 : 0 }}>
+            {totalDollars}<span style={{ fontSize: 26, color: lineItems.length ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.28)" }}>{totalCents}</span>
           </div>
         </div>
-      </header>
 
-      <div ref={scrollRef} onScroll={handleBuilderScroll} style={{
-        position: "absolute", inset: 0, overflowY: "auto",
-        padding: `${headerHeight}px 18px max(env(safe-area-inset-bottom), 28px)`,
-        boxSizing: "border-box",
-      }}>
-      <div style={{ maxWidth: 680, margin: "0 auto" }}>
-        <section ref={el => { sectionRefs.current[0] = el }} style={sectionBlockStyle}>
-          {sectionAnchor("1", "Customer")}
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 10 }}>
-              <div style={{ position: "relative" }}>
-                <input
-                  value={clientFirst}
-                  onChange={e => handleFirstNameChange(e.target.value)}
-                  onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-                  onFocus={() => { if (suggestions.length > 0) setShowSuggestions(true) }}
-                  placeholder="First name *"
-                  autoComplete="off"
-                  style={fieldStyle}
-                />
-                {showSuggestions && (
-                  <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, right: 0, zIndex: 100, backgroundColor: "#1A1F1B", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 14, overflow: "hidden", boxShadow: "0 16px 40px rgba(0,0,0,0.32)" }}>
-                    {suggestions.map(lead => (
-                      <button key={lead.id} onMouseDown={() => selectSuggestion(lead)} style={{ width: "100%", padding: "12px 14px", background: "none", border: "none", textAlign: "left", cursor: "pointer", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                        <div style={{ color: "white", fontSize: 14, fontWeight: 700 }}>{lead.name}</div>
-                        {lead.phone && <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 13, marginTop: 2 }}>{formatPhoneDisplay(lead.phone)}</div>}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <input value={clientLast} onChange={e => setClientLast(e.target.value)} placeholder="Last name" style={fieldStyle} />
-            </div>
-            <input value={clientCompany} onChange={e => setClientCompany(e.target.value)} placeholder="Company optional" style={fieldStyle} />
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 10 }}>
-              <input value={clientPhone} onChange={e => setClientPhone(e.target.value)} type="tel" placeholder="Phone" style={fieldStyle} />
-              <input value={clientEmail} onChange={e => setClientEmail(e.target.value)} type="email" placeholder="Email" style={fieldStyle} />
-            </div>
+        {/* Customer */}
+        <div style={cardStyle}>
+          <button type="button" onClick={() => setPage(customer ? "customer" : "pick")} style={{ ...rowButtonStyle }}>
+            <Avatar name={name} quiet={!name} />
+            {name
+              ? <RowText title={name} sub={customer?.address.trim() || (customer?.phone.trim() ? formatPhoneDisplay(customer.phone) : customer?.email.trim()) || undefined} />
+              : <RowText title="Who's it for?" sub="Pick a request, a client or someone new" />}
+            <Chevron />
+          </button>
+        </div>
+
+        {/* Job */}
+        <div style={{ ...cardStyle, marginTop: 10 }}>
+          <button type="button" onClick={() => setPage("job")} style={{ ...rowButtonStyle }}>
+            {job
+              ? <RowText title={job.name} sub="Job · photos stay with it" />
+              : <RowText title="Job" sub="Optional · keep photos with this estimate" titleColor="rgba(255,255,255,0.85)" />}
+            <Chevron />
+          </button>
+        </div>
+
+        {/* Work */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 4px 8px" }}>
+          <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600 }}>Work{lineItems.length ? ` · ${lineItems.length}` : ""}</span>
+          {lineItems.length > 0 && (
+            <button type="button" onClick={() => setWorkPage({ index: null })} style={{ background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 15, fontWeight: 650, cursor: "pointer", padding: "4px 0" }}>+ Add</button>
+          )}
+        </div>
+        {lineItems.length === 0 ? (
+          <div style={cardStyle}>
+            <button type="button" onClick={() => setWorkPage({ index: null })} style={{ ...rowButtonStyle, justifyContent: "center", color: SIGNAL_GREEN, fontSize: 16, fontWeight: 650 }}>+ Add work</button>
           </div>
-        </section>
-
-        <hr style={dividerStyle} />
-
-        <section ref={el => { sectionRefs.current[1] = el }} style={sectionBlockStyle}>
-          {sectionAnchor("2", "Job")}
-          <PlacesInput value={address} onChange={setAddress} locationBias={locationBias} style={fieldStyle} />
-
-          <div style={{ marginTop: 14 }}>
-            {jobId ? (
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 14px", borderRadius: 14, backgroundColor: `${SIGNAL_GREEN}14`, border: `1px solid ${SIGNAL_GREEN}40` }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 650, color: SIGNAL_GREEN }}>Linked to Job</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: "white", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {jobs.find(j => j.id === jobId)?.name ?? "Job"}
-                  </div>
-                </div>
-                <button onClick={() => setJobId(null)} style={{ flexShrink: 0, background: "none", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 10, padding: "7px 12px", color: "rgba(255,255,255,0.6)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
-                  Unlink
-                </button>
-              </div>
-            ) : (
-              <button onClick={() => setShowJobPicker(v => !v)} style={{ width: "100%", padding: "12px 14px", borderRadius: 14, border: "1.5px dashed rgba(255,255,255,0.18)", backgroundColor: "transparent", color: "rgba(255,255,255,0.55)", fontSize: 14, fontWeight: 700, cursor: "pointer", textAlign: "left" }}>
-                + Link to a Job
+        ) : (
+          <div style={cardStyle}>
+            {lineItems.map((item, i) => (
+              <button key={i} type="button" onClick={() => setWorkPage({ index: i })} style={{ ...rowButtonStyle, borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", color: "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</span>
+                  {lineMeta(item) && <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>{lineMeta(item)}</span>}
+                </span>
+                <span style={{ color: "white", fontSize: 16, fontWeight: 600, flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</span>
               </button>
-            )}
-
-            {showJobPicker && !jobId && (
-              <div style={{ marginTop: 8, borderRadius: 14, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.03)", overflow: "hidden" }}>
-                <button onClick={handleCreateJob} disabled={creatingJob} style={{ width: "100%", textAlign: "left", padding: "12px 14px", background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,0.06)", color: SIGNAL_GREEN, fontSize: 14, fontWeight: 750, cursor: creatingJob ? "default" : "pointer" }}>
-                  {creatingJob ? "Creating..." : `+ Create new Job${clientFirst.trim() ? ` for ${clientFirst.trim()}` : ""}`}
-                </button>
-                {jobs.length === 0 ? (
-                  <div style={{ padding: "12px 14px", color: "rgba(255,255,255,0.35)", fontSize: 13 }}>No existing Jobs yet</div>
-                ) : jobs.map(job => (
-                  <button key={job.id} onClick={() => { setJobId(job.id); setShowJobPicker(false) }} style={{ width: "100%", textAlign: "left", padding: "12px 14px", background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,0.06)", cursor: "pointer" }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: "white" }}>{job.name}</div>
-                    {job.customer_name && job.customer_name !== job.name && (
-                      <div style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 1 }}>{job.customer_name}</div>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
+            ))}
           </div>
-        </section>
-
-        <hr style={dividerStyle} />
-
-        <section ref={el => { sectionRefs.current[2] = el }} style={sectionBlockStyle}>
-          {sectionAnchor("3", "Work", lineItems.length ? `${lineItems.length} added` : undefined)}
-
-          {rateSheet.length > 0 && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
-              {rateSheet.slice(0, 8).map((item, i) => (
-                <button key={i} onClick={() => addFromRateSheet(item)} style={{
-                  padding: "8px 12px", borderRadius: 100,
-                  border: "1px solid rgba(255,255,255,0.12)", backgroundColor: "rgba(255,255,255,0.055)",
-                  color: "rgba(255,255,255,0.68)", fontSize: 12, fontWeight: 750, cursor: "pointer",
-                }}>
-                  + {item.description}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {addingItem ? (
-            <div style={{ borderRadius: 20, border: "1px solid rgba(255,255,255,0.08)", padding: 14, marginBottom: 14, backgroundColor: "rgba(255,255,255,0.025)" }}>
-              <input value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder="Describe the work" style={{ ...fieldStyle, fontSize: 17, marginBottom: 10 }} />
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
-                {(["flat", "rate"] as const).map(mode => (
-                  <button key={mode} onClick={() => setPricingMode(mode)} style={{
-                    height: 46, borderRadius: 14, border: "1px solid",
-                    borderColor: pricingMode === mode ? `${SIGNAL_GREEN}88` : "rgba(255,255,255,0.08)",
-                    backgroundColor: pricingMode === mode ? "rgba(50,208,116,0.10)" : "rgba(255,255,255,0.025)",
-                    color: pricingMode === mode ? SIGNAL_GREEN : "rgba(255,255,255,0.44)",
-                    fontSize: 14, fontWeight: 800, cursor: "pointer",
-                  }}>{mode === "flat" ? "Flat price" : "Qty x rate"}</button>
-                ))}
-              </div>
-
-              {pricingMode === "flat" ? (
-                <input value={newPrice} onChange={e => setNewPrice(e.target.value)} type="number" inputMode="decimal" placeholder="Amount" style={{ ...fieldStyle, marginBottom: 10 }} />
-              ) : (
-                <div style={{ display: "grid", gridTemplateColumns: "82px minmax(0, 1fr) minmax(104px, 0.8fr)", gap: 8, marginBottom: 10 }}>
-                  <input value={newQty} onChange={e => setNewQty(e.target.value)} type="number" inputMode="decimal" placeholder="Qty" style={fieldStyle} />
-                  <select value={newUnit} onChange={e => setNewUnit(e.target.value)} style={{ ...fieldStyle, appearance: "none" }}>
-                    {UNIT_OPTIONS.map(opt => <option key={opt.value} value={opt.value} style={{ color: "#111" }}>{opt.label}</option>)}
-                  </select>
-                  <input value={newPrice} onChange={e => setNewPrice(e.target.value)} type="number" inputMode="decimal" placeholder="Rate" style={fieldStyle} />
-                </div>
-              )}
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 12 }}>
-                {(["labor", "materials", "other"] as const).map(c => (
-                  <button key={c} onClick={() => setNewCat(c)} style={{
-                    height: 42, borderRadius: 14, border: "1px solid",
-                    borderColor: newCat === c ? `${SIGNAL_GREEN}88` : "rgba(255,255,255,0.08)",
-                    backgroundColor: newCat === c ? "rgba(50,208,116,0.10)" : "rgba(255,255,255,0.02)",
-                    color: newCat === c ? SIGNAL_GREEN : "rgba(255,255,255,0.36)",
-                    fontSize: 12, fontWeight: 800, cursor: "pointer",
-                  }}>
-                    {c.charAt(0).toUpperCase() + c.slice(1)}
-                  </button>
-                ))}
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "0.9fr 1.4fr", gap: 8 }}>
-                <button onClick={() => { resetNewItem(); setAddingItem(false) }} style={{ height: 48, borderRadius: 15, border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "transparent", color: "rgba(255,255,255,0.4)", fontSize: 14, fontWeight: 750, cursor: "pointer" }}>Cancel</button>
-                <button onClick={addManualItem} disabled={!newDesc.trim() || !newPrice || Number(newPrice) <= 0} style={{
-                  height: 48, borderRadius: 15, border: "none",
-                  backgroundColor: newDesc.trim() && Number(newPrice) > 0 ? SIGNAL_GREEN : "rgba(255,255,255,0.065)",
-                  color: newDesc.trim() && Number(newPrice) > 0 ? FOUND_BLACK : "rgba(255,255,255,0.24)",
-                  fontSize: 14, fontWeight: 850, cursor: newDesc.trim() && Number(newPrice) > 0 ? "pointer" : "default",
-                }}>Add work</button>
-              </div>
-            </div>
-          ) : (
-            <button onClick={() => setAddingItem(true)} style={{ width: "100%", height: 52, borderRadius: 17, border: "1px solid rgba(255,255,255,0.08)", backgroundColor: "rgba(255,255,255,0.025)", color: SIGNAL_GREEN, fontSize: 15, fontWeight: 850, cursor: "pointer", marginBottom: 14 }}>Add work</button>
-          )}
-
-          {lineItems.length > 0 ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {lineItems.map((item, i) => {
-                const isFlat = item.quantity === 1 && !item.unit
-                return (
-                  <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto 32px", gap: 10, alignItems: "center", padding: "12px 12px 12px 14px", borderRadius: 17, backgroundColor: "rgba(255,255,255,0.052)", border: "1px solid rgba(255,255,255,0.06)" }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ color: "white", fontSize: 15, fontWeight: 750, lineHeight: 1.25, marginBottom: 4, overflowWrap: "anywhere" }}>{item.description}</div>
-                      <div style={{ color: "rgba(255,255,255,0.38)", fontSize: 12, fontWeight: 650 }}>
-                        {isFlat ? "Flat price" : `${item.quantity} ${item.unit || "unit"} x ${fmt(item.unit_price)}`}
-                      </div>
-                    </div>
-                    <div style={{ color: "white", fontSize: 15, fontWeight: 850, flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</div>
-                    <button onClick={() => removeItem(i)} aria-label="Remove work" style={{ width: 32, height: 32, borderRadius: 16, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.32)", cursor: "pointer", fontSize: 17, lineHeight: 1 }}>x</button>
-                  </div>
-                )
-              })}
-            </div>
-          ) : (
-            <div style={{ padding: "12px 4px 2px", color: "rgba(255,255,255,0.26)", fontSize: 14, fontWeight: 650 }}>No work added yet.</div>
-          )}
-        </section>
-
-        <hr style={dividerStyle} />
-
-        <section ref={el => { sectionRefs.current[3] = el }} style={sectionBlockStyle}>
-          {sectionAnchor("4", "Price")}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-              <span style={{ color: "rgba(255,255,255,0.62)", fontSize: 15, fontWeight: 750 }}>Tax rate</span>
-              {taxRate > 0 && taxRate !== defaultTaxRate && (
-                <button onClick={saveDefaultTax} style={{ padding: "5px 9px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.12)", background: "transparent", color: "rgba(255,255,255,0.35)", fontSize: 11, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}>
-                  {taxSaved ? "Saved" : "Save default"}
-                </button>
-              )}
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={taxInput}
-                onChange={e => handleTaxInput(e.target.value)}
-                placeholder="8.7"
-                style={{ ...fieldStyle, width: 90, padding: "10px 13px", textAlign: "right", fontSize: 17 }}
-              />
-              <span style={{ color: "rgba(255,255,255,0.45)", fontSize: 15, fontWeight: 750 }}>%</span>
-            </div>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 16 }}>
-              <span style={{ color: "rgba(255,255,255,0.45)", fontSize: 14, fontWeight: 650 }}>Subtotal</span>
-              <span style={{ color: "rgba(255,255,255,0.72)", fontSize: 14, fontWeight: 800 }}>{fmt(subtotal)}</span>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 16 }}>
-              <span style={{ color: "rgba(255,255,255,0.45)", fontSize: 14, fontWeight: 650 }}>Tax</span>
-              <span style={{ color: "rgba(255,255,255,0.72)", fontSize: 14, fontWeight: 800 }}>{fmt(taxAmt)}</span>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-              <span style={{ color: "white", fontSize: 17, fontWeight: 850 }}>Total</span>
-              <span style={{ color: SIGNAL_GREEN, fontSize: 28, lineHeight: 1, fontWeight: 900, letterSpacing: 0 }}>{fmt(total)}</span>
-            </div>
-          </div>
-        </section>
-
-        <hr style={dividerStyle} />
-
-        <section ref={el => { sectionRefs.current[4] = el }} style={{ ...sectionBlockStyle, marginBottom: 16 }}>
-          {sectionAnchor("5", "Review", clientFirst.trim() ? [clientFirst.trim(), clientLast.trim()].filter(Boolean).join(" ") : undefined)}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 12, alignItems: "center" }}>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ color: "rgba(255,255,255,0.42)", fontSize: 13, fontWeight: 700, marginBottom: 5 }}>Ready total</div>
-              <div style={{ color: "white", fontSize: 22, fontWeight: 900, letterSpacing: 0 }}>{fmt(total)}</div>
-            </div>
-            <div style={{ color: "rgba(255,255,255,0.36)", fontSize: 13, fontWeight: 700, textAlign: "right" }}>{lineItems.length} work item{lineItems.length === 1 ? "" : "s"}</div>
-          </div>
-        </section>
-
-        {saveError && (
-          <div style={{ marginBottom: 12, padding: "12px 14px", borderRadius: 14, backgroundColor: "rgba(255,69,58,0.08)", border: "1px solid rgba(255,69,58,0.18)", color: "#FF453A", fontSize: 13, fontWeight: 700 }}>{saveError}</div>
         )}
 
-        <div style={{
-          position: canSave ? "sticky" : "static",
-          bottom: 0,
-          margin: "0 -2px",
-          padding: canSave ? "12px 0 max(env(safe-area-inset-bottom), 12px)" : "0 0 max(env(safe-area-inset-bottom), 0px)",
-          background: canSave ? "linear-gradient(180deg, rgba(11,15,12,0), #0B0F0C 30%)" : "transparent",
-        }}>
-          <button
-            onClick={handleSave}
-            disabled={!canSave}
-            style={{
-              width: "100%", minHeight: 58, borderRadius: 18, border: "none",
-              backgroundColor: canSave ? SIGNAL_GREEN : "rgba(255,255,255,0.08)",
-              color: canSave ? FOUND_BLACK : "rgba(255,255,255,0.24)",
-              fontSize: 16, fontWeight: 900, cursor: canSave ? "pointer" : "default",
-              boxShadow: canSave ? `0 12px 30px ${SIGNAL_GREEN}20` : "none",
-            }}
-          >
-            {saving ? "Saving..." : "Review & send"}
+        {/* Totals and tax */}
+        <div style={{ ...cardStyle, marginTop: 12 }}>
+          {lineItems.length > 0 && (
+            <div style={totalRowStyle}><span style={{ color: "rgba(255,255,255,0.6)" }}>Subtotal</span><span>{fmt(subtotal)}</span></div>
+          )}
+          <div style={{ ...totalRowStyle, alignItems: "center", borderTop: lineItems.length ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
+            <span style={{ color: "rgba(255,255,255,0.6)" }}>Tax</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              {lineItems.length > 0 && taxRate > 0 && <span style={{ color: "rgba(255,255,255,0.6)" }}>{fmt(taxAmt)}</span>}
+              <span style={{ display: "flex", alignItems: "center", gap: 2, backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 10, padding: "4px 10px" }}>
+                <input type="text" inputMode="decimal" value={taxInput} onChange={e => handleTaxInput(e.target.value)} placeholder="0" aria-label="Tax rate" style={{ width: 44, background: "none", border: "none", color: "white", fontSize: 16, fontWeight: 600, textAlign: "right", outline: "none" }} />
+                <span style={{ color: "rgba(255,255,255,0.5)" }}>%</span>
+              </span>
+            </span>
+          </div>
+          {lineItems.length > 0 && (
+            <div style={{ ...totalRowStyle, borderTop: "1px solid rgba(255,255,255,0.07)", fontSize: 17, fontWeight: 800 }}><span>Total</span><span>{fmt(total)}</span></div>
+          )}
+        </div>
+        {taxRate !== defaultTaxRate && (
+          <button type="button" onClick={saveDefaultTax} style={{ display: "block", margin: "8px 4px 0 auto", background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 14, fontWeight: 600, cursor: "pointer", padding: "6px 0" }}>
+            {taxSaved ? "Saved as your usual rate" : `Make ${taxInputFromRate(taxRate) || "0"}% my usual rate`}
           </button>
-          <div style={{ textAlign: "center", marginTop: 8, color: "rgba(255,255,255,0.36)", fontSize: 13 }}>You can check everything before it goes out.</div>
+        )}
+
+        {saveError && (
+          <div style={{ marginTop: 14, padding: "11px 14px", borderRadius: 12, backgroundColor: "rgba(255,69,58,0.08)", border: "1px solid rgba(255,69,58,0.18)", color: "#FF453A", fontSize: 13, lineHeight: 1.45 }}>{saveError}</div>
+        )}
+
+        <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)` }}>
+          <button type="button" onClick={() => handleSave("review")} disabled={!canReview} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: canReview ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: canReview ? FOUND_BLACK : "rgba(255,255,255,0.3)", fontSize: 17, fontWeight: 800, cursor: canReview ? "pointer" : "default" }}>
+            {saving === "review" ? "Saving…" : "Review & send"}
+          </button>
+          {hint && <div style={{ textAlign: "center", marginTop: 8, color: "rgba(255,255,255,0.4)", fontSize: 13 }}>{hint}</div>}
         </div>
       </div>
+
+      {page === "pick" && (
+        <CustomerPickerPage
+          leads={leads}
+          pastEstimates={pastEstimates}
+          hasCustomer={Boolean(customer)}
+          onBack={() => setPage(customer ? "customer" : null)}
+          onPickLead={lead => { applyLead(lead); setPage(null) }}
+          onPickPast={est => {
+            setCustomer({
+              first: est.client_first_name ?? splitName(est.client_name).first,
+              last: est.client_last_name ?? splitName(est.client_name).last,
+              company: est.client_company ?? "",
+              phone: est.client_phone ?? "",
+              email: est.client_email ?? "",
+              address: normalizeAddressText(est.property_address),
+            })
+            setPage(null)
+          }}
+          onNew={() => { setCustomer(null); setPage("customer") }}
+        />
+      )}
+
+      {page === "customer" && (
+        <CustomerFormPage
+          initial={customer ?? EMPTY_CUSTOMER}
+          isNew={!customer}
+          locationBias={locationBias}
+          onBack={() => setPage(customer ? null : "pick")}
+          onDone={c => { setCustomer(c); setPage(null) }}
+          onChooseOther={() => setPage("pick")}
+        />
+      )}
+
+      {page === "job" && (
+        <div role="dialog" aria-modal="true" aria-label="Job" style={fullPageStyle(80)}>
+          <PageTop left={<BackArrowButton onClick={() => setPage(null)} />} title="Job" />
+          <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, lineHeight: 1.45, padding: "8px 4px 4px" }}>
+            Link a job to keep its photos with this estimate.
+          </div>
+          <div style={{ ...cardStyle, marginTop: 14 }}>
+            <button type="button" onClick={handleCreateJob} disabled={creatingJob} style={{ ...rowButtonStyle, color: SIGNAL_GREEN, fontSize: 16, fontWeight: 650 }}>
+              {creatingJob ? "Creating…" : `+ New job${name ? ` for ${name}` : ""}`}
+            </button>
+            {jobId && (
+              <button type="button" onClick={() => { setJobId(null); setPage(null) }} style={{ ...rowButtonStyle, borderTop: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.75)", fontSize: 16 }}>No job</button>
+            )}
+          </div>
+          {jobs.length > 0 && (
+            <>
+              <div style={sectionLabelStyle}>Your jobs</div>
+              <div style={cardStyle}>
+                {jobs.map((j, i) => (
+                  <button key={j.id} type="button" onClick={() => { setJobId(j.id); setPage(null) }} style={{ ...rowButtonStyle, borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
+                    <RowText title={j.name} sub={j.customer_name && j.customer_name !== j.name ? j.customer_name : undefined} />
+                    {j.id === jobId && <span style={{ color: SIGNAL_GREEN, fontSize: 18, fontWeight: 700 }} aria-label="Selected">✓</span>}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {workPage && (
+        <AddWorkPage
+          rateSheet={rateSheet}
+          initial={workPage.index !== null ? lineItems[workPage.index] : undefined}
+          onAdd={item => {
+            const index = workPage.index
+            setLineItems(prev => index === null ? [...prev, item] : prev.map((it, i) => i === index ? { ...it, ...item } : it))
+          }}
+          onRemove={workPage.index !== null ? () => {
+            const index = workPage.index
+            setLineItems(prev => prev.filter((_, i) => i !== index))
+            setWorkPage(null)
+          } : undefined}
+          onClose={() => setWorkPage(null)}
+        />
+      )}
+
+      {confirmElement}
+    </>
+  )
+}
+
+function CustomerPickerPage({ leads, pastEstimates, hasCustomer, onBack, onPickLead, onPickPast, onNew }: {
+  leads: LeadSuggestion[]
+  pastEstimates: Estimate[]
+  hasCustomer: boolean
+  onBack: () => void
+  onPickLead: (lead: LeadSuggestion) => void
+  onPickPast: (est: Estimate) => void
+  onNew: () => void
+}) {
+  const [query, setQuery] = useState("")
+  const q = query.trim().toLowerCase()
+  const matches = (...values: (string | null | undefined)[]) => !q || values.some(v => (v ?? "").toLowerCase().includes(q))
+
+  const waiting = leads.filter(l => l.status !== "spam" && l.status !== "done" && l.name && l.name !== "Unknown")
+  const leadNames = new Set(waiting.map(l => l.name.trim().toLowerCase()))
+  const seen = new Set<string>()
+  const clients: Estimate[] = []
+  for (const est of pastEstimates) {
+    const key = (est.client_name ?? "").trim().toLowerCase()
+    if (!key || seen.has(key) || leadNames.has(key)) continue
+    seen.add(key)
+    clients.push(est)
+  }
+  const shownLeads = waiting.filter(l => matches(l.name, l.phone, l.email, leadProject(l))).slice(0, q ? 20 : 8)
+  const shownClients = clients.filter(c => matches(c.client_name, c.client_phone, c.client_email, c.property_address)).slice(0, q ? 20 : 8)
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Who's it for?" style={fullPageStyle(80)}>
+      <PageTop left={hasCustomer ? <BackArrowButton onClick={onBack} /> : <button type="button" onClick={onBack} style={topTextButton()}>Cancel</button>} title="Who's it for?" />
+      <input
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+        placeholder="Search requests and clients"
+        aria-label="Search requests and clients"
+        style={{ width: "100%", boxSizing: "border-box", marginTop: 8, padding: "12px 14px", borderRadius: 12, border: "none", backgroundColor: "#141816", color: "white", fontSize: 16, outline: "none" }}
+      />
+
+      {shownLeads.length > 0 && (
+        <>
+          <div style={sectionLabelStyle}>Waiting for an estimate</div>
+          <div style={cardStyle}>
+            {shownLeads.map((lead, i) => {
+              const sub = [leadProject(lead), whenLabel(lead.created_at)].filter(Boolean).join(" · ")
+              return (
+                <button key={lead.id} type="button" onClick={() => onPickLead(lead)} style={{ ...rowButtonStyle, borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
+                  <Avatar name={lead.name} />
+                  <RowText title={lead.name} sub={sub || (lead.phone ? formatPhoneDisplay(lead.phone) : lead.email ?? undefined)} />
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+
+      {shownClients.length > 0 && (
+        <>
+          <div style={sectionLabelStyle}>Your clients</div>
+          <div style={cardStyle}>
+            {shownClients.map((est, i) => (
+              <button key={est.id} type="button" onClick={() => onPickPast(est)} style={{ ...rowButtonStyle, borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
+                <Avatar name={est.client_name} />
+                <RowText title={est.client_name} sub={normalizeAddressText(est.property_address) || (est.client_phone ? formatPhoneDisplay(est.client_phone) : est.client_email ?? undefined)} />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {q && shownLeads.length === 0 && shownClients.length === 0 && (
+        <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, padding: "22px 4px 0", textAlign: "center" }}>No one matches “{query.trim()}”.</div>
+      )}
+
+      <div style={{ ...cardStyle, marginTop: 18 }}>
+        <button type="button" onClick={onNew} style={{ ...rowButtonStyle }}>
+          <span style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#22302A", color: SIGNAL_GREEN, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 500, flexShrink: 0 }}>+</span>
+          <RowText title="Someone new" sub="Name, phone, email and address" titleColor={SIGNAL_GREEN} />
+        </button>
       </div>
     </div>
   )
 }
+
+function CustomerFormPage({ initial, isNew, locationBias, onBack, onDone, onChooseOther }: {
+  initial: CustomerDraft
+  isNew: boolean
+  locationBias?: string
+  onBack: () => void
+  onDone: (c: CustomerDraft) => void
+  onChooseOther: () => void
+}) {
+  const [c, setC] = useState<CustomerDraft>(initial)
+  const ready = c.first.trim().length > 0
+  const set = (key: keyof CustomerDraft) => (e: React.ChangeEvent<HTMLInputElement>) => setC(prev => ({ ...prev, [key]: e.target.value }))
+  const field: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "14px 16px", border: "none", background: "none", color: "white", fontSize: 16, outline: "none" }
+  const divider = { borderTop: "1px solid rgba(255,255,255,0.07)" }
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Customer" style={fullPageStyle(85)}>
+      <PageTop
+        left={<BackArrowButton onClick={onBack} />}
+        title={isNew ? "New customer" : "Customer"}
+        right={<button type="button" onClick={() => ready && onDone({ ...c, address: normalizeAddressText(c.address) })} disabled={!ready} style={topTextButton(ready)}>Done</button>}
+      />
+      <div style={{ ...cardStyle, marginTop: 14 }}>
+        <input autoFocus={isNew} value={c.first} onChange={set("first")} placeholder="First name" aria-label="First name" autoComplete="off" style={field} />
+        <div style={divider}><input value={c.last} onChange={set("last")} placeholder="Last name" aria-label="Last name" autoComplete="off" style={field} /></div>
+        <div style={divider}><input value={c.company} onChange={set("company")} placeholder="Company (optional)" aria-label="Company" autoComplete="off" style={field} /></div>
+      </div>
+      <div style={{ ...cardStyle, marginTop: 12 }}>
+        <input value={c.phone} onChange={set("phone")} type="tel" inputMode="tel" placeholder="Phone" aria-label="Phone" style={field} />
+        <div style={divider}><input value={c.email} onChange={set("email")} type="email" inputMode="email" autoCapitalize="none" placeholder="Email" aria-label="Email" style={field} /></div>
+      </div>
+      <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600, padding: "18px 4px 8px" }}>Job address</div>
+      <PlacesInput value={c.address} onChange={value => setC(prev => ({ ...prev, address: value }))} locationBias={locationBias} placeholder="Where's the work?" style={{ ...inputStyle, padding: "14px 16px", borderRadius: 16, border: "none", backgroundColor: "#141816", fontSize: 16 }} />
+      {!isNew && (
+        <button type="button" onClick={onChooseOther} style={{ display: "block", margin: "22px auto 0", background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 15, fontWeight: 600, cursor: "pointer", padding: "8px 0" }}>Choose someone else</button>
+      )}
+    </div>
+  )
+}
+
 // ── Detail Sheet ──────────────────────────────────────────────────────────────
 
-function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, companyStripeReady, locationBias, rateSheet, jobs, returnToJob = false, onJobCreated, onClose, onUpdate, onSend, onDelete, onSync }: {
+function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, companyStripeReady, locationBias, rateSheet, jobs, returnToJob = false, initialMode = "view", onJobCreated, onClose, onUpdate, onSend, onDelete, onSync }: {
   estimate: Estimate
   companySlug: string
   companyCustomDomain: string | null
@@ -1267,6 +1240,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   rateSheet: RateSheetItem[]
   jobs: JobAlbum[]
   returnToJob?: boolean
+  initialMode?: "view" | "send_options"
   onJobCreated: (job: JobAlbum) => void
   onClose: () => void
   onUpdate: (patch: Record<string, unknown>) => Promise<Estimate | null>
@@ -1274,7 +1248,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   onDelete: () => void
   onSync: (fresh: Estimate) => void
 }) {
-  const [mode, setMode] = useState<"view" | "edit" | "confirm_delete" | "send_options">("view")
+  const [mode, setMode] = useState<"view" | "edit" | "confirm_delete" | "send_options">(initialMode)
   const initialItems = estimate.estimate_line_items ?? []
   const [editItems, setEditItems] = useState<LineItem[]>(() => initialItems.map(i => ({ ...i })))
   const [editTax, setEditTax] = useState(() => Number(estimate.tax_rate) || 0)
@@ -1978,17 +1952,19 @@ const WORK_KINDS = [
 ]
 
 // Adding one line of work is its own full page (no slide-ups).
-function AddWorkPage({ rateSheet, onAdd, onClose }: {
+function AddWorkPage({ rateSheet, initial, onAdd, onRemove, onClose }: {
   rateSheet: RateSheetItem[]
+  initial?: LineItem
   onAdd: (item: LineItem) => Promise<void> | void
+  onRemove?: () => void
   onClose: () => void
 }) {
-  const [desc, setDesc] = useState("")
-  const [qty, setQty] = useState(1)
-  const [qtyInput, setQtyInput] = useState("1")
-  const [unit, setUnit] = useState("")
-  const [price, setPrice] = useState("")
-  const [kind, setKind] = useState("labor")
+  const [desc, setDesc] = useState(initial?.description ?? "")
+  const [qty, setQty] = useState(Number(initial?.quantity) || 1)
+  const [qtyInput, setQtyInput] = useState(String(Number(initial?.quantity) || 1))
+  const [unit, setUnit] = useState(initial?.unit ?? "")
+  const [price, setPrice] = useState(initial ? String(initial.unit_price) : "")
+  const [kind, setKind] = useState((initial?.category || "labor").toLowerCase())
   const [saving, setSaving] = useState(false)
   const priceNumber = Number(price.replace(/[$,]/g, "")) || 0
   const ready = desc.trim().length > 0 && priceNumber > 0 && qty > 0
@@ -2021,16 +1997,16 @@ function AddWorkPage({ rateSheet, onAdd, onClose }: {
   const stepper: React.CSSProperties = { width: 34, height: 34, borderRadius: 17, border: "none", backgroundColor: "#22302A", color: SIGNAL_GREEN, fontSize: 20, lineHeight: 1, cursor: "pointer" }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Add work" style={{ position: "fixed", inset: 0, zIndex: 90, backgroundColor: FOUND_BLACK, overflowY: "auto", overscrollBehavior: "contain", padding: "calc(env(safe-area-inset-top, 0px) + 6px) 22px calc(env(safe-area-inset-bottom, 0px) + 120px)" } as React.CSSProperties}>
+    <div role="dialog" aria-modal="true" aria-label={initial ? "Edit work" : "Add work"} style={{ position: "fixed", inset: 0, zIndex: 90, backgroundColor: FOUND_BLACK, overflowY: "auto", overscrollBehavior: "contain", padding: "calc(env(safe-area-inset-top, 0px) + 6px) 22px calc(env(safe-area-inset-bottom, 0px) + 120px)" } as React.CSSProperties}>
       <div style={{ display: "grid", gridTemplateColumns: "72px minmax(0, 1fr) 72px", alignItems: "center" }}>
         <button type="button" onClick={onClose} style={{ height: 44, background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 17, fontWeight: 600, cursor: "pointer", padding: 0, textAlign: "left" }}>Cancel</button>
-        <h2 style={{ margin: 0, color: "white", fontSize: 17, fontWeight: 750, textAlign: "center" }}>Add work</h2>
+        <h2 style={{ margin: 0, color: "white", fontSize: 17, fontWeight: 750, textAlign: "center" }}>{initial ? "Edit work" : "Add work"}</h2>
         <span aria-hidden="true" />
       </div>
 
       <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600, padding: "18px 4px 8px" }}>What&apos;s the work?</div>
       <input
-        autoFocus
+        autoFocus={!initial}
         value={desc}
         onChange={e => setDesc(e.target.value)}
         placeholder="e.g. Install ceiling speakers"
@@ -2084,10 +2060,13 @@ function AddWorkPage({ rateSheet, onAdd, onClose }: {
 
       <div style={{ textAlign: "center", marginTop: 26, color: "rgba(255,255,255,0.5)", fontSize: 14 }}>Line total</div>
       <div style={{ textAlign: "center", color: "white", fontSize: 34, fontWeight: 800, letterSpacing: "-0.03em" }}>{fmt(qty * priceNumber)}</div>
+      {onRemove && (
+        <button type="button" onClick={onRemove} style={{ display: "block", margin: "22px auto 0", background: "none", border: "none", color: "#FF453A", fontSize: 16, fontWeight: 600, cursor: "pointer", padding: "8px 0" }}>Remove this work</button>
+      )}
 
       <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)` }}>
         <button type="button" onClick={add} disabled={!ready || saving} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: ready ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: ready ? FOUND_BLACK : "rgba(255,255,255,0.3)", fontSize: 17, fontWeight: 800, cursor: ready ? "pointer" : "default" }}>
-          {saving ? "Adding..." : "Add to estimate"}
+          {saving ? (initial ? "Saving..." : "Adding...") : initial ? "Save" : "Add to estimate"}
         </button>
       </div>
     </div>
