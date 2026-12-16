@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation"
+import type { Metadata } from "next"
+import { getPublicSiteOrigin } from "@/lib/siteUrl"
 import { getCompanyBySlug, getCompanyByDomain } from "@/lib/company"
 import { createAdminClient } from "@/lib/supabase/admin"
 import AcceptButton from "./AcceptButton"
@@ -17,6 +19,41 @@ function contrastColor(hex: string): string {
   const g = parseInt(hex.slice(3, 5), 16)
   const b = parseInt(hex.slice(5, 7), 16)
   return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? "#000000" : "#ffffff"
+}
+
+// The link card a customer sees when the estimate is texted or emailed.
+// Short on purpose: no amount or customer name (cards get forwarded and
+// saved), and hidden from search engines.
+export async function generateMetadata(
+  { params }: { params: Promise<{ slug: string; id: string }> }
+): Promise<Metadata> {
+  const { slug } = await params
+  const company = slug.startsWith("__domain__")
+    ? await getCompanyByDomain(slug.replace("__domain__", ""))
+    : await getCompanyBySlug(slug)
+  if (!company) return { robots: { index: false, follow: false } }
+
+  const config = company.website_config
+  const origin = getPublicSiteOrigin(company.slug, config?.custom_domain)
+  const version = config?.site_icon_generated_at || config?.updated_at
+  const ogImageUrl = `${origin}/site-og${version ? `?v=${encodeURIComponent(version)}` : ""}`
+  const title = `Estimate from ${company.name}`
+  const description = "Tap to view and approve"
+
+  return {
+    title: { absolute: title },
+    description,
+    robots: { index: false, follow: false },
+    alternates: { canonical: null },
+    openGraph: {
+      type: "website",
+      siteName: company.name,
+      title,
+      description,
+      images: [{ url: ogImageUrl, alt: company.name, width: 1200, height: 630, type: "image/png" }],
+    },
+    twitter: { card: "summary", title, description, images: [ogImageUrl] },
+  }
 }
 
 export default async function EstimateClientPage({

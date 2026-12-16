@@ -2,6 +2,14 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Estimate link card says just "Estimate from [business]" (approved by Shawn)
+
+- Shawn texted himself an estimate: the link card showed the website's search title (business, city and every service).
+- Cause: the estimate page had no title of its own, so it borrowed the website's.
+- Fixed (`src/app/[slug]/q/[id]/page.tsx`, website only, no app build): the card reads "Estimate from Audio Pro" with "Tap to view and approve" and the same photo. No amount or customer name on the card (cards get forwarded and saved). Estimate pages are now hidden from search engines.
+- Not viewed on an iPhone.
+- Shawn's test: send a new estimate by text (Messages remembers old cards per link): the card says "Estimate from Audio Pro".
+
 ## December 16 — New estimate is now a guided flow (approved by Shawn)
 
 - Shawn didn't like the one-page New estimate after seeing it on his iPhone and pointed to the Mambo Studio booking flow as the feel he wants (who, then what, then a summary with one button).
