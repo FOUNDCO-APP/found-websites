@@ -1,6 +1,8 @@
 import { requireDashboardAccess } from "@/lib/auth/getAuthUser"
 import HomeOnlyHeader from "@/components/dashboard/HomeOnlyHeader"
 import PushAlertsSetup from "@/components/dashboard/PushAlertsSetup"
+import AppLock from "@/components/dashboard/AppLock"
+import { APP_LOCK_BOOT_SCRIPT } from "@/lib/nativeAppLock"
 import { getCompany, isAdminOverrideActive, getCompanyRole } from "@/lib/dashboard/getCompany"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { redirect } from "next/navigation"
@@ -38,9 +40,13 @@ function DashboardShellFallback() {
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<DashboardShellFallback />}>
-      <DashboardChrome>{children}</DashboardChrome>
-    </Suspense>
+    <>
+      <script dangerouslySetInnerHTML={{ __html: APP_LOCK_BOOT_SCRIPT }} />
+      <AppLock />
+      <Suspense fallback={<DashboardShellFallback />}>
+        <DashboardChrome>{children}</DashboardChrome>
+      </Suspense>
+    </>
   )
 }
 
