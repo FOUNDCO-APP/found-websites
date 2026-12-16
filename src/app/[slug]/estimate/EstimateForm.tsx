@@ -1,5 +1,6 @@
 "use client"
-import { useActionState, useMemo } from "react"
+import { useActionState, useMemo, useState } from "react"
+import FormThankYou, { readThankYouDetails, type ThankYouDetails } from "@/components/FormThankYou"
 import { submitLead } from "@/app/actions/leads"
 import { getServiceField } from "@/lib/bookings/bookingVocab"
 
@@ -63,36 +64,37 @@ export default function EstimateForm({
   services,
   primaryColor,
   industryCategory = "",
+  businessName = "",
+  businessPhone = null,
 }: {
   companyId: string
   services: { name: string }[]
   primaryColor: string
   industryCategory?: string
+  businessName?: string
+  businessPhone?: string | null
 }) {
   const [state, formAction, pending] = useActionState(submitLead, initialState)
   const formLoadedAt = useMemo(() => String(Date.now()), [])
+  const [details, setDetails] = useState<ThankYouDetails | null>(null)
   const extraFields = getExtraFields(industryCategory)
   const serviceField = getServiceField(industryCategory, services.map((service) => service.name))
 
   if (state.success) {
     return (
-      <div className="text-center py-16 px-8">
-        <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ backgroundColor: `${primaryColor}18` }}>
-          <svg className="w-8 h-8" fill="none" stroke={primaryColor} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-black mb-3" style={{ color: "#111111" }}>Request received!</h2>
-        <p className="text-gray-500 max-w-md mx-auto mb-2">
-          Check your email — we just sent you a confirmation. Someone will follow up within 1 business day, usually sooner.
-        </p>
-        <p className="text-sm text-gray-400">You can close this page.</p>
-      </div>
+      <FormThankYou
+        kind="estimate"
+        accent={primaryColor}
+        businessName={businessName}
+        businessPhone={businessPhone}
+        details={details}
+        nextLink={{ href: "/gallery", label: "See our work" }}
+      />
     )
   }
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} onSubmit={(e) => setDetails(readThankYouDetails(e.currentTarget))} className="space-y-5">
       <input type="hidden" name="company_id" value={companyId} />
       <input type="hidden" name="request_type" value="estimate_request" />
       <input type="hidden" name="request_source" value="estimate_form" />

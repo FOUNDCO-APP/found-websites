@@ -98,6 +98,8 @@ export default async function EstimatePage({ params }: { params: Promise<{ slug:
                 services={services}
                 primaryColor={primary}
                 industryCategory={company.industry_category ?? ""}
+                businessName={company.name}
+                businessPhone={company.phone_visible !== false ? company.phone ?? null : null}
               />
             </div>
 

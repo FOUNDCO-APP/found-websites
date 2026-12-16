@@ -2,6 +2,20 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Customer thank-you screens redesigned (approved by Shawn)
+
+- Shawn: after a customer sends a form, the page that shows is weak; it should excite them that they'll get a call.
+- Mockup approved: https://claude.ai/artifact/LYDZYW891qxzeZUcGhXb3F
+- Built (website only, no app build): one shared `components/FormThankYou.tsx`, used by the contact form, the estimate form, the booking request form and the "Ask about this job" form on shared project pages, so every template gets it.
+  1. A big check in the business's own color pops in with a soft pulse (still for people with Reduce Motion), and the customer's first name is in the headline ("You're all set, Maria!").
+  2. Estimate: "What happens next" in 3 steps (request received with what they asked for, the business calls or texts at the number they typed, they get their estimate).
+  3. Message: "You wrote" with their message. Booking request: day, time and party size, and it still says it's not booked until they hear back.
+  4. "Confirmation sent to" the email they typed, a "Can't wait? Call [business]" button (only when the business shows its phone), and a link onward (See our work, See the menu, Back to home).
+  5. The old promise "within 1 business day" is gone; nothing is promised that the owner didn't promise.
+- The booking form now hides the business phone when the owner turned "show phone" off.
+- Not viewed on an iPhone.
+- Shawn's test: send an estimate request and a contact message on audiopro.foundco.app: the new thank-you screen with your first name.
+
 ## December 16 — Faster open with the Face ID lock (Shawn's iPhone check)
 
 - Shawn: after the Face ID lock shipped, the FOUND opening screen stayed up about 8 seconds before the lock screen.

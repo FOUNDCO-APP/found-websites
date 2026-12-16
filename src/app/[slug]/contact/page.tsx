@@ -163,6 +163,8 @@ export default async function ContactPage({ params }: { params: Promise<{ slug: 
               <h2 className="text-xl font-black mb-1" style={{ color: "#111111" }}>{formTitle}</h2>
               <p className="text-sm text-gray-400 mb-6">{formSubtitle}</p>
               <ContactForm companyId={company.id} primaryColor={primary}
+                businessName={company.name}
+                businessPhone={company.phone_visible !== false ? company.phone ?? null : null}
                 isSecurityGuard={company.industry_category === "professional_services" && isSecurityGuardIndustry(company.sub_industry)} />
             </div>
 

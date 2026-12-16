@@ -1,5 +1,6 @@
 "use client"
-import { useActionState, useMemo } from "react"
+import { useActionState, useMemo, useState } from "react"
+import FormThankYou, { readThankYouDetails, type ThankYouDetails } from "@/components/FormThankYou"
 import { submitLead } from "@/app/actions/leads"
 
 const initialState = { success: false, error: "" }
@@ -10,33 +11,34 @@ export default function ContactForm({
   companyId,
   primaryColor,
   isSecurityGuard = false,
+  businessName = "",
+  businessPhone = null,
 }: {
   companyId: string
   primaryColor: string
   isSecurityGuard?: boolean
+  businessName?: string
+  businessPhone?: string | null
 }) {
   const [state, formAction, pending] = useActionState(submitLead, initialState)
   const formLoadedAt = useMemo(() => String(Date.now()), [])
+  const [details, setDetails] = useState<ThankYouDetails | null>(null)
 
   if (state.success) {
     return (
-      <div className="text-center py-12 px-6">
-        <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-5"
-          style={{ backgroundColor: `${primaryColor}18` }}>
-          <svg className="w-7 h-7" fill="none" stroke={primaryColor} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <h3 className="text-xl font-black mb-2" style={{ color: "#111111" }}>Message sent!</h3>
-        <p className="text-sm text-gray-500 max-w-xs mx-auto">
-          Check your email — we sent you a confirmation. We&apos;ll be in touch soon.
-        </p>
-      </div>
+      <FormThankYou
+        kind="message"
+        accent={primaryColor}
+        businessName={businessName}
+        businessPhone={businessPhone}
+        details={details}
+        nextLink={{ href: "/", label: "Back to home" }}
+      />
     )
   }
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form action={formAction} onSubmit={(e) => setDetails(readThankYouDetails(e.currentTarget))} className="space-y-4">
       <input type="hidden" name="company_id" value={companyId} />
       <input type="hidden" name="request_type" value="inquiry" />
       <input type="hidden" name="request_source" value="contact_form" />
