@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { checkPublicRateLimit, rateLimitResponse } from "@/lib/security/rateLimit"
 import { sendTrackedEmail } from "@/lib/emailLog"
+import { foundEmailLogo } from "@/lib/emailBrand"
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "foundco.app"
 
@@ -108,7 +109,7 @@ function buildMagicLinkEmail(link: string, code: string, isReset: boolean) {
           <!-- Wordmark -->
           <tr>
             <td align="center" style="padding:0 0 64px;">
-              <span style="font-size:16px;font-weight:300;color:#ffffff;letter-spacing:14px;text-transform:uppercase;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">FOUND</span>
+              ${foundEmailLogo(16)}
             </td>
           </tr>
 

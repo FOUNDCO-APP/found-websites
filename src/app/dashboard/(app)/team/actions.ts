@@ -4,6 +4,7 @@ import { getAuthUser } from "@/lib/auth/getAuthUser"
 import { getCompany, requireOwnerAccess, type CompanyRow } from "@/lib/dashboard/getCompany"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { sendTrackedEmail } from "@/lib/emailLog"
+import { foundEmailLogo } from "@/lib/emailBrand"
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "foundco.app"
 
@@ -138,7 +139,7 @@ function buildInviteEmail(link: string, companyName: string) {
         <table width="100%" style="max-width:460px;" cellpadding="0" cellspacing="0" border="0">
           <tr>
             <td align="center" style="padding:0 0 64px;">
-              <span style="font-size:16px;font-weight:300;color:#ffffff;letter-spacing:14px;text-transform:uppercase;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">FOUND</span>
+              ${foundEmailLogo(16)}
             </td>
           </tr>
           <tr>

@@ -1,11 +1,14 @@
 const WORDMARK_ASPECT_RATIO = 3848 / 632
 const WORDMARK_MASK_URL = "/brand/found-wordmark-black.png"
 
-// The Signal Green dot sits in the centre of the O. In the 3848 x 632
-// wordmark image the O centre is (1037, 308.5) and the dot is 124 across.
+// A small Signal Green O sits in the centre of the O: the same rounded shape
+// as the letter, scaled down. In the 3848 x 632 wordmark image the O centre
+// is (1037, 308.5); the mini O is 128 x 111 with 28px corners.
 const DOT_CENTER_X = 1037 / 3848
 const DOT_CENTER_Y = 308.5 / 632
-const DOT_SIZE = 124 / 632
+const DOT_WIDTH = 128 / 632
+const DOT_HEIGHT = 111 / 632
+const DOT_RADIUS = 28 / 632
 
 export default function FoundWordmark({
   height = 24,
@@ -18,13 +21,14 @@ export default function FoundWordmark({
   height?: number
   width?: number
   color?: string
-  /** Green "found it" dot in the O. On by default. */
+  /** Green "found it" mini O inside the O. On by default. */
   dot?: boolean
   className?: string
   style?: React.CSSProperties
 }) {
   const computedWidth = width ?? Math.round(height * WORDMARK_ASPECT_RATIO)
-  const dotSize = height * DOT_SIZE
+  const dotWidth = height * DOT_WIDTH
+  const dotHeight = height * DOT_HEIGHT
   return (
     <span
       className={className}
@@ -60,11 +64,11 @@ export default function FoundWordmark({
           aria-hidden="true"
           style={{
             position: "absolute",
-            left: `calc(${DOT_CENTER_X * 100}% - ${dotSize / 2}px)`,
-            top: `calc(${DOT_CENTER_Y * 100}% - ${dotSize / 2}px)`,
-            width: dotSize,
-            height: dotSize,
-            borderRadius: "50%",
+            left: `calc(${DOT_CENTER_X * 100}% - ${dotWidth / 2}px)`,
+            top: `calc(${DOT_CENTER_Y * 100}% - ${dotHeight / 2}px)`,
+            width: dotWidth,
+            height: dotHeight,
+            borderRadius: height * DOT_RADIUS,
             backgroundColor: "#32D074",
           }}
         />

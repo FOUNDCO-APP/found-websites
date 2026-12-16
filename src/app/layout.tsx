@@ -48,11 +48,13 @@ export const metadata: Metadata = {
   metadataBase: new URL(`https://${ROOT_DOMAIN}`),
   icons: {
     icon: [
-      { url: "/icons/found-favicon-32.png", sizes: "32x32", type: "image/png" },
-      { url: "/icons/found-favicon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/favicon.svg?v=6", type: "image/svg+xml" },
+      { url: "/icons/found-favicon-16.png?v=6", sizes: "16x16", type: "image/png" },
+      { url: "/icons/found-favicon-32.png?v=6", sizes: "32x32", type: "image/png" },
+      { url: "/icons/found-favicon-48.png?v=6", sizes: "48x48", type: "image/png" },
     ],
-    shortcut: "/favicon.ico",
-    apple: "/apple-touch-icon.png",
+    shortcut: "/favicon.ico?v=6",
+    apple: "/apple-touch-icon.png?v=6",
   },
 }
 
@@ -67,7 +69,7 @@ function rootSiteSchema(rootDomain: string) {
         "@id": `${origin}/#organization`,
         name: "Found",
         url: origin,
-        logo: `${origin}/icons/found-app-icon-v5-512.png`,
+        logo: `${origin}/icons/found-app-icon-v6-512.png`,
       },
       {
         "@type": "WebSite",

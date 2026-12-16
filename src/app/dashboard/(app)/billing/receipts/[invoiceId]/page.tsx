@@ -6,6 +6,7 @@ import { getCompany, requireOwnerAccess } from "@/lib/dashboard/getCompany"
 import { TEXT_OPACITY, GREEN, BLACK } from "@/lib/dashboard/typography"
 import ReceiptPrintButton from "@/components/dashboard/ReceiptPrintButton"
 import { TabPageHeader, BackArrow } from "@/components/dashboard/InnerPageBar"
+import FoundWordmark from "@/components/FoundWordmark"
 
 function formatMoney(amount: number, currency: string) {
   return new Intl.NumberFormat("en-US", {
@@ -87,7 +88,7 @@ export default async function FoundReceiptPage({ params }: { params: Promise<{ i
       <section className="found-receipt" style={{ marginTop: 16, borderRadius: 22, padding: 22, backgroundColor: "#FAFAF8", color: BLACK, display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
           <div>
-            <p style={{ margin: "0 0 4px", fontSize: 12, fontWeight: 700, letterSpacing: "1px", color: "rgba(8,10,9,0.58)" }}>FOUND</p>
+            <FoundWordmark height={13} color={BLACK} style={{ marginBottom: 8 }} />
             <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: BLACK }}>Billing receipt</h1>
           </div>
           <span style={{ height: 26, padding: "0 10px", borderRadius: 13, backgroundColor: paid ? "#DDF5E7" : "#F2ECDD", color: paid ? "#12783C" : "#7A5A12", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", whiteSpace: "nowrap" }}>{cleanStatus(invoice.status)}</span>
@@ -158,6 +159,8 @@ export default async function FoundReceiptPage({ params }: { params: Promise<{ i
             background: white !important;
             color: #080A09 !important;
             min-height: auto !important;
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
           }
           body * {
             visibility: hidden !important;

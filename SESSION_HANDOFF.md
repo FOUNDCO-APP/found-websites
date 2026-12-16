@@ -1,4 +1,18 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 16 — New logo mark: a mini green O inside the O (approved by Shawn, needs an app build)
+
+- Shawn chose option B: the round green dot in the O becomes a small rounded "O" with the same shape as the letter, everywhere. He asked for the browser-tab icon to be as sharp as Apple's.
+- Changed:
+  1. Website logo (`FoundWordmark`): the dot is now the mini O (128 x 111, 28 corners at full logo size).
+  2. Browser-tab icon: redrawn by hand on the pixel grid at 16, 32, 48 and 64 px, so it is sharp instead of blurry when shrunk. New `favicon.ico` (16/32/48), a real vector `favicon.svg`, and the `/icon` image. Links carry `?v=6` so browsers pick up the new one.
+  3. Home-screen icons (`found-app-icon-v6-*`, `apple-touch-icon`), the iPhone app icon, the app's opening-screen wordmark (`LaunchWordmark`), the web manifest and the install prompt.
+  4. Emails: login code, team invite, site live / activation, account deletion, saved-spot and new-client emails now show the real logo image (`/icons/found-email-wordmark-v1.png`) instead of the word FOUND typed in a system font. If a mail app blocks images, it still reads FOUND. The disabled draft education email is unchanged.
+  5. Billing receipt shows the real logo; the "site not found" page uses Signal Green.
+- Bug fixed: on my.foundco.app (dashboard, home-screen app, iPhone app) `/favicon.ico` and `/apple-touch-icon.png` returned "page not found", so the tab and Add to Home Screen could show a blank icon. They now load (`src/middleware.ts`).
+- Spark and other mail apps keep the sender picture they saved before; they update on their own over time.
+- Not viewed on an iPhone. The iPhone app icon and opening screen change after the next app build.
+- Shawn's test: open foundco.app and my.foundco.app in Safari: the tab shows the new mark. Send yourself a login code: the email header shows the real logo. After the app build: the home-screen icon and opening screen show the mini O.
+
 ## December 16 — Estimate Requests missing on businesses whose main button asks for an estimate
 
 - Shawn: on the demo business the dock had no Requests, and there was no Estimate Requests page anywhere.
