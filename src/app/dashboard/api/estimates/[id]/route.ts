@@ -18,7 +18,7 @@ export async function GET(req: Request, { params }: Params) {
   const { admin, company } = guard
   const { data } = await admin
     .from("estimates")
-    .select("*, estimate_line_items(id, sort_order, description, quantity, unit, unit_price, category, ai_generated)")
+    .select("*, estimate_line_items(id, sort_order, description, detail, quantity, unit, unit_price, category, ai_generated)")
     .eq("id", id)
     .eq("company_id", company.id)
     .single()
@@ -36,7 +36,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const { company } = guard
 
   const body = await req.json()
-  const { client_name, client_first_name, client_last_name, client_company, client_phone, client_email, title, property_address, status, payment_status, accepted_payment_choice, accepted_pay_later_at, payment_link_sent_at, line_items, add_line_item, expected_line_ids, tax_rate, sent_at, accepted_at, job_id } = body
+  const { client_name, client_first_name, client_last_name, client_company, client_phone, client_email, title, property_address, status, payment_status, accepted_payment_choice, accepted_pay_later_at, payment_link_sent_at, line_items, add_line_item, expected_line_ids, tax_rate, sent_at, accepted_at, job_id, scope, measurements, show_photos } = body
 
   const { admin } = guard
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() }
@@ -56,6 +56,9 @@ export async function PATCH(req: Request, { params }: Params) {
   if (sent_at !== undefined) updates.sent_at = sent_at
   if (accepted_at !== undefined) updates.accepted_at = accepted_at
   if (job_id !== undefined) updates.job_id = job_id || null
+  if (scope !== undefined) updates.scope = typeof scope === "string" ? scope.trim().slice(0, 4000) || null : null
+  if (measurements !== undefined) updates.measurements = typeof measurements === "string" ? measurements.trim().slice(0, 1000) || null : null
+  if (show_photos !== undefined) updates.show_photos = Boolean(show_photos)
 
   // The estimate must belong to this business before any line changes.
   const { data: owned } = await admin.from("estimates").select("id, tax_rate").eq("id", id).eq("company_id", company.id).maybeSingle()
@@ -63,6 +66,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
   const toRow = (item: Record<string, unknown>, sortOrder: number) => ({
     description: String(item.description ?? ""),
+    detail: item.detail ? String(item.detail).trim().slice(0, 1000) || null : null,
     quantity: Number(item.quantity ?? 1),
     unit: item.unit ? String(item.unit) : null,
     unit_price: Number(item.unit_price ?? 0),
@@ -119,7 +123,7 @@ export async function PATCH(req: Request, { params }: Params) {
     updates.total = total
   }
 
-  const { data, error } = await admin.from("estimates").update(updates).eq("id", id).eq("company_id", company.id).select("*, estimate_line_items(id, sort_order, description, quantity, unit, unit_price, category, ai_generated)").single()
+  const { data, error } = await admin.from("estimates").update(updates).eq("id", id).eq("company_id", company.id).select("*, estimate_line_items(id, sort_order, description, detail, quantity, unit, unit_price, category, ai_generated)").single()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   await recordCustomerActivity({
     eventType: "estimate_updated",

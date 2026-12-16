@@ -39,7 +39,7 @@ export default async function EstimatePrintPage({
   const admin = createAdminClient()
   const { data: estimate } = await admin
     .from("estimates")
-    .select("*, estimate_line_items(id, sort_order, description, quantity, unit, unit_price, category)")
+    .select("*, estimate_line_items(id, sort_order, description, detail, quantity, unit, unit_price, category)")
     .eq("id", id)
     .eq("company_id", company.id)
     .single()
@@ -322,6 +322,7 @@ export default async function EstimatePrintPage({
                       <tr key={i} style={{ background: i % 2 === 0 ? "white" : "#FAFAFA" }}>
                         <td style={{ padding: "10px 0", verticalAlign: "top", borderBottom: "1px solid #F2F2F2" }}>
                           <div style={{ fontSize: 14, fontWeight: 600, color: "#111", lineHeight: 1.45 }}>{item.description}</div>
+                          {item.detail && <div style={{ fontSize: 12, color: "#666", lineHeight: 1.5, marginTop: 2, whiteSpace: "pre-wrap" }}>{item.detail}</div>}
                           {item.category && (
                             <div style={{ fontSize: 10, color: "#BBBBBB", marginTop: 3, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
                               {item.category}
@@ -386,6 +387,15 @@ export default async function EstimatePrintPage({
                     )}
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* About this job */}
+            {(estimate.scope || estimate.measurements) && (
+              <div style={{ marginBottom: 22, padding: "14px 18px", background: "#FAFAFA", borderRadius: 10, borderLeft: `3px solid ${color}` }}>
+                <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.16em", textTransform: "uppercase", color: "#C0C0C0", marginBottom: 10 }}>About this job</div>
+                {estimate.scope && <div style={{ fontSize: 13, color: "#555", lineHeight: 1.75, whiteSpace: "pre-wrap" }}>{estimate.scope}</div>}
+                {estimate.measurements && <div style={{ fontSize: 12, color: "#777", lineHeight: 1.7, whiteSpace: "pre-wrap", marginTop: estimate.scope ? 8 : 0 }}>{estimate.measurements}</div>}
               </div>
             )}
 
