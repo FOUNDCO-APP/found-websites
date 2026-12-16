@@ -2,6 +2,19 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — New estimate is now a guided flow (approved by Shawn)
+
+- Shawn didn't like the one-page New estimate after seeing it on his iPhone and pointed to the Mambo Studio booking flow as the feel he wants (who, then what, then a summary with one button).
+- Mockup approved: https://claude.ai/artifact/JYgvv4fBtWFrvESwdqucKE (version 2)
+- Built (`estimates/page.tsx`, website only, no app build):
+  1. Who's it for? Requests waiting for an estimate first, then your clients, then Someone new. Starting from a request skips this step.
+  2. What's the work? Your services (My Services) grouped by category with prices. Tap to check; a checked item gets − / + for quantity. "+ Something not on your list" adds a one-off line with "Save to my services" checked, so the list builds itself. Item count and running total at the bottom, then Next.
+  3. The finished estimate: big total, customer card (Change, Call, Text, Profile), work lines, subtotal and tax, Total at the bottom, ••• and Review & send. Swipe a line left to delete it; tap it to edit. + Add work goes back to the services list.
+  4. ••• opens Details: estimate name, add to a job (photos), tax rate (with "make this my usual rate") and Save as draft.
+- No starter price list per industry: prices are the owner's, and Found won't guess them. An empty list starts with + Add work, and each line can be saved to My Services.
+- Not viewed on an iPhone.
+- Shawn's test: Estimates > + New: pick Maria, check two services, bump the quantity on one, Next, swipe one line left and Delete, Review & send. Also try + Something not on your list and confirm it shows up in My Services afterward.
+
 ## December 16 — New estimate screen redesigned (approved by Shawn)
 
 - Shawn approved the mockup: https://claude.ai/artifact/JYgvv4fBtWFrvESwdqucKE

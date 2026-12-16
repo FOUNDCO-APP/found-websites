@@ -580,6 +580,11 @@ function EstimatesPageInner() {
           jobs={jobs}
           onJobCreated={(job) => { setJobs(prev => [job, ...prev]); forgetTabCache("/api/albums") }}
           onSave={handleCreate}
+          onSaveToServices={(item) => {
+            const next = [...rateSheet, item]
+            setRateSheet(next)
+            fetch("/api/rate-sheet", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: next }) }).catch(() => {})
+          }}
           onSaveDefaultTax={(rate) => {
             setDefaultTaxRate(rate)
             const remembered = readTabCache<Record<string, unknown>>("/api/company-slug")
@@ -792,7 +797,118 @@ function RowText({ title, sub, titleColor }: { title: string; sub?: string; titl
 
 // A new estimate opens as the estimate itself (same layout as a saved one).
 // Customer, job and each line of work have their own full pages (no slide-ups).
-function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTaxRate, locationBias, jobs, onJobCreated, onSave, onSaveDefaultTax, onClose }: {
+function lineKey(description: string, unitPrice: number) {
+  return `${description.trim().toLowerCase()}|${Number(unitPrice) || 0}`
+}
+
+function itemCountLabel(n: number) {
+  return `${n} item${n === 1 ? "" : "s"}`
+}
+
+function titleCaseWord(value: string) {
+  const v = value.trim()
+  return v ? v.charAt(0).toUpperCase() + v.slice(1) : ""
+}
+
+function stepTopBar(left: React.ReactNode, right: React.ReactNode) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 44, marginBottom: 10 }}>
+      <span>{left}</span>
+      <span>{right}</span>
+    </div>
+  )
+}
+
+const circleButtonStyle: React.CSSProperties = { width: 40, height: 40, borderRadius: 20, border: "none", backgroundColor: "rgba(255,255,255,0.09)", color: "white", fontSize: 18, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0 }
+
+function CircleBack({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" aria-label="Back" onClick={onClick} style={circleButtonStyle}>
+      <svg width="11" height="18" viewBox="0 0 11 18" fill="none" aria-hidden="true"><path d="M9 2L2 9L9 16" stroke="white" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </button>
+  )
+}
+
+function CircleClose({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" aria-label="Close" onClick={onClick} style={circleButtonStyle}>
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="white" strokeWidth="2.2" strokeLinecap="round" /></svg>
+    </button>
+  )
+}
+
+const stepPageStyle = (zIndex: number): React.CSSProperties => ({
+  position: "fixed", inset: 0, zIndex, backgroundColor: FOUND_BLACK, overflowY: "auto", overscrollBehavior: "contain",
+  padding: "calc(env(safe-area-inset-top, 0px) + 6px) 22px calc(env(safe-area-inset-bottom, 0px) + 150px)",
+})
+
+function StepFooter({ left, amount, children }: { left: string; amount: string; children: React.ReactNode }) {
+  return (
+    <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, padding: "14px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 22%)` }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
+        <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 14 }}>{left}</span>
+        <span style={{ color: "white", fontSize: 19, fontWeight: 800 }}>{amount}</span>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+const bigButtonStyle = (enabled: boolean): React.CSSProperties => ({ width: "100%", minHeight: 56, borderRadius: 999, border: "none", backgroundColor: enabled ? SIGNAL_GREEN : "rgba(255,255,255,0.1)", color: enabled ? FOUND_BLACK : "rgba(255,255,255,0.35)", fontSize: 17, fontWeight: 800, cursor: enabled ? "pointer" : "default" })
+
+function SwipeRow({ onTap, onDelete, children, first }: { onTap: () => void; onDelete: () => void; children: React.ReactNode; first: boolean }) {
+  const OPEN = -84
+  const [offset, setOffset] = useState(0)
+  const [dragging, setDragging] = useState(false)
+  const start = useRef<{ x: number; y: number; base: number; moved: boolean; horizontal: boolean | null } | null>(null)
+
+  function down(e: React.PointerEvent) {
+    start.current = { x: e.clientX, y: e.clientY, base: offset, moved: false, horizontal: null }
+  }
+  function move(e: React.PointerEvent) {
+    const s = start.current
+    if (!s) return
+    const dx = e.clientX - s.x
+    const dy = e.clientY - s.y
+    if (s.horizontal === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+      s.horizontal = Math.abs(dx) > Math.abs(dy)
+      if (s.horizontal) { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); setDragging(true) }
+    }
+    if (!s.horizontal) return
+    s.moved = true
+    setOffset(Math.max(OPEN - 30, Math.min(0, s.base + dx)))
+  }
+  function up() {
+    const s = start.current
+    start.current = null
+    setDragging(false)
+    if (!s) return
+    if (s.moved) { setOffset(prev => (prev < OPEN / 2 ? OPEN : 0)); return }
+    if (s.horizontal) return
+    if (offset !== 0) { setOffset(0); return }
+    onTap()
+  }
+
+  return (
+    <div style={{ position: "relative", overflow: "hidden", borderTop: first ? "none" : "1px solid rgba(255,255,255,0.07)" }}>
+      <button type="button" onClick={onDelete} aria-label="Delete" tabIndex={offset === 0 ? -1 : 0} style={{ position: "absolute", top: 0, right: 0, bottom: 0, width: -OPEN, border: "none", backgroundColor: "#FF453A", color: "white", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Delete</button>
+      <div
+        role="button"
+        tabIndex={0}
+        onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap() } }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={() => { start.current = null; setDragging(false); setOffset(prev => (prev < OPEN / 2 ? OPEN : 0)) }}
+        style={{ ...rowButtonStyle, backgroundColor: "#141816", transform: `translateX(${offset}px)`, transition: dragging ? "none" : "transform 0.22s ease", touchAction: "pan-y", userSelect: "none" }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTaxRate, locationBias, jobs, onJobCreated, onSave, onSaveDefaultTax, onSaveToServices, onClose }: {
   rateSheet: RateSheetItem[]
   leads: LeadSuggestion[]
   pastEstimates: Estimate[]
@@ -803,8 +919,11 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
   onJobCreated: (job: JobAlbum) => void
   onSave: (data: Partial<Estimate> & { line_items: LineItem[]; tax_rate: number }, next: "view" | "review") => Promise<void>
   onSaveDefaultTax: (rate: number) => void
+  onSaveToServices: (item: RateSheetItem) => void
   onClose: () => void
 }) {
+  const [step, setStep] = useState<"who" | "work" | "summary">(initialLead ? "work" : "who")
+  const [workReturnsToSummary, setWorkReturnsToSummary] = useState(false)
   const [customer, setCustomer] = useState<CustomerDraft | null>(null)
   const [title, setTitle] = useState("")
   const [lineItems, setLineItems] = useState<LineItem[]>([])
@@ -813,20 +932,19 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
   const [taxSaved, setTaxSaved] = useState(false)
   const [jobId, setJobId] = useState<string | null>(null)
   const [creatingJob, setCreatingJob] = useState(false)
-  const [page, setPage] = useState<null | "pick" | "customer" | "job">(null)
+  const [page, setPage] = useState<null | "customer" | "job" | "more">(null)
   const [workPage, setWorkPage] = useState<null | { index: number | null }>(null)
+  const [query, setQuery] = useState("")
   const [saving, setSaving] = useState<null | "view" | "review">(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const initialLeadApplied = useRef<string | null>(null)
   const { confirm, confirmElement } = useFoundConfirm()
 
   const name = customerName(customer)
+  const firstName = customer?.first.trim() || name
   const subtotal = lineItems.reduce((s, i) => s + i.quantity * i.unit_price, 0)
   const taxAmt = subtotal * taxRate
   const total = subtotal + taxAmt
-  const totalText = fmt(total)
-  const totalDollars = totalText.includes(".") ? totalText.slice(0, totalText.lastIndexOf(".")) : totalText
-  const totalCents = totalText.includes(".") ? totalText.slice(totalText.lastIndexOf(".")) : ""
   const canSave = name.length > 0 && !saving
   const canReview = canSave && lineItems.length > 0
   const job = jobId ? jobs.find(j => j.id === jobId) : undefined
@@ -842,7 +960,13 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
     if (!initialLead || initialLeadApplied.current === initialLead.id) return
     initialLeadApplied.current = initialLead.id
     applyLead(initialLead)
+    setStep(prev => (prev === "who" ? "work" : prev))
   }, [initialLead]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function afterCustomerPicked() {
+    setPage(null)
+    setStep(lineItems.length > 0 ? "summary" : "work")
+  }
 
   async function handleCancel() {
     if (saving) return
@@ -874,7 +998,7 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
       if (data.album) {
         onJobCreated(data.album)
         setJobId(data.album.id)
-        setPage(null)
+        setPage("more")
       }
     } finally {
       setCreatingJob(false)
@@ -917,118 +1041,70 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
     }
   }
 
-  const heroSub = title.trim() || job?.name || (lineItems.length === 0 ? "Add work and the total builds here" : "")
-  const hint = !name && lineItems.length === 0 ? "Add who it's for and one line of work" : !name ? "Add who it's for" : lineItems.length === 0 ? "Add one line of work" : ""
+  // ── Services step helpers ──
+  const lineIndexByKey = new Map<string, number>()
+  lineItems.forEach((item, i) => { const k = lineKey(item.description, item.unit_price); if (!lineIndexByKey.has(k)) lineIndexByKey.set(k, i) })
+  const rateKeys = new Set(rateSheet.map(r => lineKey(r.description, r.unit_price)))
+  const q = query.trim().toLowerCase()
+  const shownRates = rateSheet.filter(r => !q || r.description.toLowerCase().includes(q) || (r.category ?? "").toLowerCase().includes(q))
+  const groups: { label: string; items: RateSheetItem[] }[] = []
+  for (const r of shownRates) {
+    const label = titleCaseWord(r.category || "") || "Services"
+    const g = groups.find(x => x.label === label)
+    if (g) g.items.push(r); else groups.push({ label, items: [r] })
+  }
+  const customLines = lineItems.map((item, index) => ({ item, index })).filter(({ item }) => !rateKeys.has(lineKey(item.description, item.unit_price)))
+
+  function toggleRate(r: RateSheetItem) {
+    const idx = lineIndexByKey.get(lineKey(r.description, r.unit_price))
+    if (idx !== undefined) setLineItems(prev => prev.filter((_, i) => i !== idx))
+    else setLineItems(prev => [...prev, { description: r.description, quantity: 1, unit: r.unit ?? "", unit_price: Number(r.unit_price) || 0, category: r.category || "labor" }])
+  }
+
+  function changeQty(index: number, delta: number) {
+    setLineItems(prev => prev.map((it, i) => i === index ? { ...it, quantity: Math.max(1, Math.round((Number(it.quantity) + delta) * 100) / 100) } : it))
+  }
+
+  const checkStyle = (on: boolean): React.CSSProperties => ({ width: 24, height: 24, borderRadius: 12, flexShrink: 0, border: on ? "none" : "1.7px solid rgba(255,255,255,0.3)", backgroundColor: on ? SIGNAL_GREEN : "transparent", color: FOUND_BLACK, fontSize: 13, fontWeight: 900, display: "flex", alignItems: "center", justifyContent: "center" })
+  const stepperStyle: React.CSSProperties = { width: 28, height: 28, borderRadius: 14, border: "none", backgroundColor: "rgba(255,255,255,0.1)", color: "white", fontSize: 17, lineHeight: 1, cursor: "pointer", padding: 0 }
+
+  function serviceRow(opts: { key: string; title: string; sub: string; price: number; checked: boolean; lineIndex?: number; first: boolean; onToggle: () => void }) {
+    const line = opts.lineIndex !== undefined ? lineItems[opts.lineIndex] : undefined
+    return (
+      <div key={opts.key} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", borderTop: opts.first ? "none" : "1px solid rgba(255,255,255,0.07)" }}>
+        <button type="button" onClick={opts.onToggle} aria-pressed={opts.checked} style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12, background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", color: "white" }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{opts.title}</span>
+            {opts.sub && <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>{opts.sub}</span>}
+          </span>
+          <span style={{ fontSize: 16, fontWeight: 700, flexShrink: 0 }}>{fmt(line ? line.quantity * line.unit_price : opts.price)}</span>
+          <span style={checkStyle(opts.checked)} aria-hidden="true">{opts.checked ? "✓" : ""}</span>
+        </button>
+        {line && opts.lineIndex !== undefined && (
+          <span style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: -4 }}>
+            <button type="button" aria-label="Less" onClick={() => changeQty(opts.lineIndex!, -1)} style={stepperStyle}>−</button>
+            <span style={{ minWidth: 22, textAlign: "center", fontSize: 14, fontWeight: 700 }}>{line.quantity}</span>
+            <button type="button" aria-label="More" onClick={() => changeQty(opts.lineIndex!, 1)} style={stepperStyle}>+</button>
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  const heroSub = [title.trim() || job?.name || "", taxRate > 0 ? `includes ${taxInputFromRate(taxRate)}% tax` : ""].filter(Boolean).join(" · ")
+  const phone = customer?.phone.trim() ?? ""
+  const actionStyle = (enabled: boolean): React.CSSProperties => ({ flex: 1, padding: "9px 0", borderRadius: 12, backgroundColor: enabled ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.03)", color: enabled ? "white" : "rgba(255,255,255,0.3)", fontSize: 14, fontWeight: 600, textAlign: "center", textDecoration: "none", border: "none", cursor: enabled ? "pointer" : "default" })
 
   return (
     <>
-      <div role="dialog" aria-modal="true" aria-label="New estimate" style={fullPageStyle(70)}>
-        <PageTop
-          left={<button type="button" onClick={handleCancel} style={topTextButton()}>Cancel</button>}
-          title="New estimate"
-          right={<button type="button" onClick={() => handleSave("view")} disabled={!canSave} style={topTextButton(canSave)}>{saving === "view" ? "Saving…" : "Save"}</button>}
-        />
-
-        {/* The number first */}
-        <div style={{ textAlign: "center", padding: "12px 0 22px" }}>
-          {heroSub && (
-            <div style={{ color: "rgba(255,255,255,0.6)", fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{heroSub}</div>
-          )}
-          <div style={{ color: lineItems.length ? "white" : "rgba(255,255,255,0.28)", fontSize: 46, fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.1, marginTop: heroSub ? 4 : 0 }}>
-            {totalDollars}<span style={{ fontSize: 26, color: lineItems.length ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.28)" }}>{totalCents}</span>
-          </div>
-        </div>
-
-        {/* Customer */}
-        <div style={cardStyle}>
-          <button type="button" onClick={() => setPage(customer ? "customer" : "pick")} style={{ ...rowButtonStyle }}>
-            <Avatar name={name} quiet={!name} />
-            {name
-              ? <RowText title={name} sub={customer?.address.trim() || (customer?.phone.trim() ? formatPhoneDisplay(customer.phone) : customer?.email.trim()) || undefined} />
-              : <RowText title="Who's it for?" sub="Pick a request, a client or someone new" />}
-            <Chevron />
-          </button>
-        </div>
-
-        {/* Job */}
-        <div style={{ ...cardStyle, marginTop: 10 }}>
-          <button type="button" onClick={() => setPage("job")} style={{ ...rowButtonStyle }}>
-            {job
-              ? <RowText title={job.name} sub="Job · photos stay with it" />
-              : <RowText title="Job" sub="Optional · keep photos with this estimate" titleColor="rgba(255,255,255,0.85)" />}
-            <Chevron />
-          </button>
-        </div>
-
-        {/* Work */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 4px 8px" }}>
-          <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600 }}>Work{lineItems.length ? ` · ${lineItems.length}` : ""}</span>
-          {lineItems.length > 0 && (
-            <button type="button" onClick={() => setWorkPage({ index: null })} style={{ background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 15, fontWeight: 650, cursor: "pointer", padding: "4px 0" }}>+ Add</button>
-          )}
-        </div>
-        {lineItems.length === 0 ? (
-          <div style={cardStyle}>
-            <button type="button" onClick={() => setWorkPage({ index: null })} style={{ ...rowButtonStyle, justifyContent: "center", color: SIGNAL_GREEN, fontSize: 16, fontWeight: 650 }}>+ Add work</button>
-          </div>
-        ) : (
-          <div style={cardStyle}>
-            {lineItems.map((item, i) => (
-              <button key={i} type="button" onClick={() => setWorkPage({ index: i })} style={{ ...rowButtonStyle, borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", color: "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</span>
-                  {lineMeta(item) && <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>{lineMeta(item)}</span>}
-                </span>
-                <span style={{ color: "white", fontSize: 16, fontWeight: 600, flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Totals and tax */}
-        <div style={{ ...cardStyle, marginTop: 12 }}>
-          {lineItems.length > 0 && (
-            <div style={totalRowStyle}><span style={{ color: "rgba(255,255,255,0.6)" }}>Subtotal</span><span>{fmt(subtotal)}</span></div>
-          )}
-          <div style={{ ...totalRowStyle, alignItems: "center", borderTop: lineItems.length ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
-            <span style={{ color: "rgba(255,255,255,0.6)" }}>Tax</span>
-            <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              {lineItems.length > 0 && taxRate > 0 && <span style={{ color: "rgba(255,255,255,0.6)" }}>{fmt(taxAmt)}</span>}
-              <span style={{ display: "flex", alignItems: "center", gap: 2, backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 10, padding: "4px 10px" }}>
-                <input type="text" inputMode="decimal" value={taxInput} onChange={e => handleTaxInput(e.target.value)} placeholder="0" aria-label="Tax rate" style={{ width: 44, background: "none", border: "none", color: "white", fontSize: 16, fontWeight: 600, textAlign: "right", outline: "none" }} />
-                <span style={{ color: "rgba(255,255,255,0.5)" }}>%</span>
-              </span>
-            </span>
-          </div>
-          {lineItems.length > 0 && (
-            <div style={{ ...totalRowStyle, borderTop: "1px solid rgba(255,255,255,0.07)", fontSize: 17, fontWeight: 800 }}><span>Total</span><span>{fmt(total)}</span></div>
-          )}
-        </div>
-        {taxRate !== defaultTaxRate && (
-          <button type="button" onClick={saveDefaultTax} style={{ display: "block", margin: "8px 4px 0 auto", background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 14, fontWeight: 600, cursor: "pointer", padding: "6px 0" }}>
-            {taxSaved ? "Saved as your usual rate" : `Make ${taxInputFromRate(taxRate) || "0"}% my usual rate`}
-          </button>
-        )}
-
-        {saveError && (
-          <div style={{ marginTop: 14, padding: "11px 14px", borderRadius: 12, backgroundColor: "rgba(255,69,58,0.08)", border: "1px solid rgba(255,69,58,0.18)", color: "#FF453A", fontSize: 13, lineHeight: 1.45 }}>{saveError}</div>
-        )}
-
-        <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)` }}>
-          <button type="button" onClick={() => handleSave("review")} disabled={!canReview} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: canReview ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: canReview ? FOUND_BLACK : "rgba(255,255,255,0.3)", fontSize: 17, fontWeight: 800, cursor: canReview ? "pointer" : "default" }}>
-            {saving === "review" ? "Saving…" : "Review & send"}
-          </button>
-          {hint && <div style={{ textAlign: "center", marginTop: 8, color: "rgba(255,255,255,0.4)", fontSize: 13 }}>{hint}</div>}
-        </div>
-      </div>
-
-      {page === "pick" && (
+      {/* Step 1: Who's it for? */}
+      {step === "who" && (
         <CustomerPickerPage
           leads={leads}
           pastEstimates={pastEstimates}
           hasCustomer={Boolean(customer)}
-          onBack={() => setPage(customer ? "customer" : null)}
-          onPickLead={lead => { applyLead(lead); setPage(null) }}
+          onBack={() => (customer ? setStep(lineItems.length > 0 ? "summary" : "work") : handleCancel())}
+          onPickLead={lead => { applyLead(lead); afterCustomerPicked() }}
           onPickPast={est => {
             setCustomer({
               first: est.client_first_name ?? splitName(est.client_name).first,
@@ -1038,10 +1114,168 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
               email: est.client_email ?? "",
               address: normalizeAddressText(est.property_address),
             })
-            setPage(null)
+            afterCustomerPicked()
           }}
           onNew={() => { setCustomer(null); setPage("customer") }}
         />
+      )}
+
+      {/* Step 2: What's the work? */}
+      {step === "work" && (
+        <div role="dialog" aria-modal="true" aria-label="What's the work?" style={stepPageStyle(70)}>
+          {stepTopBar(
+            <CircleBack onClick={() => { if (workReturnsToSummary) { setWorkReturnsToSummary(false); setStep("summary") } else setStep("who") }} />,
+            <CircleClose onClick={handleCancel} />
+          )}
+          {name && (
+            <button type="button" onClick={() => setStep("who")} style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,0.08)", border: "none", borderRadius: 999, padding: "4px 14px 4px 4px", color: "white", fontSize: 14, fontWeight: 600, cursor: "pointer", marginBottom: 10 }}>
+              <span style={{ transform: "scale(0.72)", margin: -6, display: "inline-flex" }}><Avatar name={name} /></span>{name}
+            </button>
+          )}
+          <h1 style={{ margin: 0, color: "white", fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 }}>
+            {firstName ? `What's the work for ${firstName}?` : "What's the work?"}
+          </h1>
+          {rateSheet.length > 0 && (
+            <input
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Search your services"
+              aria-label="Search your services"
+              style={{ width: "100%", boxSizing: "border-box", marginTop: 16, padding: "12px 14px", borderRadius: 12, border: "none", backgroundColor: "#141816", color: "white", fontSize: 16, outline: "none" }}
+            />
+          )}
+
+          {groups.map(g => (
+            <div key={g.label}>
+              <div style={sectionLabelStyle}>{g.label}</div>
+              <div style={cardStyle}>
+                {g.items.map((r, i) => {
+                  const idx = lineIndexByKey.get(lineKey(r.description, r.unit_price))
+                  return serviceRow({
+                    key: `${g.label}-${i}`,
+                    title: r.description,
+                    sub: r.unit ? `${fmt(Number(r.unit_price) || 0)} per ${r.unit}` : "",
+                    price: Number(r.unit_price) || 0,
+                    checked: idx !== undefined,
+                    lineIndex: idx,
+                    first: i === 0,
+                    onToggle: () => toggleRate(r),
+                  })
+                })}
+              </div>
+            </div>
+          ))}
+
+          {q && shownRates.length === 0 && (
+            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, padding: "22px 4px 0", textAlign: "center" }}>Nothing in your services matches “{query.trim()}”.</div>
+          )}
+
+          {customLines.length > 0 && (
+            <>
+              <div style={sectionLabelStyle}>Added for this estimate</div>
+              <div style={cardStyle}>
+                {customLines.map(({ item, index }, i) => serviceRow({
+                  key: `custom-${index}`,
+                  title: item.description,
+                  sub: item.unit ? `${fmt(item.unit_price)} per ${item.unit}` : "",
+                  price: item.unit_price,
+                  checked: true,
+                  lineIndex: index,
+                  first: i === 0,
+                  onToggle: () => setLineItems(prev => prev.filter((_, j) => j !== index)),
+                }))}
+              </div>
+            </>
+          )}
+
+          {rateSheet.length === 0 && (
+            <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 15, lineHeight: 1.5, padding: "18px 4px 0" }}>
+              Add the work below. Anything you add can be saved to your services, so next time it&apos;s one tap.
+            </div>
+          )}
+
+          <div style={{ ...cardStyle, marginTop: 14 }}>
+            <button type="button" onClick={() => setWorkPage({ index: null })} style={{ ...rowButtonStyle, color: SIGNAL_GREEN, fontSize: 16, fontWeight: 650 }}>
+              {rateSheet.length === 0 ? "+ Add work" : "+ Something not on your list"}
+            </button>
+          </div>
+
+          <StepFooter left={lineItems.length ? itemCountLabel(lineItems.length) : "Pick one or more"} amount={lineItems.length ? fmt(subtotal) : ""}>
+            <button
+              type="button"
+              disabled={lineItems.length === 0}
+              onClick={() => { setWorkReturnsToSummary(false); setQuery(""); setStep("summary") }}
+              style={bigButtonStyle(lineItems.length > 0)}
+            >
+              {workReturnsToSummary ? "Done" : "Next"}
+            </button>
+          </StepFooter>
+        </div>
+      )}
+
+      {/* Step 3: The finished estimate */}
+      {step === "summary" && (
+        <div role="dialog" aria-modal="true" aria-label="Estimate" style={stepPageStyle(70)}>
+          {stepTopBar(<CircleBack onClick={() => setStep("work")} />, <CircleClose onClick={handleCancel} />)}
+          <div style={{ color: "rgba(255,255,255,0.6)", fontSize: 15 }}>{firstName ? `Estimate for ${firstName}` : "Estimate"}</div>
+          <div style={{ color: "white", fontSize: 42, fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.12 }}>{fmt(total)}</div>
+          {heroSub && <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 14, marginTop: 2 }}>{heroSub}</div>}
+
+          <div style={{ ...cardStyle, marginTop: 18, padding: 14 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <Avatar name={name} />
+              <RowText title={name || "Who's it for?"} sub={customer?.address.trim() || undefined} />
+              <button type="button" onClick={() => setStep("who")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.7)", fontSize: 15, fontWeight: 600, cursor: "pointer", padding: "6px 0" }}>Change</button>
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+              {phone ? <a href={`tel:${phone}`} style={actionStyle(true)}>Call</a> : <span style={actionStyle(false)}>Call</span>}
+              {phone ? <a href={`sms:${phone}`} style={actionStyle(true)}>Text</a> : <span style={actionStyle(false)}>Text</span>}
+              <button type="button" onClick={() => setPage("customer")} style={actionStyle(true)}>Profile</button>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "22px 4px 8px" }}>
+            <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600 }}>Work</span>
+            <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>{itemCountLabel(lineItems.length)}</span>
+          </div>
+          <div style={cardStyle}>
+            {lineItems.map((item, i) => (
+              <SwipeRow key={`${i}-${item.description}`} first={i === 0} onTap={() => setWorkPage({ index: i })} onDelete={() => setLineItems(prev => prev.filter((_, j) => j !== i))}>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", color: "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</span>
+                  {lineMeta(item) && <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>{lineMeta(item)}</span>}
+                </span>
+                <span style={{ color: "white", fontSize: 16, fontWeight: 600, flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</span>
+              </SwipeRow>
+            ))}
+            <button type="button" onClick={() => { setWorkReturnsToSummary(true); setStep("work") }} style={{ ...rowButtonStyle, borderTop: lineItems.length ? "1px solid rgba(255,255,255,0.07)" : "none", color: SIGNAL_GREEN, fontSize: 16, fontWeight: 650 }}>+ Add work</button>
+          </div>
+          {lineItems.length > 0 && (
+            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, padding: "8px 4px 0" }}>Swipe a line left to remove it. Tap it to change the price or quantity.</div>
+          )}
+
+          {lineItems.length > 0 && (
+            <div style={{ ...cardStyle, marginTop: 14 }}>
+              <div style={totalRowStyle}><span style={{ color: "rgba(255,255,255,0.6)" }}>Subtotal</span><span>{fmt(subtotal)}</span></div>
+              {taxRate > 0 && (
+                <div style={{ ...totalRowStyle, borderTop: "1px solid rgba(255,255,255,0.07)" }}><span style={{ color: "rgba(255,255,255,0.6)" }}>Tax {taxInputFromRate(taxRate)}%</span><span>{fmt(taxAmt)}</span></div>
+              )}
+            </div>
+          )}
+
+          {saveError && (
+            <div style={{ marginTop: 14, padding: "11px 14px", borderRadius: 12, backgroundColor: "rgba(255,69,58,0.08)", border: "1px solid rgba(255,69,58,0.18)", color: "#FF453A", fontSize: 13, lineHeight: 1.45 }}>{saveError}</div>
+          )}
+
+          <StepFooter left={`Total · ${itemCountLabel(lineItems.length)}`} amount={fmt(total)}>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button type="button" aria-label="More options" onClick={() => setPage("more")} style={{ width: 56, height: 56, borderRadius: 28, border: "1px solid rgba(255,255,255,0.2)", background: "none", color: "white", fontSize: 20, fontWeight: 800, cursor: "pointer", flexShrink: 0, letterSpacing: 1 }}>•••</button>
+              <button type="button" onClick={() => handleSave("review")} disabled={!canReview} style={{ ...bigButtonStyle(canReview), flex: 1 }}>
+                {saving === "review" ? "Saving…" : "Review & send"}
+              </button>
+            </div>
+          </StepFooter>
+        </div>
       )}
 
       {page === "customer" && (
@@ -1049,15 +1283,63 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
           initial={customer ?? EMPTY_CUSTOMER}
           isNew={!customer}
           locationBias={locationBias}
-          onBack={() => setPage(customer ? null : "pick")}
-          onDone={c => { setCustomer(c); setPage(null) }}
-          onChooseOther={() => setPage("pick")}
+          onBack={() => setPage(null)}
+          onDone={c => {
+            const wasNew = !customer
+            setCustomer(c)
+            if (wasNew) afterCustomerPicked(); else setPage(null)
+          }}
+          onChooseOther={() => { setPage(null); setStep("who") }}
         />
       )}
 
+      {page === "more" && (
+        <div role="dialog" aria-modal="true" aria-label="Estimate details" style={fullPageStyle(80)}>
+          <PageTop left={<BackArrowButton onClick={() => setPage(null)} />} title="Details" />
+          <div style={sectionLabelStyle}>Estimate name</div>
+          <input
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            placeholder="e.g. Kitchen remodel"
+            aria-label="Estimate name"
+            style={{ width: "100%", boxSizing: "border-box", padding: "14px 16px", borderRadius: 16, border: "none", backgroundColor: "#141816", color: "white", fontSize: 16, outline: "none" }}
+          />
+          <div style={sectionLabelStyle}>Job and photos</div>
+          <div style={cardStyle}>
+            <button type="button" onClick={() => setPage("job")} style={{ ...rowButtonStyle }}>
+              {job
+                ? <RowText title={job.name} sub="Its photos stay with this estimate" />
+                : <RowText title="Add to a job" sub="Keep this estimate with the job's photos" titleColor="rgba(255,255,255,0.85)" />}
+              <Chevron />
+            </button>
+          </div>
+          <div style={sectionLabelStyle}>Tax</div>
+          <div style={cardStyle}>
+            <div style={{ ...totalRowStyle, alignItems: "center" }}>
+              <span style={{ color: "rgba(255,255,255,0.6)" }}>Tax rate</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 2, backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 10, padding: "4px 10px" }}>
+                <input type="text" inputMode="decimal" value={taxInput} onChange={e => handleTaxInput(e.target.value)} placeholder="0" aria-label="Tax rate" style={{ width: 52, background: "none", border: "none", color: "white", fontSize: 16, fontWeight: 600, textAlign: "right", outline: "none" }} />
+                <span style={{ color: "rgba(255,255,255,0.5)" }}>%</span>
+              </span>
+            </div>
+          </div>
+          {taxRate !== defaultTaxRate && (
+            <button type="button" onClick={saveDefaultTax} style={{ display: "block", margin: "8px 4px 0 auto", background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 14, fontWeight: 600, cursor: "pointer", padding: "6px 0" }}>
+              {taxSaved ? "Saved as your usual rate" : `Make ${taxInputFromRate(taxRate) || "0"}% my usual rate`}
+            </button>
+          )}
+          <div style={{ ...cardStyle, marginTop: 26 }}>
+            <button type="button" onClick={() => handleSave("view")} disabled={!canSave} style={{ ...rowButtonStyle, justifyContent: "center", color: canSave ? SIGNAL_GREEN : "rgba(255,255,255,0.3)", fontSize: 16, fontWeight: 650 }}>
+              {saving === "view" ? "Saving…" : "Save as draft"}
+            </button>
+          </div>
+          <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, padding: "8px 4px 0", textAlign: "center" }}>Saves it to your estimates without sending.</div>
+        </div>
+      )}
+
       {page === "job" && (
-        <div role="dialog" aria-modal="true" aria-label="Job" style={fullPageStyle(80)}>
-          <PageTop left={<BackArrowButton onClick={() => setPage(null)} />} title="Job" />
+        <div role="dialog" aria-modal="true" aria-label="Job" style={fullPageStyle(85)}>
+          <PageTop left={<BackArrowButton onClick={() => setPage("more")} />} title="Job" />
           <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, lineHeight: 1.45, padding: "8px 4px 4px" }}>
             Link a job to keep its photos with this estimate.
           </div>
@@ -1066,7 +1348,7 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
               {creatingJob ? "Creating…" : `+ New job${name ? ` for ${name}` : ""}`}
             </button>
             {jobId && (
-              <button type="button" onClick={() => { setJobId(null); setPage(null) }} style={{ ...rowButtonStyle, borderTop: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.75)", fontSize: 16 }}>No job</button>
+              <button type="button" onClick={() => { setJobId(null); setPage("more") }} style={{ ...rowButtonStyle, borderTop: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.75)", fontSize: 16 }}>No job</button>
             )}
           </div>
           {jobs.length > 0 && (
@@ -1074,7 +1356,7 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
               <div style={sectionLabelStyle}>Your jobs</div>
               <div style={cardStyle}>
                 {jobs.map((j, i) => (
-                  <button key={j.id} type="button" onClick={() => { setJobId(j.id); setPage(null) }} style={{ ...rowButtonStyle, borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
+                  <button key={j.id} type="button" onClick={() => { setJobId(j.id); setPage("more") }} style={{ ...rowButtonStyle, borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
                     <RowText title={j.name} sub={j.customer_name && j.customer_name !== j.name ? j.customer_name : undefined} />
                     {j.id === jobId && <span style={{ color: SIGNAL_GREEN, fontSize: 18, fontWeight: 700 }} aria-label="Selected">✓</span>}
                   </button>
@@ -1087,11 +1369,15 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
 
       {workPage && (
         <AddWorkPage
-          rateSheet={rateSheet}
+          rateSheet={workPage.index === null ? [] : rateSheet}
           initial={workPage.index !== null ? lineItems[workPage.index] : undefined}
+          offerSaveToServices={workPage.index === null}
           onAdd={item => {
             const index = workPage.index
             setLineItems(prev => index === null ? [...prev, item] : prev.map((it, i) => i === index ? { ...it, ...item } : it))
+          }}
+          onSaveToServices={item => {
+            if (!rateKeys.has(lineKey(item.description, item.unit_price))) onSaveToServices(item)
           }}
           onRemove={workPage.index !== null ? () => {
             const index = workPage.index
@@ -1952,13 +2238,16 @@ const WORK_KINDS = [
 ]
 
 // Adding one line of work is its own full page (no slide-ups).
-function AddWorkPage({ rateSheet, initial, onAdd, onRemove, onClose }: {
+function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToServices, onRemove, onClose }: {
   rateSheet: RateSheetItem[]
   initial?: LineItem
+  offerSaveToServices?: boolean
   onAdd: (item: LineItem) => Promise<void> | void
+  onSaveToServices?: (item: RateSheetItem) => void
   onRemove?: () => void
   onClose: () => void
 }) {
+  const [saveToServices, setSaveToServices] = useState(true)
   const [desc, setDesc] = useState(initial?.description ?? "")
   const [qty, setQty] = useState(Number(initial?.quantity) || 1)
   const [qtyInput, setQtyInput] = useState(String(Number(initial?.quantity) || 1))
@@ -1987,6 +2276,7 @@ function AddWorkPage({ rateSheet, initial, onAdd, onRemove, onClose }: {
     setSaving(true)
     try {
       await onAdd({ description: desc.trim(), quantity: qty, unit, unit_price: priceNumber, category: kind })
+      if (offerSaveToServices && saveToServices && onSaveToServices) onSaveToServices({ description: desc.trim(), unit, unit_price: priceNumber, category: kind })
       onClose()
     } finally {
       setSaving(false)
@@ -2060,6 +2350,15 @@ function AddWorkPage({ rateSheet, initial, onAdd, onRemove, onClose }: {
 
       <div style={{ textAlign: "center", marginTop: 26, color: "rgba(255,255,255,0.5)", fontSize: 14 }}>Line total</div>
       <div style={{ textAlign: "center", color: "white", fontSize: 34, fontWeight: 800, letterSpacing: "-0.03em" }}>{fmt(qty * priceNumber)}</div>
+      {offerSaveToServices && onSaveToServices && (
+        <button type="button" onClick={() => setSaveToServices(v => !v)} aria-pressed={saveToServices} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", marginTop: 24, padding: "14px 16px", borderRadius: 16, border: "none", backgroundColor: "#141816", color: "white", fontSize: 16, textAlign: "left", cursor: "pointer" }}>
+          <span style={{ width: 24, height: 24, borderRadius: 7, flexShrink: 0, border: saveToServices ? "none" : "1.7px solid rgba(255,255,255,0.3)", backgroundColor: saveToServices ? SIGNAL_GREEN : "transparent", color: FOUND_BLACK, fontSize: 13, fontWeight: 900, display: "flex", alignItems: "center", justifyContent: "center" }} aria-hidden="true">{saveToServices ? "✓" : ""}</span>
+          <span style={{ flex: 1 }}>
+            <span style={{ display: "block", fontWeight: 600 }}>Save to my services</span>
+            <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>Next time it&apos;s one tap</span>
+          </span>
+        </button>
+      )}
       {onRemove && (
         <button type="button" onClick={onRemove} style={{ display: "block", margin: "22px auto 0", background: "none", border: "none", color: "#FF453A", fontSize: 16, fontWeight: 600, cursor: "pointer", padding: "8px 0" }}>Remove this work</button>
       )}
