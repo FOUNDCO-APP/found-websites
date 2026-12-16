@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] Dec 16: old logo files removed; email avatar plan (Gravatar for hello@, DMARC to quarantine + Apple Branded Mail pending Shawn).
 - [x] Dec 16: logo mark option B (mini green O) on website, tab icons, home-screen and app icons, opening screen and emails; my.foundco.app tab/home-screen icons no longer 404. Needs app build + Shawn's check.
 - [x] Dec 16: Estimate Requests inbox no longer hidden as "Reservations" for estimate trades whose main button is saved as reserve (demo-audio, hvac).
 - [x] Dec 16: test businesses send request emails again; 3 auto-replies per address per day; form-letter spam held.
