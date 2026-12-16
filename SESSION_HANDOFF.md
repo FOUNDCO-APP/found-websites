@@ -5,6 +5,7 @@
 - Removed 26 unused files (nothing in the app pointed to them): old app icons v1–v5, icon-192/512, icon.svg, the old F source, the old dot wordmarks and the starter Next.js icons. Old addresses for them now return "not found". The PWA loading screens (a green spinner, no logo) stay.
 - Added `public/brand/found-avatar-1024.png` (the new app icon, square) for sender pictures.
 - Email sender pictures: Found emails come from hello@foundco.app. Spark looks up a sender's picture in its team profiles, Gravatar, or a logo service, and caches it. Gmail and Apple Mail show a brand logo only with BIMI / Apple Branded Mail, which need DMARC set to quarantine (today it's p=none), plus Apple's free sign-up or a paid certificate for Gmail.
+- DMARC changed live (Vercel DNS, Shawn approved): `v=DMARC1; p=quarantine; pct=100; adkim=r; aspf=r;` (was p=none). One record only. Resend and Namecheap mail both sign as foundco.app, so real mail still passes.
 - Not viewed on an iPhone.
 - Shawn's steps: create a free Gravatar for hello@foundco.app with found-avatar-1024.png; on his own iPhone, add a contact "Found" (hello@foundco.app) with that photo.
 
