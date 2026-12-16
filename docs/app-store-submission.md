@@ -25,7 +25,7 @@ Demo business: "Audio Pro" at demo-audio.foundco.app. It is a separate test busi
 >
 > 1. Camera: tap the camera button on Home. FoundCo has its own photo and video camera (zoom, flash, 16:9 / 4:3 / 1:1). Photos save on the phone first and upload in the background, even with no signal.
 > 2. Face ID: sign in with the demo account, then accept "Sign in with Face ID next time?". Sign out and the next sign-in uses Face ID.
-> 3. Push notifications: on Home, tap "Turn on" in the "Know the moment a lead comes in" card. A new customer request on the business's website (demo-audio.foundco.app/estimate) sends an alert that opens that request.
+> 3. Push notifications: on Home, tap "Turn on" in the "Know the moment a lead comes in" card (or tap the gear at the top right of Home, then App settings > New lead alerts). A new customer request on the business's website (demo-audio.foundco.app/estimate) sends an alert that opens that request.
 > 4. Photos: native photo grid with pinch to zoom and a full-screen viewer.
 >
 > Requests: tap Requests in the bottom bar to see sample customer requests and open one. Estimates shows a sample estimate; open it and tap Review & send to see the page the customer gets.

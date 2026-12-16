@@ -186,7 +186,9 @@ export default async function HomePage() {
     source: l.source ?? l.type ?? null,
   }))
 
-  const hour = new Date().getHours()
+  // Server clock is UTC; start from Arizona time so the first paint is
+  // usually right. HomeClient then switches to the owner's phone time.
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Phoenix", hour: "numeric", hourCycle: "h23" }).format(new Date())) % 24
   const greeting = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"
   const businessName = (company.name ?? "").trim() || "there"
   const isActive = company.subscription_status === "active" || company.subscription_status === "trialing"

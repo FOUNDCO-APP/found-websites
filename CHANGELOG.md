@@ -2,12 +2,25 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Estimate running total like Mambo; Home greeting time fixed
+
+- Shawn (taking App Store screenshots): "Work · 6" on an estimate looked wrong, and he wanted a running total above the button on every estimate page, like Mambo Studio's booking flow ("Total ... $295" above "Book it").
+- Built (`estimates/page.tsx`, website only, no app build):
+  1. Saved estimate: a "Total $9,565.60" line right above Review & send.
+  2. Add work / Edit work page: "New total" above Add to estimate, updating as the price and quantity change.
+  3. No item counts anywhere: "Work · 6" is now "Work"; the New estimate flow's footer says "Total" (was "Total · 6 items") and its Done button no longer says "· 2 added".
+- Home said "Good evening" at 2:25 PM: the server clock is UTC. Home now uses the time on the owner's phone (the server's first guess is Arizona time).
+- Reviewer demo cleanup (live data, Shawn approved): 10 of Shawn's test requests and his 3 test contacts moved from the demo to his Audio Pro test business (one duplicate contact merged into his existing one, notes kept). Maria's request set to "1 hour ago" so it shows the green new dot in screenshots.
+- Not viewed on an iPhone.
+- Shawn's test: open Maria's estimate #1001: "Total $9,565.60" above Review & send, header says "Work". Tap + Add work, type a price: "New total" changes. Home greeting matches the time of day.
+
 ## December 16 — Old logo files removed; email avatar plan
 
 - Shawn: get rid of every old icon, everywhere; only the new mini-O logo.
 - Removed 26 unused files (nothing in the app pointed to them): old app icons v1–v5, icon-192/512, icon.svg, the old F source, the old dot wordmarks and the starter Next.js icons. Old addresses for them now return "not found". The PWA loading screens (a green spinner, no logo) stay.
 - Added `public/brand/found-avatar-1024.png` (the new app icon, square) for sender pictures.
 - Email sender pictures: Found emails come from hello@foundco.app. Spark looks up a sender's picture in its team profiles, Gravatar, or a logo service, and caches it. Gmail and Apple Mail show a brand logo only with BIMI / Apple Branded Mail, which need DMARC set to quarantine (today it's p=none), plus Apple's free sign-up or a paid certificate for Gmail.
+- DMARC changed live (Vercel DNS, Shawn approved): `v=DMARC1; p=quarantine; pct=100; adkim=r; aspf=r;` (was p=none). One record only. Resend and Namecheap mail both sign as foundco.app, so real mail still passes.
 - Not viewed on an iPhone.
 - Shawn's steps: create a free Gravatar for hello@foundco.app with found-avatar-1024.png; on his own iPhone, add a contact "Found" (hello@foundco.app) with that photo.
 
