@@ -2,6 +2,18 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Link card: logo on the photo, estimate name underneath (approved by Shawn)
+
+- Shawn: "Audio Pro / Tucson, AZ / Powered by Found" on the link card was tiny, the logo never showed, and "Estimate from Audio Pro" repeated the name.
+- Mockup approved: https://claude.ai/artifact/FeEKTLvNwqbL2JFDxjiT1N
+- Built (`src/app/[slug]/site-og/route.tsx`, `src/app/[slug]/q/[id]/page.tsx`, website only, no app build):
+  1. Business with a logo for dark backgrounds: that logo sits straight on the photo, top left (no tile), trimmed and sized to fit, city small at the bottom.
+  2. No such logo (or only a regular dark logo, which would vanish): the business name in big text top left with the brand-color bar, city under it. Long names step down in size.
+  3. "Powered by Found" removed. The logo is no longer used as the background. Photos are turned upright (same fix as shared job cards).
+  4. Estimate links: the line under the picture says "Your estimate for [estimate name]", or "Your estimate" when it has no name. No amount, still hidden from search. Website links keep the business name.
+- Not checked against real data here (no database keys in this workspace). Not viewed on an iPhone.
+- Shawn's test: text yourself a new estimate link and the website link (Messages remembers old cards per link; add ?v=3 if an old card shows).
+
 ## December 16 — Estimate link card says just "Estimate from [business]" (approved by Shawn)
 
 - Shawn texted himself an estimate: the link card showed the website's search title (business, city and every service).
