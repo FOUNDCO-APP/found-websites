@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { biometricKind, biometricPluginPresent, verifyOwner, type BiometricKind } from "@/lib/nativeBiometric"
 import { appLockEnabled, clearUnlocked, isUnlocked, markUnlocked, RELOCK_AFTER_MS } from "@/lib/nativeAppLock"
 import { performSignOut } from "@/lib/auth/clientSignOut"
+import FoundWordmark from "@/components/FoundWordmark"
 
 // Face ID lock for the FoundCo iPhone app (approved Dec 16, mockup
 // https://claude.ai/artifact/9GoS16CrsCkqrjNtyb1Gmg). Locks on every fresh
@@ -107,9 +108,7 @@ export default function AppLock() {
     >
       <div aria-hidden style={{ position: "absolute", left: "50%", top: "26%", width: 420, height: 420, marginLeft: -210, borderRadius: "50%", background: "radial-gradient(circle, rgba(50,208,116,0.14) 0%, rgba(50,208,116,0) 65%)", pointerEvents: "none" }} />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", position: "relative", width: "100%" }}>
-        <p aria-label="Found" style={{ margin: 0, fontSize: 34, fontWeight: 300, letterSpacing: "0.42em", paddingLeft: "0.42em", color: "white" }}>
-          F<span style={{ position: "relative", display: "inline-block" }}>O<span aria-hidden style={{ position: "absolute", left: "50%", top: "50%", width: 7, height: 7, margin: "-3.5px 0 0 -3.5px", borderRadius: "50%", backgroundColor: GREEN }} /></span>UND
-        </p>
+        <FoundWordmark height={30} color="white" />
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, marginTop: 68 }}>
           <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke={GREEN} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             {kind === "Touch ID"

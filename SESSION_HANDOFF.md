@@ -4,7 +4,7 @@
 - Shawn: closing and reopening the app went straight in, with no Face ID. Customer info needs protecting, like Mambo Studio.
 - Mockup approved: https://claude.ai/artifact/9GoS16CrsCkqrjNtyb1Gmg
 - Built (website only, no app build; uses the Face ID plugin already in the app):
-  1. Lock screen (`components/dashboard/AppLock.tsx`): FOUND on black, "FoundCo is locked". Face ID runs by itself; "Unlock with Face ID" to try again; failing Face ID offers the iPhone passcode. "Sign in with password instead" signs out and opens sign-in without auto Face ID (`/login?password=1`).
+  1. Lock screen (`components/dashboard/AppLock.tsx`): the real FOUND wordmark (`FoundWordmark`, fixed after Shawn's iPhone check showed a typed look-alike) on black, "FoundCo is locked". Face ID runs by itself; "Unlock with Face ID" to try again; failing Face ID offers the iPhone passcode. "Sign in with password instead" signs out and opens sign-in without auto Face ID (`/login?password=1`).
   2. Locks on every fresh open and after 5 minutes in the background. While in the background a black cover hides customer info from the app switcher.
   3. A small script at the top of the dashboard covers the screen in black before the page paints, so nothing shows before the lock (`lib/nativeAppLock.ts`).
   4. Signing in (password, code or Face ID) counts as unlocked, so no second Face ID right after sign-in.
