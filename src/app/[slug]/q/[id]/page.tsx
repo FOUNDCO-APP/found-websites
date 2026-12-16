@@ -22,22 +22,39 @@ function contrastColor(hex: string): string {
 }
 
 // The link card a customer sees when the estimate is texted or emailed.
-// Short on purpose: no amount or customer name (cards get forwarded and
-// saved), and hidden from search engines.
+// The picture shows the business; the line under it names the estimate.
+// No amount (cards get forwarded and saved), hidden from search engines.
+function estimateCardTitle(raw: string | null | undefined): string {
+  const name = (raw ?? "")
+    .trim()
+    .replace(/^estimate\b\s*(for|[-:–—])?\s*/i, "")
+    .trim()
+  if (!name) return "Your estimate"
+  const short = name.length > 60 ? `${name.slice(0, 57).trimEnd()}...` : name
+  return `Your estimate for ${short}`
+}
+
 export async function generateMetadata(
   { params }: { params: Promise<{ slug: string; id: string }> }
 ): Promise<Metadata> {
-  const { slug } = await params
+  const { slug, id } = await params
   const company = slug.startsWith("__domain__")
     ? await getCompanyByDomain(slug.replace("__domain__", ""))
     : await getCompanyBySlug(slug)
   if (!company) return { robots: { index: false, follow: false } }
 
+  const { data: estimate } = await createAdminClient()
+    .from("estimates")
+    .select("title")
+    .eq("id", id)
+    .eq("company_id", company.id)
+    .maybeSingle()
+
   const config = company.website_config
   const origin = getPublicSiteOrigin(company.slug, config?.custom_domain)
   const version = config?.site_icon_generated_at || config?.updated_at
   const ogImageUrl = `${origin}/site-og${version ? `?v=${encodeURIComponent(version)}` : ""}`
-  const title = `Estimate from ${company.name}`
+  const title = estimateCardTitle(estimate?.title)
   const description = "Tap to view and approve"
 
   return {

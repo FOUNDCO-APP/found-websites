@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] Dec 16: Link card redesign: logo on the photo or big name, "Your estimate for [name]" under estimate cards, no "Powered by Found" (approved by Shawn). Not viewed on an iPhone.
 - [x] Estimate link card shortened to "Estimate from [business]" (built Dec 16; Shawn to test)
 - [x] New estimate rebuilt as a guided flow (who, work, finished estimate) after Shawn's iPhone feedback (built Dec 16; Shawn to test)
 - [x] New estimate screen redesigned to match the saved estimate (built Dec 16; Shawn to test).
