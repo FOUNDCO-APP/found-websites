@@ -66,13 +66,25 @@ export async function sendTrackedEmail({
   const client = admin ?? getAdminClient()
 
   try {
-    // Never send public lead automation for internal test tenants.
-    if (companyId && (emailType === "lead_notification" || emailType === "lead_auto_reply" || emailType.startsWith("lead_followup_") || emailType === "reservation_notification" || emailType === "reservation_auto_reply")) {
+    const isLeadAutomation = emailType === "lead_notification" || emailType === "lead_auto_reply" || emailType.startsWith("lead_followup_") || emailType === "reservation_notification" || emailType === "reservation_auto_reply"
+    // Retired or switched-off businesses never send request emails. Test businesses
+    // do (Dec 16): the form shield (bot check, shared limits, spam hold) now guards
+    // every public form, so a test site behaves exactly like a real one.
+    if (companyId && isLeadAutomation) {
       const { data: tenant, error: tenantError } = await client.from("companies")
-        .select("is_test, account_kind, active, retired_at").eq("id", companyId).single()
-      if (tenantError || !tenant || tenant.is_test !== false || tenant.account_kind === "test" || !tenant.active || tenant.retired_at) {
+        .select("active, retired_at").eq("id", companyId).single()
+      if (tenantError || !tenant || !tenant.active || tenant.retired_at) {
         return false
       }
+    }
+    // A stranger's inbox can't be flooded through Found: the same address gets at
+    // most 3 automatic replies a day across every Found site.
+    if (emailType === "lead_auto_reply" || emailType === "reservation_auto_reply") {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+      const { count } = await client.from("email_log").select("id", { count: "exact", head: true })
+        .eq("recipient_email", to).in("email_type", ["lead_auto_reply", "reservation_auto_reply"])
+        .eq("success", true).gte("created_at", since)
+      if ((count ?? 0) >= 3) return false
     }
     const resend = new Resend(process.env.RESEND_API_KEY)
     const { data, error } = await resend.emails.send(

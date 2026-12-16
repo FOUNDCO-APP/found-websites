@@ -2,6 +2,19 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Test businesses send request emails again; spam check tightened (approved by Shawn)
+
+- Shawn's TestFlight check: sign in, Face ID, camera and the new-request push alert all worked. But no emails came for requests on the reviewer demo business, to the owner or the customer.
+- Cause: since the Dec 5 bot attack, test businesses never sent request emails (`src/lib/emailLog.ts`). Real businesses were never affected.
+- Checked before changing it: the Dec 15 protection works live. All 8 spam messages since then failed the invisible bot check and were held (no email, no push). One got through to RC Bicycles on Dec 15: a copy-paste "business opportunity" letter typed in a real browser, with no links.
+- Fixed (website only, no app build):
+  1. Test businesses send owner alerts and customer confirmations again. Retired or switched-off businesses still send nothing.
+  2. The same address gets at most 3 automatic "we got your request" replies a day across every Found site, so nobody can flood a stranger's inbox through Found.
+  3. Copy-paste business-opportunity letters are held as spam (two or more stock phrases such as "kindly direct", "business development", "earliest convenience"); the two sales domains that reached RC Bicycles are blocked. A normal message with one of those phrases still goes through. Held requests stay under "Held as spam" with "Not spam" to recover.
+- The demo business's owner emails go to review@foundco.app (Namecheap catch-all), not shawnlopez@me.com.
+- Not viewed on an iPhone.
+- Shawn's test: send a request on demo-audio.foundco.app with your own email: the confirmation arrives at your email, and the owner email arrives in the review@foundco.app (Namecheap) inbox.
+
 ## December 16 — Website closing line: capital letter, "estimate" not "quote" (approved by Shawn)
 
 - Found while cleaning up the Apple demo: the line under the closing heading on every website ("get a free quote for your home theater") started lowercase, and 14 industries said "quote" (the Aug 16 rule is "estimate").
