@@ -2,6 +2,18 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Apple reviewer demo cleaned up for submission
+
+- Shawn asked to fill in Maria's demo estimate and anything else missing for Apple review.
+- Found and fixed on the reviewer business (Audio Pro demo, demo-audio.foundco.app, test only, no paying client touched):
+  1. Maria's job photos were live-concert gear, not a home theater. With Shawn's OK the job and estimate are now "Spring Concert Sound": 6 matching photos (speaker arrays, consoles, truss), About this job with 4 measurements, 6 work lines each with details. $8,800 + 8.7% tax = $9,565.60. Her request now asks for concert sound.
+  2. The stored deposit ($7,325, left from my older demo setup) didn't match the total; cleared so it's 50% of the real total.
+  3. The demo website's top video was Shawn's bedroom test clip. Now Audio Pro's studio photo.
+  4. Shawn's personal test photos and videos (bedroom, Chase bank, black frame, family stockings) and his two "Test" requests were moved to his own Audio Pro test business. Nothing deleted.
+- `docs/app-store-submission.md` updated to the new demo numbers; Review Notes now say to tap Review & send.
+- Checked in a phone-size browser: Maria's customer page (preview mode) and the demo home page look right. Not viewed on an iPhone.
+- Found, not fixed (needs Shawn's OK, it shows on every client site): the closing line on every website starts lowercase ("get a free quote for your home theater"), and 14 industries still say "quote" instead of "estimate".
+
 ## December 16 — Estimates tell the job's story (approved by Shawn)
 
 - Shawn tested the guided New estimate: "+ Add work" sent him back to the same list, "Something not on your list" did the same thing, the review card was cramped, and there was nowhere for a description, measurements or notes.

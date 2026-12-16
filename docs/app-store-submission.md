@@ -9,7 +9,7 @@ Drafted December 15, 2026. Paste each block into App Store Connect. Fix anything
 - Password: the one you set (see "Set up the reviewer password" below)
 - Contact: Shawn Lopez, Found Co Apps LLC, your phone and email
 
-Demo business: "Audio Pro" at demo-audio.foundco.app. It is a separate test business, hidden from Google, comped (no billing). It has 3 sample estimate requests, a job with photos ("Bonus Room Theater"), a draft $14,620.15 estimate (5 work lines) and about 55 photos. All customer names, phones and emails are made up.
+Demo business: "Audio Pro" at demo-audio.foundco.app. It is a separate test business, hidden from Google, comped (no billing). It has 3 sample estimate requests, a job with 6 photos ("Spring Concert Sound" for Maria Gonzalez), a draft $9,565.60 estimate #1001 (6 work lines, each with details, plus "About this job" with measurements) and 16 photos and videos. All customer names, phones and emails are made up.
 
 ### Set up the reviewer password (one time, about 2 minutes)
 
@@ -28,7 +28,7 @@ Demo business: "Audio Pro" at demo-audio.foundco.app. It is a separate test busi
 > 3. Push notifications: on Home, tap "Turn on" in the "Know the moment a lead comes in" card. A new customer request on the business's website (demo-audio.foundco.app/estimate) sends an alert that opens that request.
 > 4. Photos: native photo grid with pinch to zoom and a full-screen viewer.
 >
-> Requests: tap Requests in the bottom bar to see sample customer requests and open one. Estimates shows a sample estimate.
+> Requests: tap Requests in the bottom bar to see sample customer requests and open one. Estimates shows a sample estimate; open it and tap Review & send to see the page the customer gets.
 >
 > Account deletion: gear on Home > Account > "Delete my whole account" (or Business Info > Delete this business). Please don't complete deletion on the demo account.
 >
