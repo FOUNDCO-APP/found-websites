@@ -7,6 +7,7 @@ import AcceptButton from "./AcceptButton"
 import DeclineButton from "./DeclineButton"
 import { getStripeConnectStatus } from "@/lib/stripe/connect"
 import { formatPhoneDisplay } from "@/lib/formatPhone"
+import { loadJobStory, measurementChips } from "@/lib/estimates/jobStory"
 
 export const dynamic = "force-dynamic"
 
@@ -75,10 +76,14 @@ export async function generateMetadata(
 
 export default async function EstimateClientPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const { slug, id } = await params
+  // The owner's "Review & send" preview: nothing is marked as viewed and no buttons work.
+  const isPreview = (await searchParams).preview === "1"
 
   const company = slug.startsWith("__domain__")
     ? await getCompanyByDomain(slug.replace("__domain__", ""))
@@ -89,7 +94,7 @@ export default async function EstimateClientPage({
   const admin = createAdminClient()
   const { data: estimate } = await admin
     .from("estimates")
-    .select("*, estimate_line_items(id, sort_order, description, quantity, unit, unit_price, category)")
+    .select("*, estimate_line_items(id, sort_order, description, detail, quantity, unit, unit_price, category)")
     .eq("id", id)
     .eq("company_id", company.id)
     .single()
@@ -97,7 +102,7 @@ export default async function EstimateClientPage({
   if (!estimate) notFound()
 
   // Mark as viewed if it's been sent but not yet viewed/accepted
-  if (estimate.status === "sent") {
+  if (estimate.status === "sent" && !isPreview) {
     const now = new Date().toISOString()
     await admin.from("estimates").update({ status: "viewed", viewed_at: now, updated_at: now }).eq("id", id)
     const resendKey = process.env.RESEND_API_KEY
@@ -154,13 +159,6 @@ export default async function EstimateClientPage({
     ? String(estimate.estimate_number).padStart(4, "0")
     : id.slice(-8).toUpperCase()
 
-  const dateFormatted = new Date(estimate.created_at).toLocaleDateString("en-US", {
-    month: "long", day: "numeric", year: "numeric",
-  })
-  const validUntilFormatted = estimate.valid_until
-    ? new Date(estimate.valid_until).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
-    : null
-
   const isAccepted = estimate.status === "accepted"
   const isDeclined = estimate.status === "declined"
   const paymentStatus = estimate.payment_status ?? (estimate.deposit_paid_at ? "deposit_paid" : "unpaid")
@@ -170,7 +168,7 @@ export default async function EstimateClientPage({
   const isAcceptedUnpaid = isAccepted && !isPaid && balanceDue > 0
   let isExpired = estimate.status === "expired"
 
-  if (!isAccepted && !isDeclined && !isExpired && estimate.valid_until && new Date(estimate.valid_until) < new Date()) {
+  if (!isPreview && !isAccepted && !isDeclined && !isExpired && estimate.valid_until && new Date(estimate.valid_until) < new Date()) {
     isExpired = true
     await admin.from("estimates").update({ status: "expired", updated_at: new Date().toISOString() }).eq("id", id)
   }
@@ -183,13 +181,41 @@ export default async function EstimateClientPage({
       ? `${estimate.client_first_name} ${estimate.client_last_name}`
       : estimate.client_name ?? ""
 
-  const textHigh = isLight ? "rgba(0,0,0,0.90)" : "rgba(255,255,255,0.96)"
-  const textMid  = isLight ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.65)"
-  const textLow  = isLight ? "rgba(0,0,0,0.38)" : "rgba(255,255,255,0.42)"
-  const badgeBg  = isLight ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.16)"
-  const badgeBdr = isLight ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.28)"
-  const mastheadLogoUrl = !isLight && company.logo_white_url ? company.logo_white_url : company.logo_url
-  const mastheadLogoNeedsPlate = Boolean(mastheadLogoUrl && mastheadLogoUrl === company.logo_url && !isLight)
+  // Brand hero: the business color, deepened toward black so white text always reads.
+  const heroText = isLight ? "#111111" : "#ffffff"
+  const heroSoft = isLight ? "rgba(0,0,0,0.62)" : "rgba(255,255,255,0.78)"
+  const heroFaint = isLight ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.58)"
+  const heroBackground = isLight
+    ? `linear-gradient(160deg, ${color} 0%, ${color} 55%, #ffffff 160%)`
+    : `linear-gradient(160deg, ${color} 0%, ${color} 45%, #0b0c0b 150%)`
+  const heroLogoUrl = !isLight && company.logo_white_url ? company.logo_white_url : isLight ? company.logo_url : null
+
+  const projectName = String(estimate.title ?? "")
+    .trim()
+    .replace(/^estimate\b\s*(for|[-:–—])?\s*/i, "")
+    .trim()
+  const heading = projectName ? `Your ${projectName}` : "Your estimate"
+  const shortDate = new Date(estimate.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  const shortValid = estimate.valid_until
+    ? new Date(estimate.valid_until).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+    : null
+  const heroMeta = [
+    clientDisplayName ? `Estimate for ${clientDisplayName}` : `Estimate #${estimateNumber}`,
+    shortDate,
+    shortValid && !isClosed ? `Good until ${shortValid}` : null,
+  ].filter(Boolean).join(" · ")
+
+  const scope = typeof estimate.scope === "string" ? estimate.scope.trim() : ""
+  const chips = measurementChips(estimate.measurements)
+  const story = estimate.job_id && estimate.show_photos !== false
+    ? await loadJobStory(admin, company.id, estimate.job_id, 9)
+    : null
+  const photos = story?.photos ?? []
+  const showTotalsCard = !payableStripeAccountId || isPaid || isDeclined || isExpired || isPreview
+  const ownerFirstName = (estimate.client_first_name || clientDisplayName || "").split(" ")[0]
+
+  const sectionLabel: React.CSSProperties = { fontSize: 13, fontWeight: 700, color: "#8A8A84", margin: "0 4px 10px" }
+  const card: React.CSSProperties = { background: "white", borderRadius: 20, border: "1px solid #E7E7E2", overflow: "hidden" }
 
   return (
     <>
@@ -199,165 +225,126 @@ export default async function EstimateClientPage({
         html, body {
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
           -webkit-font-smoothing: antialiased;
-          background: #EDEDEB;
+          background: #F2F2EF;
         }
         a { color: inherit; text-decoration: none; }
-
-        .eq-head { padding: 24px 24px 22px; }
-        .eq-head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
-        .eq-num { font-size: 28px; font-weight: 850; letter-spacing: -0.035em; line-height: 1; margin-bottom: 6px; }
-
-        @media (max-width: 480px) {
-          .eq-head { padding: 22px 20px 20px; }
-          .eq-head-row { flex-direction: row; gap: 16px; }
-          .eq-head-right { text-align: right !important; }
-          .eq-num { font-size: 26px; }
-        }
+        .eq-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        .eq-photos a:first-child { grid-column: span 2; grid-row: span 2; }
+        @media (min-width: 600px) { .eq-hero-inner { padding-top: 56px !important; } }
       `}</style>
 
-      <div style={{ minHeight: "100dvh", background: "#EDEDEB" }}>
+      <div style={{ minHeight: "100dvh", background: "#F2F2EF" }}>
 
-        {/* ── MASTHEAD ── */}
-        <div className="eq-head" style={{ background: color }}>
-          <div className="eq-head-row">
+        {/* ── HERO ── */}
+        <div style={{ background: heroBackground, color: heroText }}>
+          <div className="eq-hero-inner" style={{ maxWidth: 600, margin: "0 auto", padding: "calc(env(safe-area-inset-top, 0px) + 30px) 24px 34px" }}>
+            {heroLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={heroLogoUrl} alt={companyDisplayName ?? ""} style={{ height: 34, maxWidth: 170, objectFit: "contain", objectPosition: "left center", display: "block" }} />
+            ) : (
+              <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: "0.02em", color: heroSoft }}>{companyDisplayName}</div>
+            )}
 
-            {/* Company */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              {mastheadLogoUrl ? (
-                <div style={{ background: mastheadLogoNeedsPlate ? "white" : "transparent", borderRadius: 8, padding: mastheadLogoNeedsPlate ? "7px 12px" : "0", display: "inline-block", marginBottom: 12 }}>
-                  <img src={mastheadLogoUrl} alt={companyDisplayName ?? ""} style={{ height: 32, maxWidth: 150, objectFit: "contain", display: "block" }} />
-                </div>
-              ) : (
-                <div style={{ fontSize: 28, fontWeight: 900, color: textHigh, letterSpacing: "-0.04em", lineHeight: 1.05, marginBottom: 8 }}>
-                  {companyDisplayName}
-                </div>
-              )}
-              <div style={{ lineHeight: 1.85 }}>
-                {mastheadLogoUrl && (
-                  <div style={{ fontSize: 14, fontWeight: 700, color: textHigh, marginBottom: 1 }}>{companyDisplayName}</div>
-                )}
-                {(company.city || company.state) && (
-                  <div style={{ fontSize: 14, color: textMid }}>{[company.city, company.state].filter(Boolean).join(", ")}</div>
-                )}
-              </div>
+            <div style={{ marginTop: 34, fontSize: 13, fontWeight: 700, color: heroFaint }}>
+              Estimate #{estimateNumber}
+              {isAccepted && <span style={{ marginLeft: 8, color: heroText }}>· ✓ Accepted</span>}
+              {isDeclined && <span style={{ marginLeft: 8 }}>· Declined</span>}
+              {isExpired && <span style={{ marginLeft: 8 }}>· Expired</span>}
             </div>
+            <h1 style={{ marginTop: 6, fontSize: "clamp(32px, 9vw, 44px)", fontWeight: 850, letterSpacing: "-0.035em", lineHeight: 1.05, overflowWrap: "anywhere" }}>{heading}</h1>
+            <div style={{ marginTop: 10, fontSize: 15, color: heroSoft, lineHeight: 1.45 }}>{heroMeta}</div>
+            {estimate.property_address && (
+              <div style={{ marginTop: 4, fontSize: 14, color: heroFaint, lineHeight: 1.45 }}>{estimate.property_address}</div>
+            )}
 
-            {/* Estimate number */}
-            <div className="eq-head-right" style={{ textAlign: "right", flexShrink: 0 }}>
-              <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.18em", textTransform: "uppercase", color: textLow, marginBottom: 6 }}>
-                Estimate
-              </div>
-              <div className="eq-num" style={{ color: textHigh }}>#{estimateNumber}</div>
-              <div style={{ fontSize: 12, color: textMid, lineHeight: 1.75 }}>
-                <div>{dateFormatted}</div>
-                {validUntilFormatted && !isClosed && <div>Valid until {validUntilFormatted}</div>}
-              </div>
-              {isAccepted && (
-                <div style={{
-                  marginTop: 10, display: "inline-flex", alignItems: "center", gap: 6,
-                  background: badgeBg, borderRadius: 20, padding: "4px 12px",
-                  border: `1px solid ${badgeBdr}`,
-                }}>
-                  <span style={{ fontSize: 12, color: textHigh }}>✓</span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: textHigh }}>Accepted</span>
-                </div>
-              )}
-              {isDeclined && (
-                <div style={{ marginTop: 10, display: "inline-block", background: badgeBg, borderRadius: 20, padding: "4px 12px" }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: textMid }}>Declined</span>
-                </div>
-              )}
-              {isExpired && (
-                <div style={{ marginTop: 10, display: "inline-block", background: badgeBg, borderRadius: 20, padding: "4px 12px" }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: textLow }}>Expired</span>
-                </div>
-              )}
+            <div style={{ marginTop: 24, display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 40, fontWeight: 850, letterSpacing: "-0.04em", lineHeight: 1 }}>{fmt(Number(estimate.total ?? 0))}</span>
+              <span style={{ fontSize: 14, color: heroFaint }}>{Number(estimate.tax_rate) > 0 ? "total with tax" : "total"}</span>
             </div>
           </div>
         </div>
 
         {/* ── CONTENT ── */}
-        <div style={{ maxWidth: 560, margin: "0 auto", padding: "28px 20px max(140px, calc(env(safe-area-inset-bottom, 0px) + 96px))" }}>
+        <div style={{ maxWidth: 600, margin: "0 auto", padding: "22px 16px max(140px, calc(env(safe-area-inset-bottom, 0px) + 96px))" }}>
 
-          {/* Status banners */}
           {isDeclined && (
-            <div style={{ background: "white", borderRadius: 16, border: "1.5px solid rgba(255,69,58,0.25)", padding: "18px 22px", marginBottom: 20, textAlign: "center" }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#FF453A" }}>Estimate Declined</div>
-            </div>
+            <div style={{ ...card, border: "1.5px solid rgba(255,69,58,0.25)", padding: "16px 20px", marginBottom: 16, textAlign: "center", fontSize: 14, fontWeight: 700, color: "#FF453A" }}>Estimate declined</div>
           )}
-
           {isExpired && (
-            <div style={{ background: "white", borderRadius: 16, border: "1px solid #E0E0DA", padding: "18px 22px", marginBottom: 20, textAlign: "center" }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: "#999" }}>This estimate has expired</div>
+            <div style={{ ...card, padding: "16px 20px", marginBottom: 16, textAlign: "center", fontSize: 14, fontWeight: 600, color: "#999" }}>This estimate has expired</div>
+          )}
+
+          {/* About this job */}
+          {(scope || chips.length > 0) && (
+            <div style={{ ...card, padding: "20px 20px 18px", marginBottom: 14 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: isLight ? "#55554F" : color, marginBottom: 8 }}>About this job</div>
+              {scope && <div style={{ fontSize: 16, color: "#2A2A28", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{scope}</div>}
+              {chips.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: scope ? 14 : 0 }}>
+                  {chips.map((c, i) => (
+                    <span key={i} style={{ background: "#F2F2EF", color: "#3A3A37", fontSize: 13, fontWeight: 650, padding: "7px 11px", borderRadius: 999 }}>{c}</span>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {/* Client info */}
-          <div style={{ background: "white", borderRadius: 16, border: "1px solid #E5E5E0", padding: "20px 22px", marginBottom: 14 }}>
-            <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.16em", textTransform: "uppercase", color: "#B8B8B2", marginBottom: 10 }}>
-              Prepared For
-            </div>
-            {clientDisplayName && (
-              <div style={{ fontSize: 18, fontWeight: 800, color: "#111", letterSpacing: "-0.02em", marginBottom: 4 }}>{clientDisplayName}</div>
-            )}
-            {estimate.property_address && (
-              <div style={{ fontSize: 14, color: "#555", lineHeight: 1.5, marginTop: 4 }}>{estimate.property_address}</div>
-            )}
-            {estimate.client_phone && <div style={{ fontSize: 13, color: "#888", marginTop: 4 }}>{estimate.client_phone}</div>}
-            {estimate.client_email && <div style={{ fontSize: 13, color: "#888" }}>{estimate.client_email}</div>}
-          </div>
-
-          {/* Line items */}
-          {items.length > 0 && (
-            <div style={{ background: "white", borderRadius: 16, border: "1px solid #E5E5E0", marginBottom: 14, overflow: "hidden" }}>
-              <div style={{ padding: "16px 22px 10px", fontSize: 10, fontWeight: 800, letterSpacing: "0.16em", textTransform: "uppercase", color: "#B8B8B2" }}>
-                Scope of Work
-              </div>
-              {items.map((item, i) => (
-                <div key={i} style={{
-                  display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16,
-                  padding: "14px 22px",
-                  borderTop: "1px solid #F0F0EB",
-                }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 600, color: "#111", marginBottom: 3 }}>{item.description}</div>
-                    <div style={{ fontSize: 13, color: "#888" }}>
-                      {item.quantity}{item.unit ? ` ${item.unit}` : ""}{item.unit_price ? ` · ${fmt(item.unit_price)}` : ""}
-                      {item.category ? <span style={{ marginLeft: 6, color: "#C0C0C0", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>{item.category}</span> : null}
-                    </div>
-                  </div>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: "#111", flexShrink: 0 }}>
-                    {fmt(item.quantity * item.unit_price)}
-                  </div>
-                </div>
+          {/* Photos */}
+          {photos.length > 0 && (
+            <div className="eq-photos" style={{ marginBottom: 14, borderRadius: 20, overflow: "hidden" }}>
+              {photos.slice(0, 7).map(p => (
+                <a key={p.id} href={isPreview ? undefined : p.url} target="_blank" rel="noopener noreferrer" style={{ display: "block", aspectRatio: "1", background: "#E4E4DF" }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.thumb} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                </a>
               ))}
             </div>
           )}
 
+          {/* The work */}
+          {items.length > 0 && (
+            <>
+              <div style={{ ...sectionLabel, marginTop: 22 }}>The work</div>
+              <div style={{ ...card, marginBottom: 14 }}>
+                {items.map((item, i) => (
+                  <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, padding: "16px 20px", borderTop: i ? "1px solid #F0F0EB" : "none" }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 16, fontWeight: 700, color: "#111", lineHeight: 1.3 }}>{item.description}</div>
+                      {item.detail && <div style={{ fontSize: 14, color: "#5E5E5A", lineHeight: 1.5, marginTop: 4, whiteSpace: "pre-wrap" }}>{item.detail}</div>}
+                      {Number(item.quantity) !== 1 && (
+                        <div style={{ fontSize: 13, color: "#9A9A95", marginTop: 4 }}>
+                          {item.quantity}{item.unit ? ` ${item.unit}` : ""} × {fmt(item.unit_price)}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: "#111", flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
           {/* Totals */}
-          {(!payableStripeAccountId || isPaid || isDeclined || isExpired) && (
-            <div style={{ background: "white", borderRadius: 16, border: "1px solid #E5E5E0", padding: "18px 22px", marginBottom: 24 }}>
+          {showTotalsCard && (
+            <div style={{ ...card, padding: "18px 20px", marginBottom: 22 }}>
               {estimate.tax_rate > 0 && (
                 <>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
                     <span style={{ fontSize: 14, color: "#888" }}>Subtotal</span>
                     <span style={{ fontSize: 14, color: "#444", fontWeight: 600 }}>{fmt(estimate.subtotal)}</span>
                   </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16, paddingBottom: 16, borderBottom: "1px solid #F0F0EB" }}>
-                    <span style={{ fontSize: 14, color: "#888" }}>Tax ({(estimate.tax_rate * 100).toFixed(2)}%)</span>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 14, paddingBottom: 14, borderBottom: "1px solid #F0F0EB" }}>
+                    <span style={{ fontSize: 14, color: "#888" }}>Tax ({(estimate.tax_rate * 100).toFixed(2).replace(/\.?0+$/, "")}%)</span>
                     <span style={{ fontSize: 14, color: "#444", fontWeight: 600 }}>{fmt(estimate.tax_amount)}</span>
                   </div>
                 </>
               )}
-              <div style={{
-                display: "flex", justifyContent: "space-between", alignItems: "baseline",
-                paddingTop: estimate.tax_rate > 0 ? 0 : 4,
-              }}>
-                <span style={{ fontSize: 15, fontWeight: 800, color: "#111", letterSpacing: "-0.01em" }}>Total due</span>
-                <span style={{ fontSize: 30, fontWeight: 900, color, letterSpacing: "-0.04em" }}>{fmt(estimate.total)}</span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                <span style={{ fontSize: 16, fontWeight: 800, color: "#111" }}>{estimate.tax_rate > 0 ? "Total with tax" : "Total"}</span>
+                <span style={{ fontSize: 28, fontWeight: 850, color: "#111", letterSpacing: "-0.03em" }}>{fmt(estimate.total)}</span>
               </div>
               {estimate.deposit_paid_at && estimate.deposit_amount && (
-                <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10, padding: "10px 14px", background: "#F0FBF4", borderRadius: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, padding: "10px 14px", background: "#F0FBF4", borderRadius: 10 }}>
                   <span style={{ fontSize: 13, color: "#16803C", fontWeight: 600 }}>Deposit paid</span>
                   <span style={{ fontSize: 13, color: "#16803C", fontWeight: 700 }}>{fmt(estimate.deposit_amount)}</span>
                 </div>
@@ -365,16 +352,18 @@ export default async function EstimateClientPage({
             </div>
           )}
 
-          {/* Notes */}
-          {estimate.notes && (
-            <div style={{ background: "white", borderRadius: 16, border: "1px solid #E5E5E0", padding: "18px 22px", marginBottom: 20, borderLeft: `3px solid ${color}` }}>
-              <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.16em", textTransform: "uppercase", color: "#B8B8B2", marginBottom: 8 }}>Notes</div>
-              <div style={{ fontSize: 13, color: "#555", lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{estimate.notes}</div>
+          {/* Accept */}
+          {isPreview && !isDeclined && !isExpired && !isPaid && (
+            <div style={{ marginBottom: 28 }}>
+              <div style={{ width: "100%", minHeight: 58, borderRadius: 16, background: color, color: onColor, fontSize: 17, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                {isAcceptedUnpaid ? "Pay balance" : "Accept estimate"}
+              </div>
+              <div style={{ textAlign: "center", fontSize: 12, color: "#9A9A95", marginTop: 8 }}>
+                {ownerFirstName ? `${ownerFirstName} taps this to accept.` : "Your customer taps this to accept."}
+              </div>
             </div>
           )}
-
-          {/* CTA */}
-          {!isDeclined && !isExpired && !isPaid && (
+          {!isPreview && !isDeclined && !isExpired && !isPaid && (
             <div style={{ marginBottom: 28 }}>
               <AcceptButton
                 estimateId={id}
@@ -396,32 +385,33 @@ export default async function EstimateClientPage({
           )}
 
           {/* Download PDF */}
-          <a
-            href={`/q/${id}/print`}
-            target="_blank"
-            style={{
-              display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-              width: "100%", padding: "14px 20px", borderRadius: 14,
-              border: "1.5px solid #D8D8D2",
-              color: "#555", background: "transparent",
-              fontSize: 14, fontWeight: 650, cursor: "pointer", marginBottom: 32,
-              letterSpacing: "-0.01em",
-            }}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            Download PDF
-          </a>
+          {!isPreview && (
+            <a
+              href={`/q/${id}/print`}
+              target="_blank"
+              style={{
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+                width: "100%", padding: "14px 20px", borderRadius: 14,
+                border: "1.5px solid #D8D8D2",
+                color: "#555", background: "transparent",
+                fontSize: 14, fontWeight: 650, cursor: "pointer", marginBottom: 32,
+              }}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Download PDF
+            </a>
+          )}
 
           {/* Footer */}
           <div style={{ textAlign: "center", color: "#AAA", fontSize: 13, lineHeight: 1.9 }}>
-            <div style={{ fontWeight: 700, color: "#888", marginBottom: 2 }}>{companyDisplayName}</div>
+            <div style={{ fontWeight: 700, color: "#777", marginBottom: 2 }}>{companyDisplayName}</div>
+            {(company.city || company.state) && <div>{[company.city, company.state].filter(Boolean).join(", ")}</div>}
             {company.phone && <div>{formatPhoneDisplay(company.phone)}</div>}
             {company.email && <div>{company.email}</div>}
-            <div style={{ marginTop: 12, fontSize: 11, color: "#CCC", fontWeight: 600, letterSpacing: "0.04em" }}>Powered by Found</div>
           </div>
 
         </div>

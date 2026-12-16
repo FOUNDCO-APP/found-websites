@@ -2,6 +2,21 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Estimates tell the job's story (approved by Shawn)
+
+- Shawn tested the guided New estimate: "+ Add work" sent him back to the same list, "Something not on your list" did the same thing, the review card was cramped, and there was nowhere for a description, measurements or notes.
+- Mockup approved: https://claude.ai/artifact/PP2SpF9xZy71d2rHoEFj2p
+- Built (website only, no app build):
+  1. One Add work page: "+ Something new" at the top (saved to My Services for next time), search, your services with checkmarks, and "Done · 2 added" back to the estimate.
+  2. "About this job" card on the estimate: what you're doing, measurements (one per line, shown as tags) and the job's photos. Linking a job fills it from the job's notes; a draft opened with a job and nothing written gets the notes once. The editor has "Use the notes from the job" and a "Show job photos" switch (the switch is in this editor, not •••).
+  3. Each work line has "Details the customer sees". It shows under the line, and saving to My Services keeps it.
+  4. Edit estimate: tap a line to change it or its details.
+  5. The customer's page is rebuilt: business color and logo, "Your Bonus Room Theater", who it's for and when it's good until, the total, then About this job, photos, the work with details, total with tax and one Accept button. The PDF shows the details and About this job too.
+  6. Review & send shows that real customer page inside the app (preview mode: nothing is marked opened, buttons do nothing).
+- Database (live): `estimates.scope`, `estimates.measurements`, `estimates.show_photos` (default on), `estimate_line_items.detail`.
+- Not viewed in a browser or on an iPhone (no database keys in this workspace; preview links are blocked here).
+- Shawn's test: Estimates > + New on Audio Pro: pick a customer, "+ Something new" with details, Next, tap "+ About this job", write a line and a measurement, Review & send: the preview shows the new page. Then open an estimate linked to a job with notes and photos.
+
 ## December 16 — Link card: logo on the photo, estimate name underneath (approved by Shawn)
 
 - Shawn: "Audio Pro / Tucson, AZ / Powered by Found" on the link card was tiny, the logo never showed, and "Estimate from Audio Pro" repeated the name.

@@ -18,6 +18,7 @@ import { useFoundConfirm } from "@/components/dashboard/FoundConfirm"
 type LineItem = {
   id?: string
   description: string
+  detail?: string | null
   quantity: number
   unit: string
   unit_price: number
@@ -27,6 +28,7 @@ type LineItem = {
 
 type RateSheetItem = {
   description: string
+  detail?: string
   unit: string
   unit_price: number
   category: string
@@ -67,6 +69,9 @@ type Estimate = {
   updated_at?: string | null
   estimate_line_items?: LineItem[]
   job_id?: string | null
+  scope?: string | null
+  measurements?: string | null
+  show_photos?: boolean | null
 }
 
 type JobAlbum = {
@@ -932,6 +937,14 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
   const [taxSaved, setTaxSaved] = useState(false)
   const [jobId, setJobId] = useState<string | null>(null)
   const [creatingJob, setCreatingJob] = useState(false)
+  const [scope, setScope] = useState("")
+  const [measurements, setMeasurements] = useState("")
+  const [showPhotos, setShowPhotos] = useState(true)
+  const [storyFromJob, setStoryFromJob] = useState(false)
+  const [storyOpen, setStoryOpen] = useState(false)
+  const [workCountAtOpen, setWorkCountAtOpen] = useState(0)
+  const jobStory = useJobStory(jobId)
+  const storyFilledFor = useRef<string | null>(null)
   const [page, setPage] = useState<null | "customer" | "job" | "more">(null)
   const [workPage, setWorkPage] = useState<null | { index: number | null }>(null)
   const [query, setQuery] = useState("")
@@ -962,6 +975,22 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
     applyLead(initialLead)
     setStep(prev => (prev === "who" ? "work" : prev))
   }, [initialLead]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Linking a job fills "About this job" from the job's notes, unless it's already written.
+  useEffect(() => {
+    if (!jobId || !jobStory || storyFilledFor.current === jobId) return
+    storyFilledFor.current = jobId
+    let filled = false
+    if (!scope.trim() && jobStory.overview) { setScope(jobStory.overview); filled = true }
+    if (!measurements.trim() && jobStory.measurements) { setMeasurements(jobStory.measurements); filled = true }
+    if (filled) setStoryFromJob(true)
+  }, [jobId, jobStory]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function openAddWork() {
+    setWorkCountAtOpen(lineItems.length)
+    setWorkReturnsToSummary(true)
+    setStep("work")
+  }
 
   function afterCustomerPicked() {
     setPage(null)
@@ -1034,6 +1063,9 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
         line_items: lineItems,
         tax_rate: taxRate,
         job_id: jobId,
+        scope: scope.trim() || null,
+        measurements: measurements.trim() || null,
+        show_photos: showPhotos,
       }, next)
     } catch {
       setSaveError("Couldn't save the estimate. Check your connection and try again.")
@@ -1058,7 +1090,7 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
   function toggleRate(r: RateSheetItem) {
     const idx = lineIndexByKey.get(lineKey(r.description, r.unit_price))
     if (idx !== undefined) setLineItems(prev => prev.filter((_, i) => i !== idx))
-    else setLineItems(prev => [...prev, { description: r.description, quantity: 1, unit: r.unit ?? "", unit_price: Number(r.unit_price) || 0, category: r.category || "labor" }])
+    else setLineItems(prev => [...prev, { description: r.description, detail: r.detail?.trim() || null, quantity: 1, unit: r.unit ?? "", unit_price: Number(r.unit_price) || 0, category: r.category || "labor" }])
   }
 
   function changeQty(index: number, delta: number) {
@@ -1133,15 +1165,22 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
             </button>
           )}
           <h1 style={{ margin: 0, color: "white", fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 }}>
-            {firstName ? `What's the work for ${firstName}?` : "What's the work?"}
+            {workReturnsToSummary ? "Add work" : firstName ? `What's the work for ${firstName}?` : "What's the work?"}
           </h1>
+          <button type="button" onClick={() => setWorkPage({ index: null })} style={{ width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", gap: 12, marginTop: 16, padding: "14px 16px", borderRadius: 16, border: "1.5px dashed rgba(50,208,116,0.55)", backgroundColor: "rgba(50,208,116,0.06)", color: "white", textAlign: "left", cursor: "pointer" }}>
+            <span style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK, fontSize: 22, fontWeight: 700, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }} aria-hidden="true">+</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", color: SIGNAL_GREEN, fontSize: 16, fontWeight: 700 }}>Something new</span>
+              <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>Type it once, it&apos;s saved for next time</span>
+            </span>
+          </button>
           {rateSheet.length > 0 && (
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search your services"
               aria-label="Search your services"
-              style={{ width: "100%", boxSizing: "border-box", marginTop: 16, padding: "12px 14px", borderRadius: 12, border: "none", backgroundColor: "#141816", color: "white", fontSize: 16, outline: "none" }}
+              style={{ width: "100%", boxSizing: "border-box", marginTop: 12, padding: "12px 14px", borderRadius: 12, border: "none", backgroundColor: "#141816", color: "white", fontSize: 16, outline: "none" }}
             />
           )}
 
@@ -1190,15 +1229,9 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
 
           {rateSheet.length === 0 && (
             <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 15, lineHeight: 1.5, padding: "18px 4px 0" }}>
-              Add the work below. Anything you add can be saved to your services, so next time it&apos;s one tap.
+              Tap Something new to add your first work. It&apos;s saved to your services, so next time it&apos;s one tap.
             </div>
           )}
-
-          <div style={{ ...cardStyle, marginTop: 14 }}>
-            <button type="button" onClick={() => setWorkPage({ index: null })} style={{ ...rowButtonStyle, color: SIGNAL_GREEN, fontSize: 16, fontWeight: 650 }}>
-              {rateSheet.length === 0 ? "+ Add work" : "+ Something not on your list"}
-            </button>
-          </div>
 
           <StepFooter left={lineItems.length ? itemCountLabel(lineItems.length) : "Pick one or more"} amount={lineItems.length ? fmt(subtotal) : ""}>
             <button
@@ -1207,7 +1240,7 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
               onClick={() => { setWorkReturnsToSummary(false); setQuery(""); setStep("summary") }}
               style={bigButtonStyle(lineItems.length > 0)}
             >
-              {workReturnsToSummary ? "Done" : "Next"}
+              {workReturnsToSummary ? (lineItems.length > workCountAtOpen ? `Done · ${lineItems.length - workCountAtOpen} added` : "Done") : "Next"}
             </button>
           </StepFooter>
         </div>
@@ -1234,6 +1267,16 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
             </div>
           </div>
 
+          <JobStoryCard
+            scope={scope}
+            measurements={measurements}
+            photos={jobStory?.photos ?? []}
+            showPhotos={showPhotos}
+            fromJob={storyFromJob}
+            canEdit
+            onEdit={() => setStoryOpen(true)}
+          />
+
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "22px 4px 8px" }}>
             <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600 }}>Work</span>
             <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>{itemCountLabel(lineItems.length)}</span>
@@ -1243,15 +1286,15 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
               <SwipeRow key={`${i}-${item.description}`} first={i === 0} onTap={() => setWorkPage({ index: i })} onDelete={() => setLineItems(prev => prev.filter((_, j) => j !== i))}>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "block", color: "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</span>
-                  {lineMeta(item) && <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>{lineMeta(item)}</span>}
+                  <LineDetail item={item} />
                 </span>
                 <span style={{ color: "white", fontSize: 16, fontWeight: 600, flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</span>
               </SwipeRow>
             ))}
-            <button type="button" onClick={() => { setWorkReturnsToSummary(true); setStep("work") }} style={{ ...rowButtonStyle, borderTop: lineItems.length ? "1px solid rgba(255,255,255,0.07)" : "none", color: SIGNAL_GREEN, fontSize: 16, fontWeight: 650 }}>+ Add work</button>
+            <button type="button" onClick={openAddWork} style={{ ...rowButtonStyle, borderTop: lineItems.length ? "1px solid rgba(255,255,255,0.07)" : "none", color: SIGNAL_GREEN, fontSize: 16, fontWeight: 650 }}>+ Add work</button>
           </div>
           {lineItems.length > 0 && (
-            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, padding: "8px 4px 0" }}>Swipe a line left to remove it. Tap it to change the price or quantity.</div>
+            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, padding: "8px 4px 0" }}>Swipe a line left to remove it. Tap it to change the price or add details.</div>
           )}
 
           {lineItems.length > 0 && (
@@ -1365,6 +1408,22 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
             </>
           )}
         </div>
+      )}
+
+      {storyOpen && (
+        <StoryEditorPage
+          initialScope={scope}
+          initialMeasurements={measurements}
+          initialShowPhotos={showPhotos}
+          jobStory={jobStory}
+          onSave={v => {
+            if (v.scope !== scope || v.measurements !== measurements) setStoryFromJob(false)
+            setScope(v.scope)
+            setMeasurements(v.measurements)
+            setShowPhotos(v.showPhotos)
+          }}
+          onClose={() => setStoryOpen(false)}
+        />
       )}
 
       {workPage && (
@@ -1556,6 +1615,10 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   const editSeededFor = useRef<string | null>(null)
   const [showJobPicker, setShowJobPicker] = useState(false)
   const [attachingJob, setAttachingJob] = useState(false)
+  const [storyOpen, setStoryOpen] = useState(false)
+  const [editWorkIndex, setEditWorkIndex] = useState<number | null>(null)
+  const [previewLoaded, setPreviewLoaded] = useState(false)
+  const storyAutoFilled = useRef<string | null>(null)
 
   async function attachJob(jobIdToAttach: string | null) {
     setAttachingJob(true)
@@ -1621,6 +1684,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   }, [estimate.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const est = fullEstimate ?? estimate
+  const jobStory = useJobStory(est.job_id)
   const normalizedEstimateAddress = normalizeAddressText(est.property_address)
   const displayStatus = estimateDisplayStatus(est)
   const paymentStillDue = needsPayment(est)
@@ -1648,6 +1712,24 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
       : statusAllowsEdit && companyStripeReady && depositPct > 0 && depositPct < 100 && displayTotal > 0
         ? `${fmt(displayTotal * depositPct / 100)} deposit to start`
         : null
+
+  async function saveStory(v: { scope: string; measurements: string; showPhotos: boolean }) {
+    const saved = await onUpdate({ scope: v.scope, measurements: v.measurements, show_photos: v.showPhotos })
+    if (!saved) throw new Error("Could not save")
+    const freshEstimate: Estimate = { ...est, ...saved }
+    setFullEstimate(freshEstimate)
+    onSync(freshEstimate)
+  }
+
+  // A draft linked to a job starts with the job's notes, once, if nothing is written yet.
+  useEffect(() => {
+    if (!fullEstimate || !jobStory || est.status !== "draft" || !est.job_id) return
+    if (storyAutoFilled.current === est.job_id) return
+    storyAutoFilled.current = est.job_id
+    if (est.scope?.trim() || est.measurements?.trim()) return
+    if (!jobStory.overview && !jobStory.measurements) return
+    saveStory({ scope: jobStory.overview ?? "", measurements: jobStory.measurements ?? "", showPhotos: est.show_photos !== false }).catch(() => {})
+  }, [fullEstimate, jobStory]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function seedEditFieldsFromEstimate(source: Estimate) {
     const sourceItems = source.estimate_line_items ?? []
@@ -1812,36 +1894,21 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
               <BackBar title="Review" onBack={() => { setSendError(null); setMode("view") }} />
             </div>
 
-            <div style={{ backgroundColor: "#F6F7F6", color: "#111", borderRadius: 20, padding: 20 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 17, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{companyName}</div>
-                  <div style={{ fontSize: 12, color: "#666", marginTop: 2 }}>
-                    Estimate{est.estimate_number ? ` #${est.estimate_number}` : ""} · {new Date(est.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                  </div>
-                </div>
-              </div>
-              <div style={{ fontSize: 13, color: "#666", marginTop: 16 }}>For {est.client_name}</div>
-              {est.title?.trim() && <div style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>{est.title}</div>}
-              <div style={{ borderTop: "1px solid #E3E5E3", margin: "14px 0 6px" }} />
-              {items.map((item, i) => (
-                <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13, padding: "5px 0" }}>
-                  <span style={{ color: "#333", minWidth: 0 }}>{item.description}</span>
-                  <span style={{ flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</span>
-                </div>
-              ))}
-              <div style={{ borderTop: "1px solid #E3E5E3", margin: "6px 0" }} />
-              {displayTaxRate > 0 && (
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#666", padding: "3px 0" }}>
-                  <span>Tax {taxInputFromRate(displayTaxRate)}%</span><span>{fmt(displayTaxAmount)}</span>
-                </div>
+            {/* The customer's real page, exactly as they'll see it. */}
+            <div style={{ position: "relative", borderRadius: 22, overflow: "hidden", backgroundColor: "#EDEDEB", height: "min(68dvh, 640px)", boxShadow: "0 0 0 1px rgba(255,255,255,0.08)" }}>
+              {!previewLoaded && (
+                <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#888", fontSize: 14 }}>Loading the preview…</div>
               )}
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 17, fontWeight: 800, paddingTop: 6 }}>
-                <span>Total</span><span>{fmt(displayTotal)}</span>
-              </div>
+              <iframe
+                key={`${est.id}-${est.updated_at ?? ""}`}
+                src={`${link}?preview=1&v=${encodeURIComponent(est.updated_at ?? "")}`}
+                title={`Preview of the estimate for ${est.client_name || "your customer"}`}
+                onLoad={() => setPreviewLoaded(true)}
+                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none", opacity: previewLoaded ? 1 : 0, transition: "opacity 0.25s" }}
+              />
             </div>
             <div style={{ textAlign: "center", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 12 }}>
-              This is what {(est.client_name || "your customer").split(" ")[0]} sees.
+              This is what {(est.client_name || "your customer").split(" ")[0]} sees. Scroll to see all of it.
             </div>
 
             {sendError && (
@@ -1980,6 +2047,18 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
               )}
             </div>
 
+            {linesLoaded && (
+              <JobStoryCard
+                scope={est.scope ?? ""}
+                measurements={est.measurements ?? ""}
+                photos={jobStory?.photos ?? []}
+                showPhotos={est.show_photos !== false}
+                fromJob={Boolean(jobStory?.overview && est.scope?.trim() === jobStory.overview)}
+                canEdit={statusAllowsEdit}
+                onEdit={() => setStoryOpen(true)}
+              />
+            )}
+
             {/* Work */}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 4px 8px" }}>
               <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600 }}>Work{items.length > 0 ? ` · ${items.length}` : ""}</span>
@@ -2003,12 +2082,15 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
                   <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ color: "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</div>
-                      {lineMeta(item) && <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>{lineMeta(item)}</div>}
+                      <span style={{ display: "block" }}><LineDetail item={item} /></span>
                     </div>
                     <div style={{ color: "white", fontSize: 16, fontWeight: 600, flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</div>
                   </div>
                 ))}
               </div>
+            )}
+            {canEditWork && items.length > 0 && (
+              <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, padding: "8px 4px 0" }}>Tap Edit to change a line or add details to it.</div>
             )}
 
             {/* Totals */}
@@ -2157,10 +2239,10 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
               )}
               {editItems.map((item, i) => (
                 <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 12px 12px 16px", borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ color: "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</div>
-                    {lineMeta(item) && <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>{lineMeta(item)}</div>}
-                  </div>
+                  <button type="button" onClick={() => setEditWorkIndex(i)} style={{ flex: 1, minWidth: 0, background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", color: "white" }}>
+                    <span style={{ display: "block", color: "white", fontSize: 16, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.description}</span>
+                    <LineDetail item={item} />
+                  </button>
                   <div style={{ color: "white", fontSize: 16, fontWeight: 600, flexShrink: 0 }}>{fmt(item.quantity * item.unit_price)}</div>
                   <button type="button" onClick={() => removeEditItem(i)} aria-label={`Remove ${item.description}`} style={{ width: 36, height: 36, borderRadius: 18, border: "none", backgroundColor: "rgba(255,69,58,0.12)", color: "#FF6B61", fontSize: 20, lineHeight: 1, cursor: "pointer", flexShrink: 0 }}>−</button>
                 </div>
@@ -2199,6 +2281,25 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
           onAdd={item => mode === "edit" ? addEditItem(item) : addItemFromView(item)}
         />
       )}
+      {editWorkIndex !== null && editItems[editWorkIndex] && (
+        <AddWorkPage
+          rateSheet={rateSheet}
+          initial={editItems[editWorkIndex]}
+          onClose={() => setEditWorkIndex(null)}
+          onAdd={item => { const index = editWorkIndex; setEditItems(prev => prev.map((it, i) => i === index ? { ...it, ...item } : it)) }}
+          onRemove={() => { const index = editWorkIndex; removeEditItem(index); setEditWorkIndex(null) }}
+        />
+      )}
+      {storyOpen && (
+        <StoryEditorPage
+          initialScope={est.scope ?? ""}
+          initialMeasurements={est.measurements ?? ""}
+          initialShowPhotos={est.show_photos !== false}
+          jobStory={jobStory}
+          onSave={saveStory}
+          onClose={() => setStoryOpen(false)}
+        />
+      )}
     </>
   )
 }
@@ -2231,6 +2332,19 @@ function lineMeta(item: LineItem) {
   return parts.join(" · ")
 }
 
+// Under a work line: its details for the customer, then type and quantity.
+function LineDetail({ item }: { item: LineItem }) {
+  const meta = lineMeta(item)
+  const detail = item.detail?.trim()
+  if (!detail && !meta) return null
+  return (
+    <>
+      {detail && <span style={{ display: "-webkit-box", color: "rgba(255,255,255,0.62)", fontSize: 13, lineHeight: 1.4, marginTop: 3, WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } as React.CSSProperties}>{detail}</span>}
+      {meta && <span style={{ display: "block", color: "rgba(255,255,255,0.42)", fontSize: 12, marginTop: 3 }}>{meta}</span>}
+    </>
+  )
+}
+
 const WORK_KINDS = [
   { value: "labor", label: "Labor" },
   { value: "materials", label: "Materials" },
@@ -2249,6 +2363,7 @@ function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToS
 }) {
   const [saveToServices, setSaveToServices] = useState(true)
   const [desc, setDesc] = useState(initial?.description ?? "")
+  const [detail, setDetail] = useState(initial?.detail ?? "")
   const [qty, setQty] = useState(Number(initial?.quantity) || 1)
   const [qtyInput, setQtyInput] = useState(String(Number(initial?.quantity) || 1))
   const [unit, setUnit] = useState(initial?.unit ?? "")
@@ -2266,6 +2381,7 @@ function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToS
 
   function pick(item: RateSheetItem) {
     setDesc(item.description)
+    setDetail(item.detail ?? "")
     setUnit(item.unit ?? "")
     setPrice(String(item.unit_price ?? ""))
     if (item.category) setKind(item.category.toLowerCase())
@@ -2275,8 +2391,9 @@ function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToS
     if (!ready || saving) return
     setSaving(true)
     try {
-      await onAdd({ description: desc.trim(), quantity: qty, unit, unit_price: priceNumber, category: kind })
-      if (offerSaveToServices && saveToServices && onSaveToServices) onSaveToServices({ description: desc.trim(), unit, unit_price: priceNumber, category: kind })
+      const cleanDetail = detail.trim()
+      await onAdd({ description: desc.trim(), detail: cleanDetail || null, quantity: qty, unit, unit_price: priceNumber, category: kind })
+      if (offerSaveToServices && saveToServices && onSaveToServices) onSaveToServices({ description: desc.trim(), ...(cleanDetail ? { detail: cleanDetail } : {}), unit, unit_price: priceNumber, category: kind })
       onClose()
     } finally {
       setSaving(false)
@@ -2312,6 +2429,16 @@ function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToS
           </div>
         </>
       )}
+      <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600, padding: "16px 4px 8px" }}>Details the customer sees</div>
+      <textarea
+        value={detail}
+        onChange={e => setDetail(e.target.value)}
+        rows={3}
+        maxLength={1000}
+        placeholder="e.g. 7 in-wall speakers and 2 subwoofers, wiring hidden in the walls"
+        aria-label="Details the customer sees"
+        style={{ width: "100%", boxSizing: "border-box", padding: "14px 16px", borderRadius: 16, border: "none", backgroundColor: "#141816", color: "white", fontSize: 16, lineHeight: 1.45, outline: "none", resize: "none", fontFamily: "inherit" }}
+      />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", paddingTop: 14 }}>
         {WORK_KINDS.map(k => (
           <button key={k.value} type="button" onClick={() => setKind(k.value)} style={chip(kind === k.value)}>{k.label}</button>
@@ -2355,7 +2482,7 @@ function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToS
           <span style={{ width: 24, height: 24, borderRadius: 7, flexShrink: 0, border: saveToServices ? "none" : "1.7px solid rgba(255,255,255,0.3)", backgroundColor: saveToServices ? SIGNAL_GREEN : "transparent", color: FOUND_BLACK, fontSize: 13, fontWeight: 900, display: "flex", alignItems: "center", justifyContent: "center" }} aria-hidden="true">{saveToServices ? "✓" : ""}</span>
           <span style={{ flex: 1 }}>
             <span style={{ display: "block", fontWeight: 600 }}>Save to my services</span>
-            <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>Next time it&apos;s one tap</span>
+            <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 }}>Name, details and price. Next time it&apos;s one tap</span>
           </span>
         </button>
       )}
@@ -2368,6 +2495,161 @@ function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToS
           {saving ? (initial ? "Saving..." : "Adding...") : initial ? "Save" : "Add to estimate"}
         </button>
       </div>
+    </div>
+  )
+}
+
+// ── About this job ───────────────────────────────────────────────────────────
+
+type JobStoryPhoto = { id: string; url: string; thumb: string }
+type JobStoryData = { name: string | null; overview: string | null; measurements: string | null; photos: JobStoryPhoto[] }
+
+// The linked job's notes and photos.
+function useJobStory(jobId: string | null | undefined) {
+  const [story, setStory] = useState<JobStoryData | null>(null)
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  useEffect(() => {
+    if (!jobId) return
+    let cancelled = false
+    fetch(`/api/estimates/job-story?job_id=${encodeURIComponent(jobId)}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (!cancelled) { setStory(d?.story ?? null); setLoadedFor(jobId) } })
+      .catch(() => { if (!cancelled) { setStory(null); setLoadedFor(jobId) } })
+    return () => { cancelled = true }
+  }, [jobId])
+  return jobId && loadedFor === jobId ? story : null
+}
+
+function measurementChips(text: string | null | undefined): string[] {
+  return (text ?? "")
+    .split(/\n|;|,(?![^(]*\))/)
+    .map(s => s.trim().replace(/^[-•*]\s*/, ""))
+    .filter(Boolean)
+    .slice(0, 12)
+}
+
+function JobStoryCard({ scope, measurements, photos, showPhotos, fromJob, canEdit, onEdit }: {
+  scope: string
+  measurements: string
+  photos: JobStoryPhoto[]
+  showPhotos: boolean
+  fromJob: boolean
+  canEdit: boolean
+  onEdit: () => void
+}) {
+  const chips = measurementChips(measurements)
+  const shownPhotos = showPhotos ? photos : []
+  const empty = !scope.trim() && chips.length === 0 && shownPhotos.length === 0
+  if (empty && !canEdit) return null
+  if (empty) {
+    return (
+      <button type="button" onClick={onEdit} style={{ ...cardStyle, ...rowButtonStyle, marginTop: 10, borderRadius: 16, backgroundColor: "#141816", alignItems: "flex-start" }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", color: SIGNAL_GREEN, fontSize: 16, fontWeight: 650 }}>+ About this job</span>
+          <span style={{ display: "block", color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 3, lineHeight: 1.4 }}>What you&apos;re doing, measurements and photos. Your customer sees this first.</span>
+        </span>
+      </button>
+    )
+  }
+  const extra = shownPhotos.length - 4
+  return (
+    <div style={{ ...cardStyle, marginTop: 10, padding: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span style={{ flex: 1, color: "white", fontSize: 16, fontWeight: 700 }}>About this job</span>
+        {fromJob && <span style={{ color: SIGNAL_GREEN, backgroundColor: "rgba(50,208,116,0.12)", fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999 }}>From your job notes</span>}
+        {canEdit && <button type="button" onClick={onEdit} style={{ background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 15, fontWeight: 600, cursor: "pointer", padding: "2px 0 2px 6px" }}>Edit</button>}
+      </div>
+      {scope.trim() && (
+        <div style={{ color: "rgba(255,255,255,0.78)", fontSize: 15, lineHeight: 1.5, marginTop: 8, whiteSpace: "pre-wrap", display: "-webkit-box", WebkitLineClamp: 5, WebkitBoxOrient: "vertical", overflow: "hidden" } as React.CSSProperties}>{scope.trim()}</div>
+      )}
+      {shownPhotos.length > 0 && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, marginTop: 12 }}>
+          {shownPhotos.slice(0, 4).map((p, i) => (
+            <div key={p.id} style={{ position: "relative", aspectRatio: "1", borderRadius: 10, overflow: "hidden", backgroundColor: "#22302A" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.thumb} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+              {i === 3 && extra > 0 && (
+                <span style={{ position: "absolute", inset: 0, backgroundColor: "rgba(0,0,0,0.5)", color: "white", fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>+{extra}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {chips.length > 0 && (
+        <>
+          <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, fontWeight: 600, marginTop: 14 }}>Measurements</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+            {chips.map((c, i) => <span key={i} style={{ backgroundColor: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: 600, padding: "6px 10px", borderRadius: 999 }}>{c}</span>)}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+// Its own full page (no slide-ups): what the job is, measurements, and the photos switch.
+function StoryEditorPage({ initialScope, initialMeasurements, initialShowPhotos, jobStory, onSave, onClose }: {
+  initialScope: string
+  initialMeasurements: string
+  initialShowPhotos: boolean
+  jobStory: JobStoryData | null
+  onSave: (v: { scope: string; measurements: string; showPhotos: boolean }) => Promise<void> | void
+  onClose: () => void
+}) {
+  const [scope, setScope] = useState(initialScope)
+  const [measurements, setMeasurements] = useState(initialMeasurements)
+  const [showPhotos, setShowPhotos] = useState(initialShowPhotos)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const photoCount = jobStory?.photos.length ?? 0
+  const canUseJobNotes = Boolean(jobStory && ((jobStory.overview && jobStory.overview !== scope.trim()) || (jobStory.measurements && jobStory.measurements !== measurements.trim())))
+
+  async function save() {
+    if (saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      await onSave({ scope, measurements, showPhotos })
+      onClose()
+    } catch {
+      setError("Couldn't save. Check your connection and try again.")
+      setSaving(false)
+    }
+  }
+
+  const area: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "14px 16px", borderRadius: 16, border: "none", backgroundColor: "#141816", color: "white", fontSize: 16, lineHeight: 1.5, outline: "none", resize: "none", fontFamily: "inherit" }
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="About this job" style={fullPageStyle(95)}>
+      <PageTop left={<button type="button" onClick={onClose} style={topTextButton()}>Cancel</button>} title="About this job" right={<button type="button" onClick={save} disabled={saving} style={topTextButton(!saving)}>{saving ? "Saving…" : "Save"}</button>} />
+      <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, lineHeight: 1.45, padding: "6px 4px 0" }}>Your customer sees this at the top of the estimate, before the price.</div>
+
+      {canUseJobNotes && (
+        <button type="button" onClick={() => { if (jobStory?.overview) setScope(jobStory.overview); if (jobStory?.measurements) setMeasurements(jobStory.measurements) }} style={{ ...cardStyle, ...rowButtonStyle, marginTop: 14, borderRadius: 16, backgroundColor: "rgba(50,208,116,0.1)", color: SIGNAL_GREEN, fontSize: 15, fontWeight: 650 }}>
+          Use the notes from {jobStory?.name ? `“${jobStory.name}”` : "the job"}
+        </button>
+      )}
+
+      <div style={sectionLabelStyle}>What you&apos;re doing</div>
+      <textarea value={scope} onChange={e => setScope(e.target.value)} rows={6} maxLength={4000} placeholder="e.g. Turn the bonus room into a home theater: 7.2 surround sound, a 120-inch screen and dimmable lights." aria-label="What you're doing" style={area} />
+
+      <div style={sectionLabelStyle}>Measurements</div>
+      <textarea value={measurements} onChange={e => setMeasurements(e.target.value)} rows={3} maxLength={1000} placeholder={"e.g. Room 18 × 22 ft\nCeiling 9 ft"} aria-label="Measurements" style={area} />
+      <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, padding: "8px 4px 0" }}>One per line. Each shows as its own tag.</div>
+
+      {photoCount > 0 && (
+        <>
+          <div style={sectionLabelStyle}>Photos</div>
+          <button type="button" onClick={() => setShowPhotos(v => !v)} role="switch" aria-checked={showPhotos} style={{ ...cardStyle, ...rowButtonStyle, borderRadius: 16, backgroundColor: "#141816" }}>
+            <RowText title="Show job photos" sub={`${photoCount} photo${photoCount === 1 ? "" : "s"} from the job`} />
+            <span style={{ width: 51, height: 31, borderRadius: 16, backgroundColor: showPhotos ? SIGNAL_GREEN : "rgba(255,255,255,0.16)", position: "relative", flexShrink: 0, transition: "background-color 0.2s" }} aria-hidden="true">
+              <span style={{ position: "absolute", top: 2, left: showPhotos ? 22 : 2, width: 27, height: 27, borderRadius: 14, backgroundColor: "white", transition: "left 0.2s" }} />
+            </span>
+          </button>
+        </>
+      )}
+
+      {error && <div style={{ marginTop: 14, padding: "11px 14px", borderRadius: 12, backgroundColor: "rgba(255,69,58,0.08)", border: "1px solid rgba(255,69,58,0.18)", color: "#FF453A", fontSize: 13 }}>{error}</div>}
     </div>
   )
 }
