@@ -1,5 +1,7 @@
 # FoundCo App Store submission kit
 
+**Submitted for review Dec 16, 2026, 4:13 PM Arizona: version 1.0, build 127, automatic release, US only, free.** The text below is what was submitted.
+
 Drafted December 15, 2026. Paste each block into App Store Connect. Fix anything that isn't accurate before you submit.
 
 ## 1. Reviewer sign-in (App Review Information)
@@ -37,9 +39,9 @@ Demo business: "Audio Pro" at demo-audio.foundco.app. It is a separate test busi
 ## 3. Store page
 
 - Name: FoundCo
-- Subtitle (30 max): Your business site, from your phone
+- Subtitle (30 max): Your website, from your phone
 - Category: Business (secondary: Productivity)
-- Age rating: 4+ (no objectionable content)
+- Age rating: 18+ (questionnaire gives 4+; overridden to 18+ because our Terms require owners to be 18+)
 - Privacy Policy URL: https://foundco.app/privacy
 - Support URL: https://foundco.app/support
 - Marketing URL: https://foundco.app
@@ -65,11 +67,25 @@ Answer a few questions and FoundCo builds a professional site for your business.
 - Change your website from the driver's seat: specials, photos, services, menu or products, hours and contact info.
 - Sign in with Face ID.
 
-FoundCo works for contractors, home services, restaurants, salons, shops, photographers, event pros and more. Plans are available at foundco.app.
+Made for your kind of business. Your site uses the right words and buttons for what you do, like "Get a Free Estimate", "Reserve a Table" or "Book Now":
+
+- Contractors, home services, cleaning and landscaping
+- Audio and video installers
+- Restaurants and home bakers
+- Salons, spas and fitness studios
+- Healthcare and pet care
+- Auto shops and real estate
+- Photographers and creatives
+- Event pros, DJs and musicians
+- Tutors and childcare
+- Shops and makers
+- Professional services and nonprofits
+
+Plans are available at foundco.app.
 
 ### Keywords (100 max)
 
-website,small business,leads,estimates,contractor,job photos,quotes,booking,customers,schedule
+website,small business,leads,estimates,contractor,salon,restaurant,landscaping,cleaning,booking
 
 ### What's New
 
@@ -86,6 +102,7 @@ Data linked to the user, used for App Functionality (and Customer Support where 
 | Contact Info: Name, Email, Phone | Yes | Account, business profile, support |
 | Contact Info: Physical Address | Yes | Business address on the website; job addresses on requests |
 | User Content: Photos or Videos | Yes | Job photos and website photos |
+| User Content: Emails or Text Messages | Yes | Emails owners send customers through FoundCo (copy kept) |
 | User Content: Customer Support, Other User Content | Yes | Estimates, notes, business website text |
 | Identifiers: User ID | Yes | Account |
 | Identifiers: Device ID | Yes | Push notification token |

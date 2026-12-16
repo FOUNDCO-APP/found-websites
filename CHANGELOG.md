@@ -2,6 +2,17 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — FoundCo 1.0 submitted to Apple for review
+
+- Shawn submitted FoundCo 1.0 (build 127) in App Store Connect at 4:13 PM Arizona. Apple says up to 48 hours; it releases automatically in the US once approved. Free, United States only.
+- Builds 100–126 could not be picked for the App Store: Xcode Cloud's "Archive - iOS" step was set to "TestFlight (Internal Testing Only)". Shawn changed Distribution Preparation to "App Store Connect" (workflow Default) and started build 127 by hand. Every build from now on can be submitted. The TestFlight Internal Testing post-action stays, so builds still reach his iPhone.
+- Store page as submitted (also in `docs/app-store-submission.md`): subtitle "Your website, from your phone" (the old one was over 30 characters), new keywords, description now lists all the industry groups, category Business / Productivity, content rights Yes, privacy URL foundco.app/privacy.
+- Age rating 18+: the questionnaire (all No/None) gave 4+, but our Terms require owners to be 18+, and Apple asks the rating to match.
+- Privacy label: 13 data types (added Emails or Text Messages), none used for tracking; Crash and Performance data not linked to the user. A "Hands" box got ticked by mistake and was removed.
+- 6 screenshots (1320 × 2868) in the "iPhone with Dynamic Island (large display)" slot. Maria's estimate retaken after the solid Total background (PR #125) and after removing the MacBook photo from her job.
+- Until Apple approves: don't send test requests on demo-audio.foundco.app, change the reviewer password, or delete Maria's job/estimate.
+- Shawn's next step: watch for Apple's email. If they reply with questions or a rejection, send it to me.
+
 ## December 16 — Estimate running total like Mambo; Home greeting time fixed
 
 - Shawn (taking App Store screenshots): "Work · 6" on an estimate looked wrong, and he wanted a running total above the button on every estimate page, like Mambo Studio's booking flow ("Total ... $295" above "Book it").
