@@ -1,5 +1,6 @@
 import { sendTrackedEmail } from "@/lib/emailLog"
 import { polishBusinessName } from "@/lib/copyPolish"
+import { foundEmailLogo } from "@/lib/emailBrand"
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "foundco.app"
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || `https://${ROOT_DOMAIN}`
@@ -60,7 +61,7 @@ function shell({ eyebrow, title, body, primary, secondary, footer }: {
       <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:520px;background:${CARD};border-radius:24px;overflow:hidden;border:1px solid #2B2F2B;">
         <tr>
           <td style="padding:34px 32px 12px;text-align:center;">
-            <span style="font-size:20px;font-weight:300;letter-spacing:10px;color:#F6F6F0;text-transform:uppercase;">FOUND</span>
+            ${foundEmailLogo(20)}
           </td>
         </tr>
         <tr>

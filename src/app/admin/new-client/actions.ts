@@ -6,6 +6,7 @@ import { requireAdmin, getAdminClient } from "../lib"
 import { createOnboardingSite } from "@/app/onboarding/actions"
 import { sendTrackedEmail } from "@/lib/emailLog"
 import { recordBillingPlanEvent } from "@/lib/billingPlanEvents"
+import { foundEmailLogo } from "@/lib/emailBrand"
 
 function value(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim()
@@ -73,7 +74,7 @@ function emailShell({ eyebrow, businessName, bodyHtml }: { eyebrow: string; busi
         <tr>
           <td style="background:#080A09;padding:32px;text-align:center;">
             <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#32D074;">${eyebrow}</p>
-            <h1 style="margin:0;font-size:28px;font-weight:300;color:#ffffff;letter-spacing:6px;">FOUND</h1>
+            <h1 style="margin:0;line-height:0;">${foundEmailLogo(20)}</h1>
           </td>
         </tr>
         <tr>

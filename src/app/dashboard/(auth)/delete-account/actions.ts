@@ -6,6 +6,7 @@ import { sendTrackedEmail } from "@/lib/emailLog"
 import { requestAccountDeletion, requestBusinessDeletion, getOwnedLiveCompanies } from "@/lib/accountDeletion"
 import { headers } from "next/headers"
 import { checkPublicRateLimit } from "@/lib/security/rateLimit"
+import { foundEmailLogo } from "@/lib/emailBrand"
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "foundco.app"
 
@@ -124,7 +125,7 @@ function simpleEmail(title: string, body: string) {
   return `<!DOCTYPE html><html><body style="margin:0;background:#080A09;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#080A09;"><tr><td align="center" style="padding:56px 24px;">
 <table width="100%" style="max-width:460px;" cellpadding="0" cellspacing="0">
-<tr><td align="center" style="padding:0 0 40px;"><span style="font-size:16px;font-weight:300;color:#ffffff;letter-spacing:14px;">FOUND</span></td></tr>
+<tr><td align="center" style="padding:0 0 40px;">${foundEmailLogo(16)}</td></tr>
 <tr><td align="center" style="padding:0 0 20px;"><h1 style="margin:0;font-size:32px;font-weight:300;color:#ffffff;">${title}</h1></td></tr>
 <tr><td align="center"><p style="margin:0;font-size:16px;line-height:1.7;color:rgba(255,255,255,0.6);">${body}</p></td></tr>
 </table></td></tr></table></body></html>`

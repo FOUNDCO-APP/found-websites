@@ -33,9 +33,17 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next()
   }
 
+  // Found's own browser-tab and home-screen icons live at the site root.
+  // Without this, my./admin. rewrite them into /dashboard or /admin and they
+  // 404, so the tab and Add to Home Screen fall back to a blank icon.
   if (
     isFoundOwnedHost &&
-    (pathname.startsWith("/icons/") || pathname === "/dashboard-manifest.json")
+    (pathname.startsWith("/icons/") ||
+      pathname === "/dashboard-manifest.json" ||
+      pathname === "/favicon.ico" ||
+      pathname === "/favicon.svg" ||
+      pathname === "/icon" ||
+      /^\/apple-touch-icon(-precomposed)?\.png$/.test(pathname))
   ) {
     return NextResponse.next()
   }

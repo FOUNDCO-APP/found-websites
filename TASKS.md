@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] Dec 16: logo mark option B (mini green O) on website, tab icons, home-screen and app icons, opening screen and emails; my.foundco.app tab/home-screen icons no longer 404. Needs app build + Shawn's check.
 - [x] Dec 16: Estimate Requests inbox no longer hidden as "Reservations" for estimate trades whose main button is saved as reserve (demo-audio, hvac).
 - [x] Dec 16: test businesses send request emails again; 3 auto-replies per address per day; form-letter spam held.
 - [x] Dec 16: Apple reviewer demo cleaned up (Spring Concert Sound estimate, home page photo, test photos/requests moved out). Closing line capitalized and 13 "quote" lines changed to "estimate" (insurance keeps "quote").
