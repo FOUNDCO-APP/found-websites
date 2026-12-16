@@ -2,6 +2,22 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — New estimate screen redesigned (approved by Shawn)
+
+- Shawn approved the mockup: https://claude.ai/artifact/JYgvv4fBtWFrvESwdqucKE
+- Built (`estimates/page.tsx`, website only, no app build): tapping New estimate now opens the estimate itself, laid out like a saved one, instead of the numbered Customer / Job / Work / Price / Review form.
+  1. Top bar: Cancel / "New estimate" / Save (saves a draft and opens it). Cancel with anything added asks "Discard this estimate?" (Found pop-up).
+  2. The total is the big number at the top ($0.00 dimmed until work is added), with what the customer asked for under it.
+  3. "Who's it for?" row opens a full page: search, "Waiting for an estimate" (open requests, newest first), "Your clients" (people on past estimates), and "Someone new" (name, company, phone, email, job address). Picking a request fills in the contact details, address and what they asked for. Tapping the customer again lets you edit them or choose someone else.
+  4. Job row opens a full page: "+ New job for …", your jobs, or No job.
+  5. Work: + Add work opens the same Add work page as a saved estimate. Tapping a line opens it to change it, with "Remove this work".
+  6. Tax is typed right in the totals card; "Make 8.7% my usual rate" appears when it differs from your usual rate.
+  7. Review & send is pinned at the bottom (needs a customer and one line). It saves the estimate and opens the white customer preview with Text it and Email it.
+- Starting from a request (Create Estimate) opens the new screen already filled in.
+- A save that fails now shows an error instead of looking saved.
+- Not viewed on an iPhone.
+- Shawn's test: Estimates > + New: pick Maria from "Waiting for an estimate", add two lines, change one, Review & send: preview shows both lines. Also try Cancel after adding a line: the Discard pop-up appears.
+
 ## December 16 — Photo viewer back arrow fixed (needs an app build)
 
 - Shawn: in the FoundCo app, the back arrow on an open photo did nothing; swipe down and the bottom buttons worked.
