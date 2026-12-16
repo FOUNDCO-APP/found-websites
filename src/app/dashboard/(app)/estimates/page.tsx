@@ -845,7 +845,7 @@ const stepPageStyle = (zIndex: number): React.CSSProperties => ({
 
 function StepFooter({ left, amount, children }: { left: string; amount: string; children: React.ReactNode }) {
   return (
-    <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, padding: "14px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 22%)` }}>
+    <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, padding: "30px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26px)` }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
         <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 14 }}>{left}</span>
         <span style={{ color: "white", fontSize: 19, fontWeight: 800 }}>{amount}</span>
@@ -2181,7 +2181,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
             </div>
 
             {(est.status === "draft" || est.status === "sent" || est.status === "viewed") && (
-              <div style={{ position: "sticky", bottom: "calc(-36px - env(safe-area-inset-bottom, 0px))", margin: "18px -22px 0", padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)`, zIndex: 2 }}>
+              <div style={{ position: "sticky", bottom: "calc(-36px - env(safe-area-inset-bottom, 0px))", margin: "18px -22px 0", padding: "30px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26px)`, zIndex: 2 }}>
                 {canSendEstimate && (
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, padding: "0 2px 12px" }}>
                     <span style={{ color: "rgba(255,255,255,0.72)", fontSize: 16 }}>Total</span>
@@ -2500,7 +2500,7 @@ function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToS
         <button type="button" onClick={onRemove} style={{ display: "block", margin: "22px auto 0", background: "none", border: "none", color: "#FF453A", fontSize: 16, fontWeight: 600, cursor: "pointer", padding: "8px 0" }}>Remove this work</button>
       )}
 
-      <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)` }}>
+      <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, padding: "30px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26px)` }}>
         {newTotal !== null && (
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, padding: "0 2px 12px" }}>
             <span style={{ color: "rgba(255,255,255,0.72)", fontSize: 16 }}>New total</span>
