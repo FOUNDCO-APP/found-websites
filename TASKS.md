@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] Dec 16: estimate running total like Mambo (saved estimate, Add work), no item counts, Home greeting uses phone time; reviewer demo cleaned for screenshots.
 - [x] Dec 16: old logo files removed; email avatar plan (Gravatar for hello@, DMARC to quarantine + Apple Branded Mail pending Shawn).
 - [x] Dec 16: logo mark option B (mini green O) on website, tab icons, home-screen and app icons, opening screen and emails; my.foundco.app tab/home-screen icons no longer 404. Needs app build + Shawn's check.
 - [x] Dec 16: Estimate Requests inbox no longer hidden as "Reservations" for estimate trades whose main button is saved as reserve (demo-audio, hvac).

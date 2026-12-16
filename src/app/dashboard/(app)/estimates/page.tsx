@@ -806,10 +806,6 @@ function lineKey(description: string, unitPrice: number) {
   return `${description.trim().toLowerCase()}|${Number(unitPrice) || 0}`
 }
 
-function itemCountLabel(n: number) {
-  return `${n} item${n === 1 ? "" : "s"}`
-}
-
 function titleCaseWord(value: string) {
   const v = value.trim()
   return v ? v.charAt(0).toUpperCase() + v.slice(1) : ""
@@ -942,7 +938,6 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
   const [showPhotos, setShowPhotos] = useState(true)
   const [storyFromJob, setStoryFromJob] = useState(false)
   const [storyOpen, setStoryOpen] = useState(false)
-  const [workCountAtOpen, setWorkCountAtOpen] = useState(0)
   const jobStory = useJobStory(jobId)
   const storyFilledFor = useRef<string | null>(null)
   const [page, setPage] = useState<null | "customer" | "job" | "more">(null)
@@ -987,7 +982,6 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
   }, [jobId, jobStory]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function openAddWork() {
-    setWorkCountAtOpen(lineItems.length)
     setWorkReturnsToSummary(true)
     setStep("work")
   }
@@ -1233,14 +1227,14 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
             </div>
           )}
 
-          <StepFooter left={lineItems.length ? itemCountLabel(lineItems.length) : "Pick one or more"} amount={lineItems.length ? fmt(subtotal) : ""}>
+          <StepFooter left={lineItems.length ? "Total" : "Pick one or more"} amount={lineItems.length ? fmt(subtotal) : ""}>
             <button
               type="button"
               disabled={lineItems.length === 0}
               onClick={() => { setWorkReturnsToSummary(false); setQuery(""); setStep("summary") }}
               style={bigButtonStyle(lineItems.length > 0)}
             >
-              {workReturnsToSummary ? (lineItems.length > workCountAtOpen ? `Done · ${lineItems.length - workCountAtOpen} added` : "Done") : "Next"}
+              {workReturnsToSummary ? "Done" : "Next"}
             </button>
           </StepFooter>
         </div>
@@ -1279,7 +1273,6 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
 
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "22px 4px 8px" }}>
             <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600 }}>Work</span>
-            <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>{itemCountLabel(lineItems.length)}</span>
           </div>
           <div style={cardStyle}>
             {lineItems.map((item, i) => (
@@ -1310,7 +1303,7 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
             <div style={{ marginTop: 14, padding: "11px 14px", borderRadius: 12, backgroundColor: "rgba(255,69,58,0.08)", border: "1px solid rgba(255,69,58,0.18)", color: "#FF453A", fontSize: 13, lineHeight: 1.45 }}>{saveError}</div>
           )}
 
-          <StepFooter left={`Total · ${itemCountLabel(lineItems.length)}`} amount={fmt(total)}>
+          <StepFooter left="Total" amount={fmt(total)}>
             <div style={{ display: "flex", gap: 10 }}>
               <button type="button" aria-label="More options" onClick={() => setPage("more")} style={{ width: 56, height: 56, borderRadius: 28, border: "1px solid rgba(255,255,255,0.2)", background: "none", color: "white", fontSize: 20, fontWeight: 800, cursor: "pointer", flexShrink: 0, letterSpacing: 1 }}>•••</button>
               <button type="button" onClick={() => handleSave("review")} disabled={!canReview} style={{ ...bigButtonStyle(canReview), flex: 1 }}>
@@ -1430,6 +1423,8 @@ function BuilderSheet({ rateSheet, leads, pastEstimates, initialLead, defaultTax
         <AddWorkPage
           rateSheet={workPage.index === null ? [] : rateSheet}
           initial={workPage.index !== null ? lineItems[workPage.index] : undefined}
+          baseSubtotal={subtotal}
+          taxRate={taxRate}
           offerSaveToServices={workPage.index === null}
           onAdd={item => {
             const index = workPage.index
@@ -2061,7 +2056,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
 
             {/* Work */}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 4px 8px" }}>
-              <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600 }}>Work{items.length > 0 ? ` · ${items.length}` : ""}</span>
+              <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, fontWeight: 600 }}>Work</span>
               {canEditWork && (
                 <button type="button" onClick={() => setAddWorkOpen(true)} style={{ background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 15, fontWeight: 650, cursor: "pointer", padding: "4px 0" }}>+ Add</button>
               )}
@@ -2187,6 +2182,12 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
 
             {(est.status === "draft" || est.status === "sent" || est.status === "viewed") && (
               <div style={{ position: "sticky", bottom: "calc(-36px - env(safe-area-inset-bottom, 0px))", margin: "18px -22px 0", padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)`, zIndex: 2 }}>
+                {canSendEstimate && (
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, padding: "0 2px 12px" }}>
+                    <span style={{ color: "rgba(255,255,255,0.72)", fontSize: 16 }}>Total</span>
+                    <span style={{ color: "white", fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{fmt(displayTotal)}</span>
+                  </div>
+                )}
                 <button onClick={() => canSendEstimate && setMode("send_options")} disabled={!canSendEstimate} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: canSendEstimate ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: canSendEstimate ? FOUND_BLACK : "rgba(255,255,255,0.3)", fontSize: 17, fontWeight: 800, cursor: canSendEstimate ? "pointer" : "default" }}>
                   {!canSendEstimate ? "Add work before sending" : est.status === "draft" ? "Review & send" : "Review & resend"}
                 </button>
@@ -2277,6 +2278,8 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
       {addWorkOpen && (
         <AddWorkPage
           rateSheet={rateSheet}
+          baseSubtotal={mode === "edit" ? editSubtotal : displaySubtotal}
+          taxRate={mode === "edit" ? editTax : displayTaxRate}
           onClose={() => setAddWorkOpen(false)}
           onAdd={item => mode === "edit" ? addEditItem(item) : addItemFromView(item)}
         />
@@ -2285,6 +2288,8 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
         <AddWorkPage
           rateSheet={rateSheet}
           initial={editItems[editWorkIndex]}
+          baseSubtotal={editSubtotal}
+          taxRate={editTax}
           onClose={() => setEditWorkIndex(null)}
           onAdd={item => { const index = editWorkIndex; setEditItems(prev => prev.map((it, i) => i === index ? { ...it, ...item } : it)) }}
           onRemove={() => { const index = editWorkIndex; removeEditItem(index); setEditWorkIndex(null) }}
@@ -2352,8 +2357,11 @@ const WORK_KINDS = [
 ]
 
 // Adding one line of work is its own full page (no slide-ups).
-function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToServices, onRemove, onClose }: {
+function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToServices, onRemove, onClose, baseSubtotal, taxRate = 0 }: {
   rateSheet: RateSheetItem[]
+  // Subtotal of the estimate as it stands, for the "New total" line.
+  baseSubtotal?: number
+  taxRate?: number
   initial?: LineItem
   offerSaveToServices?: boolean
   onAdd: (item: LineItem) => Promise<void> | void
@@ -2372,6 +2380,8 @@ function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToS
   const [saving, setSaving] = useState(false)
   const priceNumber = Number(price.replace(/[$,]/g, "")) || 0
   const ready = desc.trim().length > 0 && priceNumber > 0 && qty > 0
+  const initialLine = initial ? Number(initial.quantity) * Number(initial.unit_price) : 0
+  const newTotal = baseSubtotal === undefined ? null : (baseSubtotal - initialLine + qty * priceNumber) * (1 + taxRate)
 
   function setQuantity(next: number) {
     const value = Math.max(1, Math.round(next * 100) / 100)
@@ -2491,6 +2501,12 @@ function AddWorkPage({ rateSheet, initial, offerSaveToServices, onAdd, onSaveToS
       )}
 
       <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, padding: "12px 22px calc(env(safe-area-inset-bottom, 0px) + 18px)", background: `linear-gradient(180deg, rgba(8,10,9,0), ${FOUND_BLACK} 26%)` }}>
+        {newTotal !== null && (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, padding: "0 2px 12px" }}>
+            <span style={{ color: "rgba(255,255,255,0.72)", fontSize: 16 }}>New total</span>
+            <span style={{ color: "white", fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{fmt(newTotal)}</span>
+          </div>
+        )}
         <button type="button" onClick={add} disabled={!ready || saving} style={{ width: "100%", minHeight: 56, borderRadius: 16, border: "none", backgroundColor: ready ? SIGNAL_GREEN : "rgba(255,255,255,0.08)", color: ready ? FOUND_BLACK : "rgba(255,255,255,0.3)", fontSize: 17, fontWeight: 800, cursor: ready ? "pointer" : "default" }}>
           {saving ? (initial ? "Saving..." : "Adding...") : initial ? "Save" : "Add to estimate"}
         </button>

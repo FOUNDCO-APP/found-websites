@@ -1,4 +1,16 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 16 — Estimate running total like Mambo; Home greeting time fixed
+
+- Shawn (taking App Store screenshots): "Work · 6" on an estimate looked wrong, and he wanted a running total above the button on every estimate page, like Mambo Studio's booking flow ("Total ... $295" above "Book it").
+- Built (`estimates/page.tsx`, website only, no app build):
+  1. Saved estimate: a "Total $9,565.60" line right above Review & send.
+  2. Add work / Edit work page: "New total" above Add to estimate, updating as the price and quantity change.
+  3. No item counts anywhere: "Work · 6" is now "Work"; the New estimate flow's footer says "Total" (was "Total · 6 items") and its Done button no longer says "· 2 added".
+- Home said "Good evening" at 2:25 PM: the server clock is UTC. Home now uses the time on the owner's phone (the server's first guess is Arizona time).
+- Reviewer demo cleanup (live data, Shawn approved): 10 of Shawn's test requests and his 3 test contacts moved from the demo to his Audio Pro test business (one duplicate contact merged into his existing one, notes kept). Maria's request set to "1 hour ago" so it shows the green new dot in screenshots.
+- Not viewed on an iPhone.
+- Shawn's test: open Maria's estimate #1001: "Total $9,565.60" above Review & send, header says "Work". Tap + Add work, type a price: "New total" changes. Home greeting matches the time of day.
+
 ## December 16 — Old logo files removed; email avatar plan
 
 - Shawn: get rid of every old icon, everywhere; only the new mini-O logo.

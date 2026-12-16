@@ -98,6 +98,13 @@ export default function HomeClient({
     : newCount === 1 && recentLeads[0]?.id ? `/leads?lead=${recentLeads[0].id}` : "/leads"
   const [copied,    setCopied]      = useState(false)
   const [mounted,   setMounted]     = useState(false)
+  // The server runs on UTC, so the greeting it picks can be wrong (Dec 16:
+  // "Good evening" at 2 PM in Arizona). Use the time on the owner's phone.
+  const [timeOfDay, setTimeOfDay] = useState(greeting)
+  useEffect(() => {
+    const h = new Date().getHours()
+    setTimeOfDay(h < 12 ? "morning" : h < 17 ? "afternoon" : "evening")
+  }, [])
 
   useEffect(() => {
     const t = setTimeout(() => setMounted(true), 50)
@@ -145,7 +152,7 @@ export default function HomeClient({
       display: "flex",
       flexDirection: "column",
       backgroundColor: BLACK,
-      backgroundImage: AMBIENT[greeting] ?? AMBIENT.afternoon,
+      backgroundImage: AMBIENT[timeOfDay] ?? AMBIENT.afternoon,
       // Fills the screen when content is short (the common case), but flows
       // and scrolls instead of clipping when a card pushes past one viewport.
       // Keep this as normal page flow. The dashboard wrapper and the trailing
@@ -160,7 +167,7 @@ export default function HomeClient({
             scrolls away with the page. No bar above Home (Dec 13). */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <h1 style={{ margin: 0, color: "white", fontSize: "1.75rem", fontWeight: 500, lineHeight: 1.2, letterSpacing: 0, minWidth: 0 }}>
-            Good {greeting}.
+            Good {timeOfDay}.
           </h1>
           <div className="home-greeting-gear" style={{ marginRight: -11, flexShrink: 0 }}>
             <AccountMenu size={44} />
