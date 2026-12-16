@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] Dec 16: test businesses send request emails again; 3 auto-replies per address per day; form-letter spam held.
 - [x] Dec 16: Apple reviewer demo cleaned up (Spring Concert Sound estimate, home page photo, test photos/requests moved out). Closing line capitalized and 13 "quote" lines changed to "estimate" (insurance keeps "quote").
 - [x] Dec 16: Estimates tell the job's story (one Add work page, About this job, line details, new customer page). Shawn to test on Audio Pro.
 - [x] Dec 16: Link card redesign: logo on the photo or big name, "Your estimate for [name]" under estimate cards, no "Powered by Found" (approved by Shawn). Not viewed on an iPhone.

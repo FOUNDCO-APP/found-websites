@@ -41,6 +41,27 @@ const SALES_DOMAINS = [
   "cutt.ly",
   "blankslatelife.com",
   "one-million-people.com",
+  "lumitechemirate.com",
+  "melottogroup.com",
+]
+
+// Copy-paste "business opportunity" letters sent by people, not bots, so they pass
+// the browser check. Two or more of these together is a template, not a customer.
+const TEMPLATE_PHRASES = [
+  "business development",
+  "business opportunit",
+  "business capabilities",
+  "your products, services",
+  "kindly direct",
+  "appropriate sales",
+  "appropriate person",
+  "earliest convenience",
+  "prompt response",
+  "we help businesses",
+  "i came across your website",
+  "first page of google",
+  "rank higher",
+  "partnership opportunit",
 ]
 
 const URL_RE = /\bhttps?:\/\/|www\./i
@@ -94,6 +115,12 @@ export function checkLeadSpam(input: SpamInput): SpamCheck {
   if (matchedPhrases.length) {
     score += Math.min(6, matchedPhrases.length * 2)
     reasons.push("sales pitch language")
+  }
+
+  const templateHits = TEMPLATE_PHRASES.filter(phrase => allText.includes(phrase)).length
+  if (templateHits >= 2) {
+    score += 5
+    reasons.push("form-letter solicitation")
   }
 
   if (URL_RE.test(allText)) {
