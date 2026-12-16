@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] Customer thank-you screens redesigned for every form and template (Dec 16).
 - [x] Face ID lock: start Face ID after the page loads (intro no longer held 8 s) (Dec 16).
 - [x] Face ID required to open the app, plus App settings switch (Dec 16).
 - [x] App settings on Account: Face ID sign-in and new lead alerts switches (Dec 15).

@@ -137,7 +137,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
                   <h2 className="text-xl font-black mb-6" style={{ color: "#111111" }}>
                     Tell us about your visit
                   </h2>
-                  <ReservationForm companyId={company.id} primaryColor={primary} showPartySize={company.industry_category === "food"} companyPhone={company.phone ?? null} />
+                  <ReservationForm companyId={company.id} primaryColor={primary} showPartySize={company.industry_category === "food"} companyPhone={company.phone_visible !== false ? company.phone ?? null : null} businessName={company.name} nextLink={company.industry_category === "food" ? { href: "/menu", label: "See the menu" } : { href: "/", label: "Back to home" }} />
                 </>
               )}
             </div>

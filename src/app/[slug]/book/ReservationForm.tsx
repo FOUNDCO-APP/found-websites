@@ -1,5 +1,6 @@
 "use client"
-import { useActionState, useMemo } from "react"
+import { useActionState, useMemo, useState } from "react"
+import FormThankYou, { readThankYouDetails, type ThankYouDetails } from "@/components/FormThankYou"
 import { submitReservation } from "@/app/actions/leads"
 
 const initialState = { success: false, error: "" }
@@ -9,46 +10,37 @@ export default function ReservationForm({
   primaryColor,
   showPartySize = true,
   companyPhone,
+  businessName = "",
+  nextLink = null,
 }: {
   companyId: string
   primaryColor: string
   showPartySize?: boolean
   companyPhone?: string | null
+  businessName?: string
+  nextLink?: { href: string; label: string } | null
 }) {
   const [state, formAction, pending] = useActionState(submitReservation, initialState)
   const formLoadedAt = useMemo(() => String(Date.now()), [])
+  const [details, setDetails] = useState<ThankYouDetails | null>(null)
 
   const today = new Date().toISOString().split("T")[0]
 
   if (state.success) {
     return (
-      <div className="text-center py-16 px-8">
-        <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6"
-          style={{ backgroundColor: "#f5f5f5" }}>
-          <svg className="w-8 h-8" fill="none" stroke="#888888" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="10" strokeWidth={2} />
-            <polyline points="12 6 12 12 16 14" strokeWidth={2} strokeLinecap="round" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-black mb-3" style={{ color: "#111111" }}>Request sent</h2>
-        <p className="text-gray-500 max-w-sm mx-auto mb-4">
-          We&apos;ll call or text you to confirm availability. <strong style={{ color: "#111111" }}>This is not a guaranteed reservation</strong> until you hear back from us.
-        </p>
-        {companyPhone && (
-          <p className="text-sm text-gray-400">
-            Want to confirm sooner?{" "}
-            <a href={`tel:${companyPhone.replace(/\D/g, "")}`}
-              style={{ color: primaryColor, fontWeight: 700, textDecoration: "none" }}>
-              Call us at {companyPhone}
-            </a>
-          </p>
-        )}
-      </div>
+      <FormThankYou
+        kind="reservation"
+        accent={primaryColor}
+        businessName={businessName}
+        businessPhone={companyPhone}
+        details={details}
+        nextLink={nextLink ?? null}
+      />
     )
   }
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} onSubmit={(e) => setDetails(readThankYouDetails(e.currentTarget))} className="space-y-5">
       <input type="hidden" name="company_id" value={companyId} />
       <input type="hidden" name="form_loaded_at" value={formLoadedAt} />
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />

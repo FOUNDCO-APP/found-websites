@@ -200,6 +200,7 @@ export default async function ClientAlbumPage({ params }: { params: Promise<{ sl
             <JobLeadCapture
               companyId={company.id}
               businessName={company.name}
+              businessPhone={company.phone_visible !== false ? company.phone ?? null : null}
               subjectTitle={albumName}
               primaryColor={primary}
               ctaLabel={hasStock ? isGuard ? "Discuss your security needs" : "Contact Us" : isJob ? "Ask about a project like this" : "Ask about work like this"}

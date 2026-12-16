@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react"
 import { submitLead } from "@/app/actions/leads"
+import FormThankYou, { readThankYouDetails, type ThankYouDetails } from "@/components/FormThankYou"
 
 const initialState = { success: false, error: "" }
 
@@ -13,6 +14,7 @@ export default function JobLeadCapture({
   ctaLabel = "Ask about work like this",
   requestType = "contact",
   messagePrefix = "I'm interested in work like",
+  businessPhone = null,
 }: {
   companyId: string
   businessName: string
@@ -21,10 +23,12 @@ export default function JobLeadCapture({
   ctaLabel?: string
   requestType?: "contact" | "estimate_request"
   messagePrefix?: string
+  businessPhone?: string | null
 }) {
   const [open, setOpen] = useState(false)
   const [state, formAction, pending] = useActionState(submitLead, initialState)
   const formLoadedAt = useMemo(() => String(Date.now()), [])
+  const [details, setDetails] = useState<ThankYouDetails | null>(null)
 
   return (
     <>
@@ -108,17 +112,18 @@ export default function JobLeadCapture({
             </div>
 
             {state.success ? (
-              <div style={{ padding: 24, textAlign: "center" }}>
-                <div style={{ width: 54, height: 54, borderRadius: 999, background: `${primaryColor}18`, color: primaryColor, margin: "4px auto 14px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-                </div>
-                <h3 style={{ margin: "0 0 8px", fontSize: 22, lineHeight: 1.15, color: "#111" }}>Message sent.</h3>
-                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#666" }}>
-                  {businessName} received your request and will follow up soon.
-                </p>
+              <div style={{ padding: "20px 24px 24px" }}>
+                <FormThankYou
+                  kind={requestType === "estimate_request" ? "estimate" : "message"}
+                  accent={primaryColor}
+                  businessName={businessName}
+                  businessPhone={businessPhone}
+                  details={details}
+                  compact
+                />
               </div>
             ) : (
-              <form action={formAction} style={{ padding: 24 }}>
+              <form action={formAction} onSubmit={(e) => setDetails(readThankYouDetails(e.currentTarget))} style={{ padding: 24 }}>
                 <input type="hidden" name="company_id" value={companyId} />
                 <input type="hidden" name="request_type" value={requestType} />
                 <input type="hidden" name="request_source" value="contact_form" />
