@@ -533,6 +533,17 @@ final class FoundPhotoViewerView: UIView, UICollectionViewDataSource, UICollecti
         cell.toggleZoom(at: tap.location(in: cell))
     }
 
+    // A touch that starts on a button belongs to the button, never to swipe-down.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gestureRecognizer === dismissPan else { return true }
+        var view = touch.view
+        while let current = view, current !== self {
+            if current is UIControl { return false }
+            view = current.superview
+        }
+        return true
+    }
+
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === dismissPan else { return true }
         guard !transitioning, !suspended, let cell = currentCell, !cell.isZoomed, cell.image != nil else { return false }
@@ -888,6 +899,11 @@ final class GlassButton: UIButton {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    // A slightly larger tap area than the 52pt circle, like Apple's own glass buttons.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.insetBy(dx: -10, dy: -10).contains(point)
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
