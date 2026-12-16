@@ -2,6 +2,18 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Estimate work lines can no longer be erased
+
+- Found Dec 15 while taking App Store screenshots: Maria's demo estimate lost its 5 work lines (restored then).
+- Cause: the estimate list loads without the work lines, and opening an estimate loads them a moment later. Tapping + Add (or Edit, then Save) before they arrived sent a list with only the new line, and the server replaced everything with it.
+- Fixed (`estimates/page.tsx`, `api/estimates/[id]/route.ts`, website only, no app build):
+  1. Adding work sends only the new line; the server adds it after the lines already saved.
+  2. Saving an edit sends which lines the phone saw. If the saved lines are different, the server refuses with "This estimate changed. Close it and open it again." instead of erasing anything.
+  3. New lines are saved before old ones are removed, so a failed save never leaves an empty estimate. Save errors now show instead of looking saved.
+  4. While the lines load, the Work card says "Loading the work…", and + Add and Edit wait.
+- Not viewed on an iPhone.
+- Shawn's test: open Maria's estimate (#1001), tap + Add right away, add a line: all 6 lines stay. Tap Edit, change a price, Save: all lines stay.
+
 ## December 16 — Customer thank-you screens redesigned (approved by Shawn)
 
 - Shawn: after a customer sends a form, the page that shows is weak; it should excite them that they'll get a call.

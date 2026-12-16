@@ -423,11 +423,13 @@ function EstimatesPageInner() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
     })
-    const json = await res.json()
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(json.error || "Could not save")
     if (json.estimate) {
       setEstimates(prev => prev.map(e => e.id === id ? { ...e, ...json.estimate } : e))
       if (selectedId === id) setSelectedId(id)
     }
+    return (json.estimate ?? null) as Estimate | null
   }
 
   async function handleDelete(id: string) {
@@ -1267,7 +1269,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   returnToJob?: boolean
   onJobCreated: (job: JobAlbum) => void
   onClose: () => void
-  onUpdate: (patch: Record<string, unknown>) => Promise<void>
+  onUpdate: (patch: Record<string, unknown>) => Promise<Estimate | null>
   onSend: (method: "email" | "sms" | "link" | "payment_link") => Promise<{ ok: boolean; error?: string }>
   onDelete: () => void
   onSync: (fresh: Estimate) => void
@@ -1289,6 +1291,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   const [copied, setCopied] = useState(false)
   const [addWorkOpen, setAddWorkOpen] = useState(false)
   const [fullEstimate, setFullEstimate] = useState<Estimate | null>(null)
+  const [linesFailed, setLinesFailed] = useState(false)
   const hasFetched = useRef(false)
   const editSeededFor = useRef<string | null>(null)
   const [showJobPicker, setShowJobPicker] = useState(false)
@@ -1350,9 +1353,11 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
           setFullEstimate(d.estimate)
           // Propagate fresh payment/status fields back to the list.
           onSync(d.estimate)
+        } else {
+          setLinesFailed(true)
         }
       })
-      .catch(() => {})
+      .catch(() => setLinesFailed(true))
   }, [estimate.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const est = fullEstimate ?? estimate
@@ -1372,12 +1377,15 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   const totalDollars = totalText.includes(".") ? totalText.slice(0, totalText.lastIndexOf(".")) : totalText
   const totalCents = totalText.includes(".") ? totalText.slice(totalText.lastIndexOf(".")) : ""
   const depositPct = Number(est.deposit_pct) || 0
-  const canEditWork = est.status === "draft" || est.status === "sent" || est.status === "viewed" || est.status === "expired"
+  // Work lines arrive with the full estimate; until then, adding or editing could overwrite them.
+  const linesLoaded = fullEstimate !== null
+  const statusAllowsEdit = est.status === "draft" || est.status === "sent" || est.status === "viewed" || est.status === "expired"
+  const canEditWork = linesLoaded && statusAllowsEdit
   const heroNote = isPaidEstimate(est)
     ? "Paid in full"
     : paidAmount(est) > 0
       ? `${fmt(balanceDue(est))} still due`
-      : canEditWork && companyStripeReady && depositPct > 0 && depositPct < 100 && displayTotal > 0
+      : statusAllowsEdit && companyStripeReady && depositPct > 0 && depositPct < 100 && displayTotal > 0
         ? `${fmt(displayTotal * depositPct / 100)} deposit to start`
         : null
 
@@ -1401,6 +1409,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   }, [mode, est.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function startEdit() {
+    if (!linesLoaded) return
     seedEditFieldsFromEstimate(est)
     editSeededFor.current = est.id
     setMode("edit")
@@ -1413,12 +1422,12 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
   // Adding work from the estimate page saves right away.
   async function addItemFromView(item: LineItem) {
     setSaveError(null)
-    const nextItems = [...items, item]
-    const taxRate = Number(est.tax_rate) || 0
+    if (!linesLoaded) return
     try {
-      await onUpdate({ line_items: nextItems, tax_rate: taxRate })
-      const subtotal = nextItems.reduce((sum, i) => sum + i.quantity * i.unit_price, 0)
-      const freshEstimate: Estimate = { ...est, estimate_line_items: nextItems, subtotal, tax_rate: taxRate, tax_amount: subtotal * taxRate, total: subtotal * (1 + taxRate) }
+      // Send only the new line; the server adds it to the work already saved.
+      const saved = await onUpdate({ add_line_item: item })
+      if (!saved) throw new Error("Could not save")
+      const freshEstimate: Estimate = { ...est, ...saved }
       setFullEstimate(freshEstimate)
       onSync(freshEstimate)
     } catch {
@@ -1439,8 +1448,9 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
     setSaveError(null)
     try {
       const normalizedEditAddress = normalizeAddressText(editAddress)
-      await onUpdate({ client_name: editName, client_phone: editPhone, client_email: editEmail, property_address: normalizedEditAddress, line_items: editItems, tax_rate: editTax })
-      const freshEstimate: Estimate = {
+      const expectedLineIds = (est.estimate_line_items ?? []).map(i => i.id).filter(Boolean)
+      const saved = await onUpdate({ client_name: editName, client_phone: editPhone, client_email: editEmail, property_address: normalizedEditAddress, line_items: editItems, expected_line_ids: expectedLineIds, tax_rate: editTax })
+      const freshEstimate: Estimate = saved ? { ...est, ...saved } : {
         ...est,
         client_name: editName,
         client_phone: editPhone || null,
@@ -1455,8 +1465,9 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
       setFullEstimate(freshEstimate)
       onSync(freshEstimate)
       setMode("view")
-    } catch {
-      setSaveError("Could not save changes. Try again.")
+    } catch (err) {
+      const message = err instanceof Error ? err.message : ""
+      setSaveError(message.startsWith("This estimate changed") ? message : "Could not save changes. Try again.")
     } finally {
       setSaving(false)
     }
@@ -1632,7 +1643,7 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
               <h2 style={{ margin: 0, color: "white", fontSize: 17, fontWeight: 750, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 Estimate{est.estimate_number ? ` #${est.estimate_number}` : ""}
               </h2>
-              <button type="button" onClick={startEdit} style={{ justifySelf: "end", height: 44, background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 17, fontWeight: 600, cursor: "pointer", padding: 0 }}>Edit</button>
+              <button type="button" onClick={startEdit} disabled={!linesLoaded} style={{ justifySelf: "end", height: 44, background: "none", border: "none", color: SIGNAL_GREEN, opacity: linesLoaded ? 1 : 0.35, fontSize: 17, fontWeight: 600, cursor: linesLoaded ? "pointer" : "default", padding: 0 }}>Edit</button>
             </div>
 
             {/* The number first */}
@@ -1716,7 +1727,11 @@ function DetailSheet({ estimate, companySlug, companyCustomDomain, companyName, 
                 <button type="button" onClick={() => setAddWorkOpen(true)} style={{ background: "none", border: "none", color: SIGNAL_GREEN, fontSize: 15, fontWeight: 650, cursor: "pointer", padding: "4px 0" }}>+ Add</button>
               )}
             </div>
-            {items.length === 0 ? (
+            {!linesLoaded ? (
+              <div style={{ ...cardStyle, padding: "22px 18px", textAlign: "center", color: "rgba(255,255,255,0.55)", fontSize: 15 }}>
+                {linesFailed ? "Couldn't load the work on this estimate. Close it and open it again." : "Loading the work…"}
+              </div>
+            ) : items.length === 0 ? (
               <div style={{ ...cardStyle, padding: "22px 18px", textAlign: "center" }}>
                 <div style={{ color: "white", fontSize: 17, fontWeight: 700 }}>No work on this estimate yet</div>
                 <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, marginTop: 4 }}>Add the work and Found adds up the total.</div>
