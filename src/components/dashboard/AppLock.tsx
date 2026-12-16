@@ -15,6 +15,15 @@ import FoundWordmark from "@/components/FoundWordmark"
 const GREEN = "#32D074"
 const BLACK = "#080A09"
 
+// The app's opening screen fades out (0.45 s) when the page finishes loading.
+function afterPageLoaded(): Promise<void> {
+  return new Promise((resolve) => {
+    const settle = () => window.setTimeout(resolve, 600)
+    if (document.readyState === "complete") settle()
+    else window.addEventListener("load", settle, { once: true })
+  })
+}
+
 function removeBootCover() {
   document.getElementById("found-lock-cover")?.remove()
 }
@@ -55,6 +64,11 @@ export default function AppLock() {
       if (isUnlocked()) { removeBootCover(); return }
       setLocked(true)
       removeBootCover()
+      // Start Face ID only after the page has finished loading and the app's
+      // opening screen has faded. Asking while the page was still loading kept
+      // the opening screen up for its full 8-second safety limit (Dec 16).
+      await afterPageLoaded()
+      if (cancelled) return
       void unlock()
     })()
     return () => { cancelled = true }

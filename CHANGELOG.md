@@ -2,6 +2,14 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Faster open with the Face ID lock (Shawn's iPhone check)
+
+- Shawn: after the Face ID lock shipped, the FOUND opening screen stayed up about 8 seconds before the lock screen.
+- 8 seconds is the app's safety limit for the opening screen, so the page wasn't telling the app it had finished loading. The page itself loads in about 1.3 seconds (timed from a browser with the reviewer login). Likely cause: the lock started Face ID while the page was still loading.
+- Fixed (`components/dashboard/AppLock.tsx`, website only, no app build): Face ID now starts only after the page has finished loading and the opening screen has faded (0.6 s later). The black cover still hides everything until then.
+- Not viewed on an iPhone. If it is still slow, the next step is an app build that hides the opening screen on a signal from the page.
+- Shawn's test: close FoundCo fully, reopen: the opening screen should fade within about 2 seconds, then the lock screen and Face ID.
+
 ## December 16 — Face ID required to open the FoundCo app (approved by Shawn)
 
 - Shawn: closing and reopening the app went straight in, with no Face ID. Customer info needs protecting, like Mambo Studio.
