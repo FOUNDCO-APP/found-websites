@@ -1,6 +1,7 @@
 import { getBusinessModel } from "@/lib/getBusinessModel"
 import { dashboardInboxLabelFor, hasOrderWorkflow } from "@/lib/dashboard/requestKinds"
 import { getFeatureAccess, type AddonSlug } from "@/lib/featureAccess"
+import { intentBooksATime } from "@/lib/industryCTAs"
 
 export type DashboardToolGroup = "website" | "get_paid" | "customers" | "work_schedule" | "marketing" | "insights" | "settings"
 
@@ -24,8 +25,6 @@ type DashboardToolPolicyInput = {
   // Found HQ inbox-name override (companies.form_intent). Owners can't set it.
   formIntent?: string | null
 }
-
-const SCHEDULING_INTENTS = new Set(["reserve", "book"])
 
 const SITE_TOOL: DashboardTool = { id: "site", path: "/site", label: "Edit My Site", group: "website", description: "Words, photos, and pages - rewrite for me" }
 const SCHEDULE_TOOL: DashboardTool = { id: "schedule", path: "/schedule", label: "Schedule", group: "work_schedule", description: "Calendar, availability, and booked work" }
@@ -159,7 +158,9 @@ export function getAvailableDashboardTools({ industry = null, subIndustry = null
   // the leads table same as any other request) - just no dedicated Schedule
   // tab yet. Relabel the inbox so those requests are findable as
   // "Reservations," same pattern food businesses already had.
-  const isSchedulingIntent = primaryIntent ? SCHEDULING_INTENTS.has(primaryIntent) : false
+  // Only when that button actually books a time: for estimate trades the same
+  // intent shows "Get a Free Estimate", and relabeling hid their requests (Dec 16).
+  const isSchedulingIntent = intentBooksATime(industry, primaryIntent)
   const inboxTool: DashboardTool = isSchedulingIntent && !hasCalendar
     ? { id: "inbox", path: "/leads?view=reservations", label: "Reservations", group: "customers", description: "Customers asking to book a time" }
     : { id: "inbox", path: "/leads", label: inboxLabelFor(industry, subIndustry, formIntent), shortLabel: inboxShortLabelFor(industry, subIndustry, formIntent), group: "customers", description: "Incoming customer requests" }

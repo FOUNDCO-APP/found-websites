@@ -12,6 +12,7 @@ import DashboardLaunchLoader from "@/components/dashboard/DashboardLaunchLoader"
 import { classifyRequest, dashboardInboxIntentFor, isOrderRequest, isReservationRequest } from "@/lib/dashboard/requestKinds"
 import { TabPageHeader, BackArrow } from "@/components/dashboard/InnerPageBar"
 import { formatPhoneDisplay } from "@/lib/formatPhone"
+import { intentBooksATime } from "@/lib/industryCTAs"
 
 type LeadRow = {
   id: string
@@ -218,7 +219,7 @@ function LeadsPageInner() {
   const view = searchParams.get("view")
   const isOrdersView = view === "orders"
   const isReservationsView = view === "reservations"
-  const isSchedulingIntent = primaryIntent === "reserve" || primaryIntent === "book"
+  const isSchedulingIntent = intentBooksATime(industry, primaryIntent)
   const pageLabel = isOrdersView
     ? { singular: "Order", plural: "Orders", new: "New Order", hasTemperature: false }
     : isReservationsView

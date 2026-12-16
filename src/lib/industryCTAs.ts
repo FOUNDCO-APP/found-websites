@@ -159,6 +159,15 @@ export function schedulingCTAFor(industry: string, bookingCtaLabel?: string | nu
   return { ...base, label: safeSchedulingLabel(industry, base.label, bookingCtaLabel) }
 }
 
+// True only when the "reserve"/"book" main button really books a time (/book).
+// For trades like home services or audio/video the same intent means
+// "Get a Free Estimate" (/estimate), so their inbox must stay Estimate Requests.
+export function intentBooksATime(industry: string | null | undefined, primaryIntent: string | null | undefined): boolean {
+  if (primaryIntent !== "reserve" && primaryIntent !== "book") return false
+  if (!industry) return false
+  return SCHEDULING_CTA[industry]?.href === "/book"
+}
+
 function resolveActionKey(key: PrimaryActionKey, industry: string, activeAddons: string[], phone: string | null, bookingCtaLabel?: string | null): CTA | null {
   switch (key) {
     case "order": return ORDERING_INDUSTRIES.has(industry) && activeAddons.includes("online_ordering") ? orderingCTA() : null
