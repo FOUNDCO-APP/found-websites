@@ -1,4 +1,12 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 16 — Website closing line: capital letter, "estimate" not "quote" (approved by Shawn)
+
+- Found while cleaning up the Apple demo: the line under the closing heading on every website ("get a free quote for your home theater") started lowercase, and 14 industries said "quote" (the Aug 16 rule is "estimate").
+- Fixed (`src/lib/subIndustryVocabulary.ts`, website only, no app build): the line now always starts with a capital letter, on every template, the About, Services and Menu pages and the search description. 13 lines now say "estimate" (e.g. "Get a free estimate for your home theater", "Get an estimate on your order").
+- Kept on purpose: insurance agents still say "Get a free quote — no pressure", because "quote" is the insurance word; "estimate" would read wrong there.
+- Applies to every business, including the 4 paying clients. Type check, copy tests and build pass. Not viewed on an iPhone.
+- Shawn's test: open any client site and scroll to the bottom section: the line under "Let's talk" (or similar) starts with a capital letter.
+
 ## December 16 — Apple reviewer demo cleaned up for submission
 
 - Shawn asked to fill in Maria's demo estimate and anything else missing for Apple review.

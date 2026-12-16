@@ -843,7 +843,7 @@ const cleaningDefaults: SubIndustryVocab = {
   reviewsLabel: "What Clients Say",
   reviewsOverline: "Client Stories",
   galleryLabel: "Before & After",
-  ctaBodyText: "get a free quote — we'll take it from there",
+  ctaBodyText: "get a free estimate — we'll take it from there",
   customerWord: "client",
   appointmentWord: "cleaning",
   websiteJob: "quote_me",
@@ -856,13 +856,13 @@ const cleaningVocab: Record<string, SubIndustryVocab> = {
     servicesLabel: "Commercial Services",
     servicesOverline: "What We Do",
     galleryLabel: "Our Work",
-    ctaBodyText: "contact us for a commercial cleaning quote",
+    ctaBodyText: "contact us for a commercial cleaning estimate",
     appointmentWord: "service",
   },
   "move-out cleaning": {
     ...cleaningDefaults,
     servicesLabel: "Move-Out Services",
-    ctaBodyText: "get a free quote — we'll handle the rest",
+    ctaBodyText: "get a free estimate — we'll handle the rest",
   },
   "deep cleaning": { ...cleaningDefaults, servicesLabel: "Deep Cleaning Services" },
   "window cleaning": {
@@ -1728,7 +1728,7 @@ const makersCraftsVocab: Record<string, SubIndustryVocab> = {
     servicesOverline: "What We Print",
     aboutLabel: "About Us",
     galleryLabel: "Recent Orders",
-    ctaBodyText: "get a quote on your order",
+    ctaBodyText: "get an estimate on your order",
     appointmentWord: "quote",
     websiteJob: "quote_me",
   },
@@ -1769,7 +1769,7 @@ const audioVisualDefaults: SubIndustryVocab = {
   reviewsLabel: "What Clients Say",
   reviewsOverline: "Client Stories",
   galleryLabel: "Recent Installs",
-  ctaBodyText: "get in touch for a free quote",
+  ctaBodyText: "get in touch for a free estimate",
   customerWord: "client",
   appointmentWord: "consultation",
   websiteJob: "quote_me",
@@ -1781,14 +1781,14 @@ const audioVisualVocab: Record<string, SubIndustryVocab> = {
     servicesLabel: "Home Theater Services",
     servicesOverline: "What We Install",
     galleryLabel: "Recent Home Theaters",
-    ctaBodyText: "get a free quote for your home theater",
+    ctaBodyText: "get a free estimate for your home theater",
   },
   "car audio installer": {
     ...audioVisualDefaults,
     servicesLabel: "Car Audio Services",
     servicesOverline: "What We Install",
     galleryLabel: "Recent Builds",
-    ctaBodyText: "get a free quote for your car audio setup",
+    ctaBodyText: "get a free estimate for your car audio setup",
     customerWord: "customer",
   },
   "commercial av installer": {
@@ -1796,7 +1796,7 @@ const audioVisualVocab: Record<string, SubIndustryVocab> = {
     servicesLabel: "Commercial AV Services",
     servicesOverline: "What We Install",
     galleryLabel: "Recent Projects",
-    ctaBodyText: "get a free quote for your business",
+    ctaBodyText: "get a free estimate for your business",
     customerWord: "business",
   },
   "sound engineer": {
@@ -1813,14 +1813,14 @@ const audioVisualVocab: Record<string, SubIndustryVocab> = {
     servicesLabel: "Smart Home Services",
     servicesOverline: "What We Set Up",
     galleryLabel: "Recent Installs",
-    ctaBodyText: "get a free quote for your smart home",
+    ctaBodyText: "get a free estimate for your smart home",
   },
   "speaker installer": {
     ...audioVisualDefaults,
     servicesLabel: "Speaker Installation",
     servicesOverline: "What We Install",
     galleryLabel: "Recent Installs",
-    ctaBodyText: "get a free quote for speaker installation",
+    ctaBodyText: "get a free estimate for speaker installation",
   },
 }
 
@@ -1868,7 +1868,7 @@ const homePropertyVocab: Record<string, SubIndustryVocab> = {
     servicesOverline: "What We Haul",
     reviewsLabel: "What Customers Say",
     reviewsOverline: "Customer Reviews",
-    ctaBodyText: "get a free quote — same-day service available",
+    ctaBodyText: "get a free estimate — same-day service available",
     customerWord: "customer",
   },
   "moving company": {
@@ -1877,7 +1877,7 @@ const homePropertyVocab: Record<string, SubIndustryVocab> = {
     servicesOverline: "What We Do",
     reviewsLabel: "What Customers Say",
     reviewsOverline: "Customer Reviews",
-    ctaBodyText: "get a free moving quote",
+    ctaBodyText: "get a free moving estimate",
     customerWord: "customer",
     appointmentWord: "move",
   },
@@ -1916,7 +1916,7 @@ const homePropertyVocab: Record<string, SubIndustryVocab> = {
     servicesLabel: "Pool Services",
     servicesOverline: "What We Do",
     galleryLabel: "Pool Work",
-    ctaBodyText: "get a free service quote",
+    ctaBodyText: "get a free service estimate",
     customerWord: "customer",
   },
   "window cleaner": {
@@ -2129,7 +2129,15 @@ const globalDefault: SubIndustryVocab = {
 // Priority: exact sub-industry match → partial match → industry default → global default
 // ─────────────────────────────────────────────────────────────────────────────
 
+// The closing line is written lowercase in the tables above; customers always
+// see it as a sentence, so it starts with a capital letter here.
 export function getVocab(subIndustry: string | null | undefined, industryCategory: string): SubIndustryVocab {
+  const vocab = lookupVocab(subIndustry, industryCategory)
+  const text = vocab.ctaBodyText
+  return { ...vocab, ctaBodyText: text.charAt(0).toUpperCase() + text.slice(1) }
+}
+
+function lookupVocab(subIndustry: string | null | undefined, industryCategory: string): SubIndustryVocab {
   if (industryCategory === "professional_services" && isSecurityGuardIndustry(subIndustry)) {
     return professionalServicesVocab["security guard services"]
   }
