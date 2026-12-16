@@ -2,6 +2,16 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Estimate Requests missing on businesses whose main button asks for an estimate
+
+- Shawn: on the demo business the dock had no Requests, and there was no Estimate Requests page anywhere.
+- Cause: the demo's main website button is saved as "reserve", which for audio/video and home services shows "Get a Free Estimate" (since the Aug 16 picker cleanup that is the only estimate choice). The dashboard read "reserve" as booking and turned the inbox into "Reservations", filtered to booking requests only, so every estimate request was hidden.
+- Fixed (`src/lib/industryCTAs.ts` new `intentBooksATime`, `toolPolicy.ts`, `leads/page.tsx`, website only, no app build): the inbox becomes "Reservations" only when the main button really books a time (/book). Estimate trades keep "Estimate Requests".
+- Affected live: demo-audio and the hvac test business. No paying client.
+- Also found: Shawn's last 3 test requests were held by the 3-per-hour same-visitor limit (no email, no push), which is the spam protection working.
+- Not viewed on an iPhone.
+- Shawn's test: open the FoundCo app on the demo business: the dock shows Estimate Requests (if you moved tabs, More > Edit Dock), and the requests are listed.
+
 ## December 16 — Test businesses send request emails again; spam check tightened (approved by Shawn)
 
 - Shawn's TestFlight check: sign in, Face ID, camera and the new-request push alert all worked. But no emails came for requests on the reviewer demo business, to the owner or the customer.
