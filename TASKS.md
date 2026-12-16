@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [x] Estimate link card shortened to "Estimate from [business]" (built Dec 16; Shawn to test)
 - [x] New estimate rebuilt as a guided flow (who, work, finished estimate) after Shawn's iPhone feedback (built Dec 16; Shawn to test)
 - [x] New estimate screen redesigned to match the saved estimate (built Dec 16; Shawn to test).
 - [x] Photo viewer back arrow fix confirmed working on Shawn's iPhone (Dec 16).
