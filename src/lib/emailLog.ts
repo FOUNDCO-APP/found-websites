@@ -32,6 +32,11 @@ function getAdminClient() {
  * webhook (src/app/api/resend/webhook/route.ts) can match a bounce/delivered
  * event back to this exact row.
  */
+function isPlainEmail(value: string): boolean {
+  const v = value.trim().toLowerCase()
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && !v.endsWith("@foundco.app")
+}
+
 export async function sendTrackedEmail({
   to,
   bcc,
@@ -47,6 +52,7 @@ export async function sendTrackedEmail({
   emailScope = "client",
   admin,
   idempotencyKey,
+  replyTo,
 }: {
   to: string
   bcc?: string | string[]
@@ -62,6 +68,8 @@ export async function sendTrackedEmail({
   emailScope?: EmailScope
   admin?: SupabaseClient
   idempotencyKey?: string
+  /** Where the recipient's Reply goes. Customer emails default to the business's own email. */
+  replyTo?: string
 }): Promise<boolean> {
   const client = admin ?? getAdminClient()
 
@@ -86,9 +94,16 @@ export async function sendTrackedEmail({
         .eq("success", true).gte("created_at", since)
       if ((count ?? 0) >= 3) return false
     }
+    // Emails to a business's customers are sent from hello@foundco.app, so without
+    // a reply address a customer's Reply reached Found instead of the business (Dec 17).
+    let replyAddress = replyTo
+    if (!replyAddress && companyId && recipientType === "lead") {
+      const { data: owner } = await client.from("companies").select("email").eq("id", companyId).single()
+      if (owner?.email && isPlainEmail(owner.email)) replyAddress = owner.email.trim()
+    }
     const resend = new Resend(process.env.RESEND_API_KEY)
     const { data, error } = await resend.emails.send(
-      { from, to, bcc, subject, html, text },
+      { from, to, bcc, subject, html, text, ...(replyAddress ? { replyTo: replyAddress } : {}) },
       idempotencyKey ? { idempotencyKey } : undefined,
     )
     if (error || !data?.id) {

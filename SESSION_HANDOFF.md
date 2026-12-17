@@ -1,4 +1,12 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 17 — Customer replies go to the business, not Found (approved by Shawn)
+
+- Shawn got Khalid Zayed's reply to RC Bicycles' "We got your message" email in his own foundco.app inbox. Every email to a business's customers is sent from hello@foundco.app with no reply address, so a customer's Reply reached Found (Namecheap catch-all), never the owner.
+- Fixed (`src/lib/emailLog.ts`, `dashboard/api/marketing/send/route.ts`, website only): every email to a customer (form confirmations, owner replies, booking/order/estimate emails, follow-ups, email campaigns) now replies to the business's own email. Found addresses (like the demo's review@foundco.app) are skipped.
+- Spam audit (live data, last 30 days, 4 paying clients): 67 held as spam, 41 not held. Since the Dec 15 protection, only 1 got through (a bike-part maker's pitch to RC Bicycles, Dec 16). Khalid's arrived before it. Older pitches sent before Dec 15 still sit open in the clients' lists; not touched.
+- Not viewed on an iPhone.
+- Shawn's test: send a request on a test site with your own email, reply to the "We got your message" email: the reply goes to the business's email, not shawn@foundco.app.
+
 ## December 17 — Apple plans set up, Tap to Pay testing approved, App Privacy updated
 
 - Shawn set up in App Store Connect (walked through step by step):
