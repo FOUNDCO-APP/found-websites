@@ -85,6 +85,7 @@ function submissionFixture({ company = tenant, existingContact = false, spam = f
     '@/lib/security/rateLimit': { checkPublicRateLimit: () => ({ allowed: true }) },
     '@/lib/security/spamGuard': { checkLeadSpam: () => ({ isSpam: spam, score: spam ? 5 : 0, reasons: spam ? ['fixture'] : [] }) },
     '@/lib/security/formShield': { shieldPublicForm: async () => ({ verdict: shield, reasons: shield === 'allow' ? [] : ['fixture shield'] }) },
+    '@/lib/security/messageCheck': { messageLooksLikePitch: async () => null },
   })
   return { actions, writes, emails, alerts }
 }

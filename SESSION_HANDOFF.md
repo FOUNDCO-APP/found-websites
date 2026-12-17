@@ -1,4 +1,18 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 17 — Automatic message check for sales pitches (approved by Shawn)
+
+- Shawn approved the Claude message check. New `src/lib/security/messageCheck.ts`, called from `screenSubmission` in `src/app/actions/leads.ts` (contact, estimate, job-page and reservation forms; website only, no app build).
+- A message that passes the bot check, limits and word rules, and has 8+ words, is read by Claude (smallest model, `claude-haiku-5-5`, override with `ANTHROPIC_SPAM_MODEL`). Verdict is customer, pitch or unsure. Only "pitch" is held: saved under "Held as spam" with the reason, no owner email, no push, no auto-reply. "Not spam" restores it.
+- If the check errors, times out (6 s) or is unsure, the message goes through as usual. Uses the existing `ANTHROPIC_API_KEY`. Bookings (/book calendar) and email sign-up are not read (no free-text pitch problem there).
+- Not tested against the live Claude service from this workspace (no key here). Not viewed on an iPhone.
+- Shawn's test after merge: on audiopro.foundco.app send (1) a normal request of a sentence or two: it arrives with email and alert; (2) a pitch like "Hi, I help local businesses get more customers with Google ads, can I send you a free proposal this week?": thank-you shows, no email or alert, and it sits under Held as spam.
+
+## December 17 — Old junk requests moved to Held as spam (approved by Shawn)
+
+- Reviewed every request the 4 paying clients got in the last 60 days, one by one. 109 sales pitches/junk moved to "Held as spam" (most were RC Bicycles: "reply YES" traffic pitches, site redesign offers, fake buyers/investors). Nothing deleted: each keeps its old status in `partial_answers.spam_cleanup` and can be restored with "Not spam".
+- Kept 11 that are real or could be (all RC Bicycles): trike pickup, Specialized bike sale, tubes, two e-bike rim repairs, used XL bike, flat tire, an empty message, a sock supplier, a cleaning bid, and a "Heineken e-bike purchase" (likely a scam, Ryan should decide).
+- Proposed next (not approved yet): a Claude message check that reads each new form message and holds sales pitches as spam (no alerts, no auto-reply, one-tap rescue; if the check fails the message goes through).
+
 ## December 17 — Customer replies go to the business, not Found (approved by Shawn)
 
 - Shawn got Khalid Zayed's reply to RC Bicycles' "We got your message" email in his own foundco.app inbox. Every email to a business's customers is sent from hello@foundco.app with no reply address, so a customer's Reply reached Found (Namecheap catch-all), never the owner.
