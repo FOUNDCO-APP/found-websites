@@ -1,6 +1,13 @@
 ## [2026-12-12] Page names come from one list (naming rule)
 
 
+## [2026-12-17] New look: the Stacked F (Shawn, team vote 8 of 8)
+Found's mark is the Stacked F: an F built from flat blocks (upright, top bar, middle block), with the middle block as the "found" piece. The standalone O with the mini O is retired because it looks too much like Square's logo; the lines-only F was rejected because it reads as a menu button. Two colors, one brand:
+- Signal (green tile #45E08A to #25BD66, black blocks, white middle): the app icon, App Store, ads, social, launch graphics, stickers.
+- Browser tab (Shawn): the Stacked F with no background. Black F in light tabs, white F in dark tabs (green middle block); all-green F where the browser can't switch (Safari).
+- Night (black tile, white blocks, green middle): the iPhone dark-mode icon, website, emails, estimates, print, business cards.
+Wordmark: bold caps FOUND (Inter 900, tight), with the block F and a green middle block. Client websites keep their own logos and icons. Run a trademark search on the mark before the App Store resubmission.
+
 ## [2026-12-16] Write for a busy owner, never like a tech (Shawn)
 Every customer-facing line says what Found does for the owner, not how it works. No tech words (hosting, domain, DNS, registrar, SSL, integration). Example: "We keep it running. You never touch the tech." instead of "Hosting, security and updates included"; "Use your own web address, like yourbusiness.com" instead of "Connect a domain". Never imply we give away something we don't (Found doesn't provide domain names; it helps set up one the owner has).
 

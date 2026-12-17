@@ -1,4 +1,19 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 17 — New look: Stacked F, Signal and Night (approved by Shawn, team vote 8 of 8)
+
+- Icon rounds (mockups): O with a pin, big O (rejected: too close to Square's logo), F mark, flat Stacked F (chosen), lines-only F (rejected: reads as a menu button). Final review: https://claude.ai/artifact/AARKWJ6WQBaBDMK3FXc4NL
+- Decision (DESIGN_DECISIONS): Signal (green tile, black blocks, white middle) is the app icon and tab icon; Night (black tile, white blocks, green middle) is the iPhone dark-mode icon and the look for the website, emails, estimates and print. Bold caps FOUND wordmark with the block F.
+- Built:
+  1. Website and app logo (`FoundWordmark`): new mask `public/brand/found-wordmark-bold.png` (2989 x 617) plus the green block on top. Same component, so every header, login and receipt updates It draws at 80% of the requested height, since the bold mark is heavier than the old thin one.
+  2. Browser-tab icons (Shawn: no background): the Stacked F alone. `favicon.svg` (Chrome, Firefox, Edge) is a black F in light tabs and a white F in dark tabs, green middle block; the PNG/BMP `.ico` versions (Safari) are an all-green F so they show in both. `found-favicon-16/32/48/64`, `src/app/icon.tsx`, links now `?v=8`.
+  3. Home-screen icons: `found-app-icon-v7-180/192/512`, `apple-touch-icon(-precomposed)`, dashboard manifest, install prompt, sender avatar `found-avatar-1024.png`. v6 icons and the old wordmark files removed.
+  4. iPhone app: icon Signal, plus Night for dark mode and a tinted version (`AppIcon.appiconset`), new opening-screen wordmark (`LaunchWordmark`, `LaunchScreen.storyboard`, `CapacitorView.swift`: 42% wide, at most 184pt).
+  5. Email header logo `found-email-wordmark-v2.png` (v1 kept so old emails still show a logo). PWA loading screens show the new wordmark.
+- Client websites keep their own logos and icons.
+- Needs a new app build for the iPhone icon and opening screen. Swift/storyboard not compiled here. Not viewed on an iPhone.
+- Shawn: run a trademark search on the Stacked F before the App Store resubmission. Mail apps and iPhone keep old icons cached for a while.
+- Shawn's test after merge: foundco.app header and tab icon; my.foundco.app sign-in; send yourself a login code (email logo). After the app build: home-screen icon green, switch iPhone to dark mode (icon turns Night), opening screen shows bold FOUND.
+
 ## December 16 — Pricing redesign (Jony-led, approved by Shawn)
 
 - Mockup approved: https://claude.ai/artifact/Th82GzfDTPtzTu1f57WHem

@@ -1,14 +1,14 @@
-const WORDMARK_ASPECT_RATIO = 3848 / 632
-const WORDMARK_MASK_URL = "/brand/found-wordmark-black.png"
-
-// A small Signal Green O sits in the centre of the O: the same rounded shape
-// as the letter, scaled down. In the 3848 x 632 wordmark image the O centre
-// is (1037, 308.5); the mini O is 128 x 111 with 28px corners.
-const DOT_CENTER_X = 1037 / 3848
-const DOT_CENTER_Y = 308.5 / 632
-const DOT_WIDTH = 128 / 632
-const DOT_HEIGHT = 111 / 632
-const DOT_RADIUS = 28 / 632
+// Bold FOUND wordmark (Dec 17, 2026): the F is built from blocks, and its
+// middle block is Signal Green, the "found" piece. The mask image is every
+// letter except that block; the block is drawn on top in green.
+// In the 2989 x 617 image the block is at (190, 249), 240 x 150, 25px corners.
+const WORDMARK_ASPECT_RATIO = 2989 / 617
+const WORDMARK_MASK_URL = "/brand/found-wordmark-bold.png"
+const DOT_LEFT = 190 / 2989
+const DOT_TOP = 249 / 617
+const DOT_WIDTH = 240 / 617
+const DOT_HEIGHT = 150 / 617
+const DOT_RADIUS = 25 / 617
 
 export default function FoundWordmark({
   height = 24,
@@ -21,14 +21,17 @@ export default function FoundWordmark({
   height?: number
   width?: number
   color?: string
-  /** Green "found it" mini O inside the O. On by default. */
+  /** Green "found" block in the middle of the F. On by default. */
   dot?: boolean
   className?: string
   style?: React.CSSProperties
 }) {
-  const computedWidth = width ?? Math.round(height * WORDMARK_ASPECT_RATIO)
-  const dotWidth = height * DOT_WIDTH
-  const dotHeight = height * DOT_HEIGHT
+  // The bold wordmark carries more weight than the old thin one, so it draws
+  // at 80% of the height callers ask for (Jony, Dec 17). Spacing is unchanged.
+  const h = Math.round(height * 0.8)
+  const computedWidth = width ?? Math.round(h * WORDMARK_ASPECT_RATIO)
+  const dotWidth = h * DOT_WIDTH
+  const dotHeight = h * DOT_HEIGHT
   return (
     <span
       className={className}
@@ -38,7 +41,8 @@ export default function FoundWordmark({
         display: "block",
         position: "relative",
         width: computedWidth,
-        height,
+        height: h,
+        marginBlock: (height - h) / 2,
         color,
         ...style,
       }}
@@ -64,11 +68,11 @@ export default function FoundWordmark({
           aria-hidden="true"
           style={{
             position: "absolute",
-            left: `calc(${DOT_CENTER_X * 100}% - ${dotWidth / 2}px)`,
-            top: `calc(${DOT_CENTER_Y * 100}% - ${dotHeight / 2}px)`,
+            left: `${DOT_LEFT * 100}%`,
+            top: `${DOT_TOP * 100}%`,
             width: dotWidth,
             height: dotHeight,
-            borderRadius: height * DOT_RADIUS,
+            borderRadius: h * DOT_RADIUS,
             backgroundColor: "#32D074",
           }}
         />
