@@ -560,6 +560,7 @@ export async function confirmActivation(slug: string, setupIntentId: string): Pr
     if (metadataTrialEnd && isFreeTrial) {
       companyUpdate.trial_ends_at = subscription.trial_end
         ? new Date(subscription.trial_end * 1000).toISOString() : metadataTrialEnd
+      if (Number.isFinite(freeTrialDaysFromIntent)) companyUpdate.free_trial_days = String(freeTrialDaysFromIntent)
       if (!setupIntent.metadata?.promotion_code_id) {
         companyUpdate.applied_discount_label = `${setupIntent.metadata?.headstart_days}-day free trial`
       }

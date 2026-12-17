@@ -194,8 +194,8 @@ export async function sendActivationReminderEmailOnce(admin: AdminClient, compan
   return { sent: true }
 }
 
-// Free-trial reminder: Stripe fires customer.subscription.trial_will_end
-// 3 days before the first charge. One email per company per trial.
+// Free-trial reminder, sent by the daily trial-reminder cron about 3 days
+// before the first charge. One email per company (free_trial_reminder_sent_at).
 export function buildTrialEndingEmail(company: { id: string; name: string; slug: string }, chargeLabel: string, dateLabel: string) {
   const businessName = displayBusinessName(company.name)
   const billingUrl = `https://my.${ROOT_DOMAIN}/billing`
@@ -215,26 +215,20 @@ export function buildTrialEndingEmail(company: { id: string; name: string; slug:
   }
 }
 
-export async function sendTrialEndingEmailOnce(admin: AdminClient, subscription: {
-  customer: string | { id: string } | null
+export async function sendTrialEndingEmailOnce(admin: AdminClient, company: { id: string; name: string; slug: string; email: string | null }, subscription: {
   trial_end: number | null
-  metadata?: Record<string, string> | null
   items?: { data: Array<{ price?: { unit_amount?: number | null; currency?: string | null } | null; quantity?: number | null }> }
 }) {
   if (!process.env.RESEND_API_KEY) return { sent: false, reason: "missing_resend" }
   if (!subscription.trial_end) return { sent: false, reason: "no_trial" }
-  const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id
-  const companyId = subscription.metadata?.company_id
-  let query = admin.from("companies").select("id, name, slug, email").is("retired_at", null)
-  query = companyId ? query.eq("id", companyId) : query.eq("stripe_customer_id", customerId ?? "")
-  const { data: company, error } = await query.maybeSingle()
-  if (error || !company?.email) return { sent: false, reason: error?.message ?? "missing_company_email" }
+  if (!company.email) return { sent: false, reason: "missing_company_email" }
 
-  const since = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString()
-  const { data: prior } = await admin.from("email_log").select("id")
-    .eq("company_id", company.id).eq("email_type", "trial_ending").eq("success", true)
-    .gte("created_at", since).limit(1)
-  if (prior && prior.length > 0) return { sent: false, reason: "already_sent" }
+  const { data: reserved, error: markError } = await admin.from("companies")
+    .update({ free_trial_reminder_sent_at: new Date().toISOString() })
+    .eq("id", company.id).is("free_trial_reminder_sent_at", null)
+    .select("id").maybeSingle()
+  if (markError) return { sent: false, reason: markError.message }
+  if (!reserved) return { sent: false, reason: "already_sent" }
 
   const cents = (subscription.items?.data ?? []).reduce((sum, item) =>
     sum + (item.price?.unit_amount ?? 0) * (item.quantity ?? 1), 0)
