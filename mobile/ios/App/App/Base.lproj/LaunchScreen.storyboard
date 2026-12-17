@@ -16,16 +16,16 @@
                         <autoresizingMask key="autoresizingMask"/>
                         <subviews>
                             <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="LaunchWordmark" translatesAutoresizingMaskIntoConstraints="NO" id="Wm1-Fd-Lgo">
-                                <rect key="frame" x="90" y="317" width="195" height="32"/>
+                                <rect key="frame" x="109" y="317" width="157" height="33"/>
                             </imageView>
                         </subviews>
                         <color key="backgroundColor" red="0.031372549" green="0.039215686" blue="0.035294118" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                             <constraint firstItem="Wm1-Fd-Lgo" firstAttribute="centerX" secondItem="snD-IY-ifK" secondAttribute="centerX" id="Wm1-cx-001"/>
                             <constraint firstItem="Wm1-Fd-Lgo" firstAttribute="centerY" secondItem="snD-IY-ifK" secondAttribute="centerY" id="Wm1-cy-001"/>
-                            <constraint firstItem="Wm1-Fd-Lgo" firstAttribute="width" secondItem="snD-IY-ifK" secondAttribute="width" multiplier="0.52" priority="750" id="Wm1-wd-001"/>
-                            <constraint firstItem="Wm1-Fd-Lgo" firstAttribute="width" relation="lessThanOrEqual" constant="230" id="Wm1-mx-001"/>
-                            <constraint firstItem="Wm1-Fd-Lgo" firstAttribute="width" secondItem="Wm1-Fd-Lgo" secondAttribute="height" multiplier="6.0886" id="Wm1-ar-001"/>
+                            <constraint firstItem="Wm1-Fd-Lgo" firstAttribute="width" secondItem="snD-IY-ifK" secondAttribute="width" multiplier="0.42" priority="750" id="Wm1-wd-001"/>
+                            <constraint firstItem="Wm1-Fd-Lgo" firstAttribute="width" relation="lessThanOrEqual" constant="184" id="Wm1-mx-001"/>
+                            <constraint firstItem="Wm1-Fd-Lgo" firstAttribute="width" secondItem="Wm1-Fd-Lgo" secondAttribute="height" multiplier="4.8444" id="Wm1-ar-001"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -35,6 +35,6 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchWordmark" width="230" height="37.5"/>
+        <image name="LaunchWordmark" width="184" height="38"/>
     </resources>
 </document>

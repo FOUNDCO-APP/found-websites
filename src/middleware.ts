@@ -29,7 +29,7 @@ export async function middleware(req: NextRequest) {
 
   // Found headers use this public mask. Keep it outside app/admin rewrites;
   // tenant paths continue through their existing routing below.
-  if (isFoundOwnedHost && pathname === "/brand/found-wordmark-black.png") {
+  if (isFoundOwnedHost && pathname === "/brand/found-wordmark-bold.png") {
     return NextResponse.next()
   }
 

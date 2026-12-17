@@ -5,9 +5,9 @@ import { getCompanyBySlug } from "@/lib/company"
 export const size = { width: 32, height: 32 }
 export const contentType = "image/png"
 
-// Found favicon: the O from the FOUND wordmark with the mini green O inside,
-// hand-drawn on the 32px pixel grid so edges stay sharp in browser tabs.
-const FOUND_FAVICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACOElEQVR42tVXPU/bUBQ913aC36uEygSrGyRUkv6BwNihS4aKoRNLpjCYKQz9HZmKFNS1A3Kk/IZkqeSh5UNMWcNUB6k2xI5vl7qKjWnqyMTqkZ5kv2u/c/zOu+/5EuYgpdyaMZsEboBoB0AZ+WAK5hsG9VWijuu64yhA0YUQ4oCBMxDW8Zxg3BHQ9Dzv/I8AIcQBE74AULEazIjxwfO8c5JSboUc3oBoHasE851Cyo6qaNpHInqLVYNoLWRMFQI3UBAI3IAuxYMuBSdbfX+PrZ7FjuPwsnAch62exfX9PU7j0KV4QFqgddRi3/c5L/i+z62jVqoIpH15nuTzItJmQkn6ctJuQ9O03P3WNA0n7fbjQFJR0vPBcMCvq7tPefhkq9ZqPBgOHq2J5HOkS8Hzgryfbkzgbq2K0Wi01FcbhoGri8tYn3gh45mwSEDyhaxYNF5mszfe17Bp1qHopVh/eO/jtjPED+si03hKVgFp5ACg6CVsmvXMM5RZQBr5v8RyE5A3MgsI7/2lYrkJuO0MU4miRZj5QCo6DRfOQOVVZWny7cp2dgsmk0ns/vT0EwzDWIr8rNv969ipZ4HVs/i5YPWs/+A4tm0b5rGJIAhyy/UgCGAem7BtO9WCQn/JSBf6NxC9KWQbZP6uMKhf1DbMoH7hhYniuu6YQE0AsxXSzwjUdF13rP5epdclrXQJ4B0IaysoTg+j4lSdS5Xrcrn8OWRMCfwSRBs5FqtTMF8xqKsSHXqe9zUK/ALFyCmCAVm/LwAAAABJRU5ErkJggg=="
+// Found favicon: the Stacked F on a Signal Green tile (black blocks, white
+// middle block), drawn on the 32px pixel grid so edges stay sharp in tabs.
+const FOUND_FAVICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABUElEQVR42u2XvUoDURCFv7lu708T1DcQZHdNwOBzKJjGViQWhqgPoTEp1MomnXkSIRDNrmjeQEuJhYJC7lhIgoEYBZNdIXvKmeGew7kz3DvCF/g3hwsYW0Q1I4iLMM0ooDwrBIg2LLYSepWHbkp65GFxHeVCkBnGCEXbiOw03VKtJ8AP9zdFuSRCqJBruqWapFt78/bduReYjVQA+oSdWjb65mxHTf5pvcxhOlsG0SxxQSXrKHgypKa1dj4wvnSVH5r/rr7fBs0aQVJxGSBIyhAzEgGxC3D+esDA7p4oB67d44HxdHiQNGEiYEKm4LfdnlxBIuBfT0EdWB3Xa/cD6kYhiO1TDIHpCGcKLzGwv1o6p+bWLd2p2t2o+S02H3qVewMQ+OWqCjlF2xGsZG0V3Qj8crVvOwZwg8KiwRRQyQh4o13PNUSkgTUnzZWjx27qA7VjceB/cshNAAAAAElFTkSuQmCC"
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "foundco.app"
 
@@ -30,7 +30,7 @@ export default async function Icon() {
   }
 
   if (!isTenant) {
-    // Found's own sites (foundco.app, my., admin.): the O with the mini O.
+    // Found's own sites (foundco.app, my., admin.): the Stacked F.
     return new ImageResponse(
       // eslint-disable-next-line @next/next/no-img-element
       <img src={FOUND_FAVICON} width={32} height={32} alt="" />,

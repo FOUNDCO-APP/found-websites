@@ -90,7 +90,7 @@ final class FoundBridgeViewController: CAPBridgeViewController {
 }
 
 /// The animated opening screen. The wordmark matches LaunchScreen.storyboard exactly
-/// (52% of the width, at most 230pt, centred) so the hand-off from the still launch
+/// (42% of the width, at most 184pt, centred) so the hand-off from the still launch
 /// screen is seamless; the green light then fades in and drifts.
 final class FoundOpeningView: UIView {
     private let wordmark = UIImageView(image: UIImage(named: "LaunchWordmark"))
@@ -130,8 +130,8 @@ final class FoundOpeningView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let width = min(bounds.width * 0.52, 230)
-        let height = width * 632 / 3848
+        let width = min(bounds.width * 0.42, 184)
+        let height = width * 617 / 2989
         wordmark.frame = CGRect(x: (bounds.width - width) / 2, y: (bounds.height - height) / 2, width: width, height: height)
 
         CATransaction.begin()

@@ -25,7 +25,7 @@ function isStandalone(): boolean {
 function FoundIcon() {
   return (
     <img
-      src="/icons/found-app-icon-v6-192.png"
+      src="/icons/found-app-icon-v7-192.png"
       alt=""
       width={72}
       height={72}
