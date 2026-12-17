@@ -1,5 +1,4 @@
 import { after, NextRequest, NextResponse } from "next/server"
-import { sendTrialEndingEmailOnce } from "@/lib/activationEmails"
 import Stripe from "stripe"
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 import { sendTrackedEmail } from "@/lib/emailLog"
@@ -293,13 +292,6 @@ export async function POST(req: NextRequest) {
     } catch {
       return NextResponse.json({ error: "Activation receipt persistence failed; retry required" }, { status: 503 })
     }
-  }
-
-  if (event.type === "customer.subscription.trial_will_end" && !event.account) {
-    const trialSub = event.data.object as Stripe.Subscription
-    after(() => sendTrialEndingEmailOnce(supabase, trialSub as any)
-      .then(() => undefined)
-      .catch((err) => console.error("[Stripe webhook] trial reminder failed:", err)))
   }
 
   // Connect commerce continues through its existing handlers. Billing intake
