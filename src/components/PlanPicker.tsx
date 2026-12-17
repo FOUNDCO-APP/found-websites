@@ -34,7 +34,7 @@ export default function PlanPicker({
   onSelect,
   onCta,
   intro,
-  ctaPrefix = "Start with",
+  ctaPrefix = "Start free with",
 }: PlanPickerProps) {
   const touchStartX = useRef<number | null>(null)
   const [showNudgeHint, setShowNudgeHint] = useState(true)

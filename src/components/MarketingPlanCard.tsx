@@ -46,7 +46,7 @@ export default function MarketingPlanCard({
   intro = false,
   bullets = [],
   inherits,
-  ctaLabel = "Get my site",
+  ctaLabel = "Start free",
   href,
   showCta = true,
   peekEmphasis = false,
@@ -117,11 +117,12 @@ export default function MarketingPlanCard({
             </span>
           )}
         </div>
-        <p className="mt-2 text-xs font-bold" style={{ color: SIGNAL_GREEN }}>
-          {isLaunchTrialPeriod()
-            ? `${LAUNCH_TRIAL_DAYS} days free · sign up by Dec 31`
-            : `${STANDARD_TRIAL_DAYS} days free, then cancel anytime`}
-        </p>
+        <span
+          className="mt-3 inline-block rounded-full px-3 py-1 text-xs font-black"
+          style={{ color: FOUND_BLACK, backgroundColor: SIGNAL_GREEN }}
+        >
+          $0 today · {isLaunchTrialPeriod() ? LAUNCH_TRIAL_DAYS : STANDARD_TRIAL_DAYS} days free
+        </span>
       </div>
 
       {inherits && (

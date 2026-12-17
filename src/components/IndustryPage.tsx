@@ -8,6 +8,7 @@ import SiteFooter from "./SiteFooter"
 import PlanPicker from "./PlanPicker"
 import { INTRO_RATE_CUTOFF } from "@/lib/introRate"
 import { FOUND_PLAN_OPTIONS, type FoundPlanKey } from "@/lib/foundPlans"
+import FreeTrialBanner from "@/components/FreeTrialBanner"
 
 const FOUND_BLACK = "#080A09"
 const SIGNAL_GREEN = "#32D074"
@@ -393,6 +394,7 @@ export default function IndustryPage({ industry, eyebrow, headline, subheadline,
               <p className="mt-4 text-base leading-7 text-white/48">
                 Pro opens first. Swipe the card to compare Starter and Business.
               </p>
+              <FreeTrialBanner className="mt-6" />
               <div className="mt-8">
                 <PlanPicker
                   plans={INDUSTRY_PLAN_OPTIONS.map((plan) => ({
