@@ -2,6 +2,21 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 17 — Apple plans set up, Tap to Pay testing approved, App Privacy updated
+
+- Shawn set up in App Store Connect (walked through step by step):
+  1. Subscription group "Found Plans" (customer display name "Found Plans", app name FoundCo): Business $79 (level 1), Pro $49 (level 2), Starter $29 (level 3). Product IDs app.foundco.business.monthly / .pro.monthly / .starter.monthly. 1 month, US only, Family Sharing off. Display names "Found Business", "Found Pro", "Found Starter".
+  2. Free trials on all 3: free 1 month Dec 16 2026 – Jan 16 2027, then free 2 weeks from Jan 17 2027 (no end). Apple gives each customer one trial only.
+  3. All 3 are "Prepare for Submission": they go to review with the next app version (needs a review screenshot of the purchase screen).
+- Website trial still switches to 14 days on Jan 1 (`src/lib/freeTrial.ts`); must move to Jan 17 to match Apple. Not done yet.
+- Apple payments setup is complete: Paid Apps Agreement Active, Novo bank Active, W-9 Active.
+- App Privacy: added Purchases (App Functionality, linked to the user, not tracking). Published. 14 data types.
+- Tap to Pay on iPhone: requested Dec 16 (Case-ID 24193904, US, Dec 2026). Apple granted the DEVELOPMENT entitlement the same night (registered test devices only). Shawn has Apple's guide (v1.8) and checklist. Key rule: the publishing entitlement is needed even for TestFlight, so the launch build ships WITHOUT Tap to Pay; Tap to Pay is built separately, tested by installing from the Mac with Xcode, then 3 videos (new user, existing user, checkout filmed with a second phone) + checklist go back to Apple by replying to the Case email. Full requirement summary in TASKS.md. Apple's files are NOT in the repo (public repo).
+- Apple Ads account "FoundCo" created (Phoenix time zone, payment skipped), linked to App Store Connect, $100 promo credit. Campaigns need the app live.
+- Build 128 (new icon) is on TestFlight and Shawn's iPhone; store pages keep the old icon until the next version is submitted.
+- Not done (waiting on credits): Apple in-app payments build (StoreKit 2), website trial date change. Supabase Pro deferred until after App Store approval.
+- Shawn's next: 3 screen recordings for the website mockups (screenshots already supplied).
+
 ## December 17 — New look: Stacked F, Signal and Night (approved by Shawn, team vote 8 of 8)
 
 - Icon rounds (mockups): O with a pin, big O (rejected: too close to Square's logo), F mark, flat Stacked F (chosen), lines-only F (rejected: reads as a menu button). Final review: https://claude.ai/artifact/AARKWJ6WQBaBDMK3FXc4NL
