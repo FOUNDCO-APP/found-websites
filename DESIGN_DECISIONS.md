@@ -1,5 +1,9 @@
 ## [2026-12-12] Page names come from one list (naming rule)
 
+
+## [2026-12-16] Write for a busy owner, never like a tech (Shawn)
+Every customer-facing line says what Found does for the owner, not how it works. No tech words (hosting, domain, DNS, registrar, SSL, integration). Example: "We keep it running. You never touch the tech." instead of "Hosting, security and updates included"; "Use your own web address, like yourbusiness.com" instead of "Connect a domain". Never imply we give away something we don't (Found doesn't provide domain names; it helps set up one the owner has).
+
 ## [2026-12-13] App icon is the FOUND wordmark on black
 The FoundCo app icons (iPhone, Android, website app) use W6: the real FOUND letters set tighter, with a Signal Green dot in the O. The website logo and the app opening screen keep the original wide spacing and add the same green dot in the O. Browser-tab favicons use the O with the dot (the F is retired). Approved by Shawn on Dec 13, 2026 after icon rounds 2-4 (team pick W6 over heavier W3 and dot-less W5/W2).
 

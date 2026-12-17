@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Image from "next/image"
-import PlanPicker from "@/components/PlanPicker"
-import FreeTrialBanner from "@/components/FreeTrialBanner"
+import PricingShowcase from "@/components/PricingShowcase"
 import OnboardingDrawer from "@/components/OnboardingDrawer"
 import SiteNav from "@/components/SiteNav"
 import SiteFooter from "@/components/SiteFooter"
@@ -448,89 +447,9 @@ export default function HomeClient() {
         )}
 
         {/* ── Pricing ── */}
-        <section id="pricing" className="bg-[#080A09] px-6 py-24 md:px-10">
-          <div className="mx-auto max-w-7xl">
-            <div className="text-center mb-16">
-              <p className="text-xs font-black uppercase tracking-[0.22em] mb-4" style={{ color: SIGNAL_GREEN }}>Pricing</p>
-              <h2 className="text-4xl font-light leading-tight md:text-6xl text-white">Simple, honest pricing.</h2>
-              <p className="mt-5 text-base text-white/50 font-medium">
-            {isIntroRatePeriod ? `Intro rates expire ${INTRO_RATE_CUTOFF_LABEL} — 12 months, then standard pricing.` : "Simple, honest pricing. Contact Found for help canceling anytime."}
-          </p>
-            </div>
-
-            <FreeTrialBanner className="mb-10" />
-            <div className="max-w-5xl mx-auto">
-              <PlanPicker
-                plans={[
-                  {
-                    key: "found",
-                    shortName: "Starter",
-                    headline: "Your website, ready for your review.",
-                    name: "Found Starter",
-                    price: "$29",
-                    normalPrice: "$29",
-                    bullets: [
-                      "Complete website, five pages",
-                      "Your own web address",
-                      "Professional copy, written for you",
-                      "Beautiful industry photos, built in",
-                      "Leads come straight to you",
-                      "New leads get an automatic reply from your business",
-                      "Choose which photos appear on your site",
-                    ],
-                  },
-                  {
-                    key: "found_pro",
-                    shortName: "Pro",
-                    headline: "Automatic follow-ups with every lead.",
-                    name: "Found Pro",
-                    price: "$49",
-                    normalPrice: "$49",
-                    featured: true,
-                    inherits: "Everything in Starter",
-                    bullets: [
-                      "Automatic lead follow-up",
-                      "Drip-style messages keep new leads from going cold",
-                      "See who's interested and ready to hire",
-                      "All your leads in one place",
-                      "Your entire contact list, organized",
-                      "Your crew contributes from the field",
-                      "Rewrite any page on your site, anytime",
-                      "Choose one growth tool: online ordering, booking calendar, estimates and deposits, or email marketing",
-                    ],
-                  },
-                  {
-                    key: "found_business",
-                    shortName: "Business",
-                    headline: "Run your whole business.",
-                    name: "Found Business",
-                    price: "$79",
-                    normalPrice: "$79",
-                    inherits: "Everything in Pro",
-                    bullets: [
-                      "Bookings, estimates, payments, and email marketing",
-                      "Payment setup where it matters",
-                      "Reach your full client list",
-                      "Your whole team, no extra charge",
-                      "Show clients their finished job",
-                    ],
-                  },
-                ]}
-                selectedPlan={selectedPlan as FoundPlanKey}
-                onSelect={(key) => setSelectedPlan(key)}
-                onCta={(key) => openDrawer(key, false)}
-                intro={isIntroRatePeriod}
-              />
-            </div>
-
-            <p className="text-center mt-10 text-xs text-white/30 font-medium">
-              {isIntroRatePeriod
-                ? <>Intro rates expire {INTRO_RATE_CUTOFF_LABEL} · locked for 12 months, then regular price · Contact Found for help canceling anytime. <a href="/plans" className="underline" style={{ color: SIGNAL_GREEN }}>Compare all plans</a></>
-                : <a href="/plans" className="underline" style={{ color: SIGNAL_GREEN }}>Compare all plans →</a>
-              }
-            </p>
-          </div>
-        </section>
+        <div id="pricing">
+          <PricingShowcase onStart={(key) => openDrawer(key, false)} compareHref="/plans" compareLabel="Compare all plans" />
+        </div>
 
         {/* ── FAQ ── */}
         <section className="bg-[#0B0E0C] px-6 py-24 md:px-10">

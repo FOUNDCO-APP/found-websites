@@ -2,14 +2,13 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import SiteNav from "@/components/SiteNav"
 import SiteFooter from "@/components/SiteFooter"
-import MarketingPlanCard from "@/components/MarketingPlanCard"
-import FreeTrialBanner from "@/components/FreeTrialBanner"
+import PricingShowcase from "@/components/PricingShowcase"
 import { isIntroRatePeriod, INTRO_RATE_CUTOFF_LABEL } from "@/lib/introRate"
 import { FOUND_PLAN_OPTIONS } from "@/lib/foundPlans"
 
 export const metadata: Metadata = {
   title: "Compare Plans | Found",
-  description: "Compare Found Starter, Found Pro, and Found Business. Every plan includes a professional website, your own web address, and leads coming straight to you. Choose the level that fits your business.",
+  description: "Compare Found Starter, Found Pro, and Found Business. Every plan includes a professional website, a web address that works right away (or use your own, like yourbusiness.com), and leads coming straight to you. Choose the level that fits your business.",
   openGraph: {
     title: "Compare Found Plans",
     description: "Found Starter, Found Pro, Found Business. Side-by-side feature and price comparison.",
@@ -30,7 +29,7 @@ const PLAN_HREFS = {
 
 const ROWS: { label: string; values: (boolean | string)[] }[] = [
   { label: "Complete website, five pages",            values: [true, true, true] },
-  { label: "Your own web address",                    values: [true, true, true] },
+  { label: "Use your own web address, like yourbusiness.com", values: [true, true, true] },
   { label: "Professional copy, written for you",      values: [true, true, true] },
   { label: "Beautiful industry photos, built in",     values: [true, true, true] },
   { label: "Leads come straight to you",              values: [true, true, true] },
@@ -75,43 +74,12 @@ export default function PlansPage() {
 
       <SiteNav />
 
-      {/* Header */}
-      <section className="px-6 pt-36 pb-16 md:px-10 text-center max-w-3xl mx-auto">
-        <p className="text-xs font-black uppercase tracking-[0.22em] mb-4" style={{ color: SIGNAL_GREEN }}>
-          Plans
-        </p>
-        <h1 className="text-4xl font-normal leading-tight md:text-6xl text-white mb-5">
-          The right plan for where you are.
-        </h1>
-        <p className="text-base text-white/50 font-medium">
-          {IS_INTRO_RATE_PERIOD ? `Intro rates expire ${INTRO_RATE_CUTOFF_LABEL}. Intro rate for 12 months, then standard pricing.` : "Simple, honest pricing. Contact Found for help canceling anytime."}
-        </p>
-      </section>
-
-      <div className="px-6 pb-6 md:px-10">
-        <FreeTrialBanner />
-      </div>
-
-      {/* Plan cards */}
-      <div className="px-6 pb-8 md:px-10 max-w-5xl mx-auto grid md:grid-cols-3 gap-4">
-        {PLANS.map((plan) => (
-          <MarketingPlanCard
-            key={plan.key}
-            planKey={plan.key}
-            name={plan.name}
-            headline={plan.headline}
-            price={`$${plan.displayPrice}`}
-            normalPrice={`$${plan.normalPrice}`}
-            featured={plan.featured}
-            intro={IS_INTRO_RATE_PERIOD}
-            href={`/?start=1&plan=${plan.key}`}
-            ctaLabel="Start free"
-          />
-        ))}
+      <div className="pt-16">
+        <PricingShowcase headingLevel="h1" startHrefBase="/?start=1&plan=" compareHref="#compare" />
       </div>
 
       {/* Comparison table */}
-      <div className="px-6 pb-24 md:px-10 max-w-5xl mx-auto overflow-x-auto">
+      <div id="compare" className="scroll-mt-24 px-6 pb-24 md:px-10 max-w-5xl mx-auto overflow-x-auto">
         <table className="w-full text-sm border-collapse">
           <thead>
             <tr>
