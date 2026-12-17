@@ -1,3 +1,9 @@
+## Approved Found web wordmark
+
+The website and web dashboard use the custom A3 lettering with a slightly closer F–O gap. The Stacked F stays paired with the rounded OUND and matched stroke weight. The standalone vectors are [for dark backgrounds](public/brand/found-wordmark-on-dark.svg) and [for light backgrounds](public/brand/found-wordmark-on-light.svg). The light-background version uses dark lettering and a deeper green for contrast.
+
+The website's shared wordmark also appears on web screens inside the iPhone app. The native app icon and launch artwork use their own assets. Existing email images are retained for messages already sent.
+
 ## [2026-12-12] Page names come from one list (naming rule)
 
 

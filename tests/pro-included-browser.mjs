@@ -56,8 +56,8 @@ const homeScript = `${script};window.renderBrandFixture=()=>root.render(window.f
 };if(new URLSearchParams(location.search).has('home')||location.protocol==='file:')window.renderHomeFixture();if(location.protocol==='file:'){document.title='Found dashboard design preview';const notice=document.createElement('p');notice.textContent='Design preview - test data only. No account changes.';notice.style.cssText='margin:0;padding:12px 24px;background:#202521;color:#d2d9d4;font:13px/1.5 Arial,sans-serif';document.body.prepend(notice);}`
 const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:20px;background:#101010;color:white;font-family:Arial,sans-serif}*{box-sizing:border-box}button,input{font:inherit}dialog::backdrop{background:#000b}</style></head><body><div id="root"></div><script>${homeScript.replace(/<\/script/gi, '<\\/script')}</script></body></html>`
 const server = http.createServer((req, res) => {
-  if (req.url === '/brand/found-wordmark-black.png') {
-    res.setHeader('Content-Type', 'image/png'); res.end(fs.readFileSync(path.join(root, 'public/brand/found-wordmark-black.png'))); return
+  if (req.url === '/brand/found-wordmark-on-dark.svg') {
+    res.setHeader('Content-Type', 'image/svg+xml'); res.end(fs.readFileSync(path.join(root, 'public/brand/found-wordmark-on-dark.svg'))); return
   }
   res.setHeader('Content-Type', 'text/html'); res.end(html)
 })
@@ -72,8 +72,8 @@ let groups = 0
 try {
   const branding = await browser.newPage({ viewport: { width: 390, height: 844 } })
   await branding.goto(`http://127.0.0.1:${server.address().port}`)
-  const asset = await branding.request.get(`http://127.0.0.1:${server.address().port}/brand/found-wordmark-black.png`)
-  assert.equal(asset.headers()['content-type'], 'image/png')
+  const asset = await branding.request.get(`http://127.0.0.1:${server.address().port}/brand/found-wordmark-on-dark.svg`)
+  assert.equal(asset.headers()['content-type'], 'image/svg+xml')
   await branding.evaluate(() => window.renderBrandFixture())
   await branding.getByRole('img', { name: 'Found', exact: true }).waitFor()
   await branding.screenshot({ path: path.join(out, 'found-wordmark-preview.png') })
