@@ -16,14 +16,28 @@ import { normalizeSubmittedRequestSource, normalizeSubmittedRequestType } from "
 import { checkPublicRateLimit, publicRateLimitMessage } from "@/lib/security/rateLimit"
 import { checkLeadSpam, type SpamCheck } from "@/lib/security/spamGuard"
 import { shieldPublicForm, type FormKind } from "@/lib/security/formShield"
+import { messageLooksLikePitch } from "@/lib/security/messageCheck"
 
 // Word checks plus the shared form shield (invisible bot check and limits that hold
 // across every server). Anything suspicious is saved as held spam and sends nothing.
-async function screenSubmission(kind: FormKind, companyId: string, spamCheck: SpamCheck) {
+async function screenSubmission(
+  kind: FormKind,
+  companyId: string,
+  spamCheck: SpamCheck,
+  read?: { companyName: string; name?: string; email?: string; service?: string; message?: string },
+) {
   const shield = await shieldPublicForm(await headers(), { companyId, kind })
   if (shield.verdict === "block") return { blocked: true as const }
   const reasons = [...spamCheck.reasons, ...shield.reasons]
-  const isSpam = spamCheck.isSpam || shield.verdict === "hold"
+  let isSpam = spamCheck.isSpam || shield.verdict === "hold"
+  // Passed every other check: read the message itself for a typed sales pitch.
+  if (!isSpam && read) {
+    const pitch = await messageLooksLikePitch(read)
+    if (pitch) {
+      isSpam = true
+      reasons.push(pitch)
+    }
+  }
   return { blocked: false as const, isSpam, spamCheck: { ...spamCheck, isSpam, reasons } }
 }
 
@@ -59,7 +73,7 @@ export async function submitReservation(_: unknown, formData: FormData) {
     .is("retired_at", null)
     .single()
   if (!company) return { success: false, error: "This form is unavailable." }
-  const screened = await screenSubmission("reservation", companyId, checkLeadSpam({ name, phone, email, message: notes, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt }))
+  const screened = await screenSubmission("reservation", companyId, checkLeadSpam({ name, phone, email, message: notes, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt }), { companyName: company.name, name, email, message: notes })
   if (screened.blocked) return { success: false, error: TOO_MANY }
   const spamCheck = screened.spamCheck
 
@@ -197,7 +211,7 @@ export async function submitLead(_: unknown, formData: FormData) {
     .is("retired_at", null)
     .single()
   if (!company) return { success: false, error: "This form is unavailable." }
-  const screened = await screenSubmission("lead", companyId, checkLeadSpam({ name, phone, email, service, message, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt }))
+  const screened = await screenSubmission("lead", companyId, checkLeadSpam({ name, phone, email, service, message, companyName: company?.name, honeypot: website, loadedAt: formLoadedAt }), { companyName: company.name, name, email, service, message })
   if (screened.blocked) return { success: false, error: TOO_MANY }
   const spamCheck = screened.spamCheck
 
