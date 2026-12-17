@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import PlanPicker from "@/components/PlanPicker"
+import FreeTrialBanner from "@/components/FreeTrialBanner"
 import OnboardingDrawer from "@/components/OnboardingDrawer"
 import SiteNav from "@/components/SiteNav"
 import SiteFooter from "@/components/SiteFooter"
@@ -457,6 +458,7 @@ export default function HomeClient() {
           </p>
             </div>
 
+            <FreeTrialBanner className="mb-10" />
             <div className="max-w-5xl mx-auto">
               <PlanPicker
                 plans={[

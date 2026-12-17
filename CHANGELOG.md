@@ -2,6 +2,12 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Pricing shows the free trial loudly (approved by Shawn)
+
+- Shawn asked how to promote the "$0 for now" better than a small green line. Team: keep the real price (a "$0/month" headline reads as free forever), make "free" the loudest thing around it.
+- Built (`FreeTrialBanner.tsx`, `MarketingPlanCard.tsx`, `PlanPicker.tsx`, plans page, home pricing, industry pages): a banner above the plans "HOLIDAY LAUNCH · Try any plan free for 30 days. Sign up by Dec 31. $0 today." (from Jan 1: "Try any plan free for 14 days. $0 today. Cancel anytime."), a green "$0 today · 30 days free" pill under each price, and buttons "Start free" / "Start free with Pro".
+- Checked in a phone-size and desktop browser. Not viewed on an iPhone.
+
 ## December 16 — Submission canceled; Apple payments setup; free trial for new signups (approved by Shawn)
 
 - Shawn canceled the FoundCo 1.0 review: it had no Apple in-app payments, and he wants both website (Stripe) and App Store (Apple) payments on launch day. My miss: Apple payments were approved in November and never built. Canceling has no penalty with Apple.

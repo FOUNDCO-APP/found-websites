@@ -3,6 +3,7 @@ import Link from "next/link"
 import SiteNav from "@/components/SiteNav"
 import SiteFooter from "@/components/SiteFooter"
 import MarketingPlanCard from "@/components/MarketingPlanCard"
+import FreeTrialBanner from "@/components/FreeTrialBanner"
 import { isIntroRatePeriod, INTRO_RATE_CUTOFF_LABEL } from "@/lib/introRate"
 import { FOUND_PLAN_OPTIONS } from "@/lib/foundPlans"
 
@@ -87,6 +88,10 @@ export default function PlansPage() {
         </p>
       </section>
 
+      <div className="px-6 pb-6 md:px-10">
+        <FreeTrialBanner />
+      </div>
+
       {/* Plan cards */}
       <div className="px-6 pb-8 md:px-10 max-w-5xl mx-auto grid md:grid-cols-3 gap-4">
         {PLANS.map((plan) => (
@@ -100,7 +105,7 @@ export default function PlansPage() {
             featured={plan.featured}
             intro={IS_INTRO_RATE_PERIOD}
             href={`/?start=1&plan=${plan.key}`}
-            ctaLabel="Get my site"
+            ctaLabel="Start free"
           />
         ))}
       </div>
