@@ -57,7 +57,7 @@ type ActivationSetupResult = {
   // start date (companies.trial_ends_at) still in the future - the activate
   // page shows "save your card" copy instead of implying an immediate charge.
   deferredUntilLabel?: string | null
-  // Standard free trial for brand-new signups (30 days through Dec 31, 2026,
+  // Standard free trial for brand-new signups (30 days through Jan 16, 2027,
   // then 14 days). Set only when no other trial or deferral applies.
   freeTrial?: { days: number; endsLabel: string } | null
 }

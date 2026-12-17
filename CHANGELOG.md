@@ -2,6 +2,20 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 17 — Apple in-app payments built (StoreKit 2); trial switch moved to Jan 17 (approved by Shawn)
+
+- Shawn: build Apple in-app payments now so nothing blocks resubmission. Same prices as the website ($29 / $49 / $79). A business is paid by card or by Apple, never both.
+- iPhone app (`mobile/`, merging starts an Xcode Cloud build): new `FoundPurchasePlugin.swift` (loads the 3 plans from Apple, buys one, Restore Purchases, opens Apple's Manage Subscription sheet, hears renewals). Registered in `CapacitorView.swift` and the Xcode project. Each purchase carries the business's id, so Apple's record says which business it was bought for.
+- In the app, Plan & Billing now has "Choose your plan" (`components/dashboard/ApplePlans.tsx`): Pro first, Apple's own prices, "30 days free, then $49.00 a month" when Apple says the owner can have the trial, Start free / Subscribe, Restore Purchases, Apple's renewal wording, Terms and Privacy links. A business billed by Apple sees "Change your plan" and "Manage or cancel subscription". A business billed by card or comped sees no buying here. The Activate strip in the app opens this screen (older app builds keep the Safari hand-off).
+- Server: `lib/server/appleIap.ts` asks Apple directly (App Store Server API, the key already in Vercel) for the subscription's real state and saves it on the business. Nothing the phone says is trusted by itself. `POST /api/apple/subscribe` (owner signed in, after a purchase or restore). `POST /api/apple/notifications` (Apple's renewal, cancel, refund, billing-problem and plan-change notices; each one makes Found re-check with Apple).
+- Database (live): `companies.billing_provider`, `apple_original_transaction_id` (one business per Apple subscription), `apple_product_id`, `apple_expires_at`, `apple_auto_renew`, `apple_environment`.
+- One Apple ID can hold one Found plan. A second business on the same Apple ID is told to use foundco.app.
+- On the website, a business billed by Apple sees "billed through your Apple ID" instead of card upgrade buttons. Delete account now says to cancel an Apple subscription in iPhone Settings (Apple doesn't let Found cancel it).
+- Website trial switch moved from Jan 1 to Jan 17 to match Apple (`src/lib/freeTrial.ts`); banners say "ends Jan 16".
+- Add-ons are still website-only and not shown in the app.
+- Swift not compiled here (Xcode Cloud compiles it). No purchase has been run. Not viewed on an iPhone.
+- Needs Shawn: (1) App Store Connect > FoundCo > App Information > App Store Server Notifications: set Production and Sandbox URL to https://foundco.app/api/apple/notifications, version 2. (2) After the build installs from TestFlight: Plan & Billing on a business with no plan, take the screenshot of Choose your plan, upload it as the review screenshot on each of the 3 subscriptions, then buy one (TestFlight purchases are free test purchases) and check the business goes live. (3) Add the 3 subscriptions to the app version and resubmit.
+
 ## December 17 — Automatic message check for sales pitches (approved by Shawn)
 
 - Shawn approved the Claude message check. New `src/lib/security/messageCheck.ts`, called from `screenSubmission` in `src/app/actions/leads.ts` (contact, estimate, job-page and reservation forms; website only, no app build).

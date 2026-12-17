@@ -140,6 +140,7 @@ export default function DeleteAccountFlow({
           <div style={{ ...card, display: "flex", flexDirection: "column", gap: 10 }}>
             <Point text="This website goes offline right away and its custom domain is disconnected." />
             <Point text="This business's Found plan is canceled. It won't be charged again." />
+            <Point text="If you pay through your Apple ID, also cancel in iPhone Settings > your name > Subscriptions. Apple doesn't let us cancel that for you." />
             <Point text={`In ${graceDays} days, its photos, videos, leads, contacts, estimates and site are erased for good.`} />
             <Point text={`Changed your mind? Restore it from Business Info within ${graceDays} days.`} />
             <Point text="Payment records are kept for taxes." />
@@ -201,6 +202,7 @@ export default function DeleteAccountFlow({
             <div style={{ ...card, display: "flex", flexDirection: "column", gap: 10 }}>
               <Point text="Every website goes offline right away and custom domains are disconnected." />
               <Point text="Every Found plan is canceled. You won't be charged again." />
+              <Point text="If you pay through your Apple ID, also cancel in iPhone Settings > your name > Subscriptions. Apple doesn't let us cancel that for you." />
               <Point text={`In ${graceDays} days, all photos, videos, leads, contacts, estimates and sites are erased for good.`} />
               <Point text={`Changed your mind? Sign back in within ${graceDays} days and tap Restore.`} />
               <Point text="Payment records are kept for taxes." />

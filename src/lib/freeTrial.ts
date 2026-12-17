@@ -1,11 +1,11 @@
 // Standard free trial for new Found signups (approved Dec 16, 2026).
-// Signups through Dec 31, 2026 (Arizona) get 30 days free (launch special);
-// from Jan 1, 2027 every new signup gets 14 days free. Card is collected at
+// Signups through Jan 16, 2027 (Arizona) get 30 days free (launch special);
+// from Jan 17, 2027 every new signup gets 14 days free. Card is collected at
 // signup and nothing is charged until the trial ends. Apple's in-app offer
-// matches: 1 month free through Dec 31, then 2 weeks free.
+// matches: 1 month free through Jan 16, then 2 weeks free from Jan 17.
 
-// Arizona has no daylight saving: midnight Jan 1 2027 MST = 07:00 UTC.
-export const LAUNCH_TRIAL_CUTOFF = new Date("2027-01-01T07:00:00.000Z")
+// Arizona has no daylight saving: midnight Jan 17 2027 MST = 07:00 UTC.
+export const LAUNCH_TRIAL_CUTOFF = new Date("2027-01-17T07:00:00.000Z")
 export const LAUNCH_TRIAL_DAYS = 30
 export const STANDARD_TRIAL_DAYS = 14
 

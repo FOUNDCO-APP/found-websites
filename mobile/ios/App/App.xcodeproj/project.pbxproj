@@ -20,6 +20,7 @@
 		C41D7151DB0C89CCAC92198D /* FoundCameraPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2204D09370D606D664E710CC /* FoundCameraPlugin.swift */; };
 		7A3E5C2B91D04F6A8B1C9E01 /* FoundPhotoGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3E5C2B91D04F6A8B1C9E02 /* FoundPhotoGrid.swift */; };
 		7A3E5C2B91D04F6A8B1C9E05 /* FoundPushPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3E5C2B91D04F6A8B1C9E06 /* FoundPushPlugin.swift */; };
+		7A3E5C2B91D04F6A8B1C9E08 /* FoundPurchasePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3E5C2B91D04F6A8B1C9E09 /* FoundPurchasePlugin.swift */; };
 		7A3E5C2B91D04F6A8B1C9E03 /* FoundPhotoViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3E5C2B91D04F6A8B1C9E04 /* FoundPhotoViewer.swift */; };
 		4CB951EF546BB94D994BBDFF /* FoundCameraViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3245E5CD624F31230631A044 /* FoundCameraViewController.swift */; };
 /* End PBXBuildFile section */
@@ -39,6 +40,7 @@
 		2204D09370D606D664E710CC /* FoundCameraPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundCameraPlugin.swift; sourceTree = "<group>"; };
 		7A3E5C2B91D04F6A8B1C9E02 /* FoundPhotoGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundPhotoGrid.swift; sourceTree = "<group>"; };
 		7A3E5C2B91D04F6A8B1C9E06 /* FoundPushPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundPushPlugin.swift; sourceTree = "<group>"; };
+		7A3E5C2B91D04F6A8B1C9E09 /* FoundPurchasePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundPurchasePlugin.swift; sourceTree = "<group>"; };
 		7A3E5C2B91D04F6A8B1C9E07 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		7A3E5C2B91D04F6A8B1C9E04 /* FoundPhotoViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundPhotoViewer.swift; sourceTree = "<group>"; };
 		3245E5CD624F31230631A044 /* FoundCameraViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundCameraViewController.swift; sourceTree = "<group>"; };
@@ -81,6 +83,7 @@
 				7A3E5C2B91D04F6A8B1C9E02 /* FoundPhotoGrid.swift */,
 				7A3E5C2B91D04F6A8B1C9E04 /* FoundPhotoViewer.swift */,
 				7A3E5C2B91D04F6A8B1C9E06 /* FoundPushPlugin.swift */,
+				7A3E5C2B91D04F6A8B1C9E09 /* FoundPurchasePlugin.swift */,
 				7A3E5C2B91D04F6A8B1C9E07 /* App.entitlements */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -183,6 +186,7 @@
 				7A3E5C2B91D04F6A8B1C9E01 /* FoundPhotoGrid.swift in Sources */,
 				7A3E5C2B91D04F6A8B1C9E03 /* FoundPhotoViewer.swift in Sources */,
 				7A3E5C2B91D04F6A8B1C9E05 /* FoundPushPlugin.swift in Sources */,
+				7A3E5C2B91D04F6A8B1C9E08 /* FoundPurchasePlugin.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

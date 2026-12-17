@@ -86,7 +86,7 @@ export default function PricingShowcase({
             style={{ color: GREEN, backgroundColor: "rgba(50,208,116,.1)", border: "1px solid rgba(50,208,116,.3)" }}
           >
             <span className="h-[7px] w-[7px] rounded-full" style={{ backgroundColor: GREEN, boxShadow: `0 0 10px ${GREEN}` }} />
-            {launch ? "Holiday launch · ends Dec 31" : "Free trial on every plan"}
+            {launch ? "Launch special · ends Jan 16" : "Free trial on every plan"}
           </span>
           <Heading className="mt-6 text-[clamp(56px,12vw,150px)] font-light leading-[0.95] tracking-[-0.04em] text-white">
             <span className="font-extrabold" style={{ color: GREEN }}>$0</span> for {days} days.

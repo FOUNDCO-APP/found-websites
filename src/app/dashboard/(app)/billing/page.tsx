@@ -12,6 +12,7 @@ import { TYPE, TEXT_OPACITY, ICON, GREEN, BLACK } from "@/lib/dashboard/typograp
 import { getEffectiveAddons, getAllAddonsRanked, ALL_ADDONS } from "@/lib/featureAccess"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isFoundNativeAppRequest } from "@/lib/nativeAppServer"
+import ApplePlans from "@/components/dashboard/ApplePlans"
 
 const PLAN_META: Record<string, { label: string; intro: number; normal: number; color: string }> = {
   found:          { label: "Found Starter",  intro: 29, normal: 29,  color: GREEN },
@@ -284,11 +285,25 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     .eq("active", true)
   const activeAddonSlugs = (addonRows ?? []).map((r: { addon_slug: string }) => r.addon_slug)
 
-  const [billingSummary, inNativeApp] = await Promise.all([
+  const [billingSummary, inNativeApp, appleRow] = await Promise.all([
     getFoundBillingSummary(company.stripe_customer_id),
     isFoundNativeAppRequest(),
+    admin.from("companies").select("billing_provider, apple_expires_at, apple_auto_renew").eq("id", company.id).maybeSingle(),
   ])
-  const displayedStatus = billingSummary ? billingSummary.stripeStatus : hasStripe ? "unavailable" : null
+  // A plan bought inside the iPhone app is billed by Apple, not Stripe.
+  const apple = appleRow.data as { billing_provider: string | null; apple_expires_at: string | null; apple_auto_renew: boolean | null } | null
+  const isApple = apple?.billing_provider === "apple"
+  const appleDate = apple?.apple_expires_at
+    ? new Date(apple.apple_expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Phoenix" })
+    : null
+  const appleLine = !isApple ? null
+    : !isActive ? "Your Apple subscription has ended."
+    : !appleDate ? "Billed through your Apple ID."
+    : apple?.apple_auto_renew === false ? `Ends ${appleDate}.`
+    : company.subscription_status === "trialing" ? `Free until ${appleDate}.` : `Renews ${appleDate}.`
+  const webSelling = !inNativeApp && !isApple
+  const displayedStatus = isApple ? company.subscription_status ?? null
+    : billingSummary ? billingSummary.stripeStatus : hasStripe ? "unavailable" : null
   const isTrialing = displayedStatus === "trialing"
   const displayedActive = displayedStatus === "active" || isTrialing
   const activeAddonSum = activeAddonSlugs.reduce((sum, slug) => {
@@ -299,6 +314,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const heroOk = !!company.is_comp || displayedActive
   const heroLine = company.is_comp
     ? "Comped by Found. No charge."
+    : isApple ? (appleLine?.includes("Apple") ? appleLine : `${appleLine} Billed through your Apple ID.`)
     : billingSummary?.nextBillingDate
       ? `${isTrialing ? "First bill" : "Next bill"} ${billingSummary.nextBillingDate}${billingSummary.card ? ` on ${billingSummary.card}` : ""}`
       : subscriptionStatusDetail(displayedStatus, billingSummary?.nextBillingDate)
@@ -420,7 +436,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {/* Unified features list - every add-on always visible (relevant ones
           first), each row showing Included / Active / Available so a
           customer never has to guess what's free vs billed vs findable. */}
-      {!inNativeApp && plan !== "found_business" && company.id && company.slug && (
+      {webSelling && plan !== "found_business" && company.id && company.slug && (
         <AddonsPanel
           companyId={company.id}
           companySlug={company.slug}
@@ -437,7 +453,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {/* Plan details stay below Account only when they add useful detail. Active
           Business accounts already have their full plan/price/status summary at
           the top, so repeating the same facts here creates noise. */}
-      {!inNativeApp && !isActive && (
+      {webSelling && !isActive && (
       <section style={{ marginBottom: 24 }}>
         <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
           Plan Details
@@ -518,7 +534,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       )}
 
       {/* Upgrade */}
-      {!inNativeApp && upgrade && company.id && (
+      {webSelling && upgrade && company.id && (
         <section style={{ marginBottom: 24 }}>
           <p style={{ margin: "0 0 8px", ...TYPE.caption, color: `rgba(255,255,255,${TEXT_OPACITY.tertiary})` }}>
             Recommendations
@@ -584,7 +600,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      {!inNativeApp && businessUpgrade && plan === "found" && company.id && (
+      {webSelling && businessUpgrade && plan === "found" && company.id && (
         <section style={{ marginBottom: 24 }}>
           <div style={{
             borderRadius: 18,
@@ -644,7 +660,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       )}
 
       {/* Smart upsell banner */}
-      {!inNativeApp && isActive && showUpsellBanner && upgrade && company.id && (
+      {webSelling && isActive && showUpsellBanner && upgrade && company.id && (
         <section style={{ marginBottom: 24 }}>
           <div style={{
             borderRadius: 18,
@@ -669,10 +685,18 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      {inNativeApp && (
+      {!inNativeApp && isApple && (
         <p style={{ margin: "0 0 18px", textAlign: "center", fontSize: 14, lineHeight: 1.5, color: "rgba(255,255,255,0.6)" }}>
-          Plans and add-ons are managed on the web at foundco.app.
+          Your plan is billed through your Apple ID. Change or cancel it in the FoundCo iPhone app.
         </p>
+      )}
+      {inNativeApp && company.id && (
+        <ApplePlans
+          companyId={company.id}
+          mode={isApple && isActive ? "apple" : company.is_comp || isActive ? "web" : "choose"}
+          currentPlan={plan}
+          renewsLabel={appleLine}
+        />
       )}
       {company.id && (
         <p style={{ margin: "8px 0 0", textAlign: "center", fontSize: 14, lineHeight: 1.5, color: "rgba(255,255,255,0.6)" }}>
