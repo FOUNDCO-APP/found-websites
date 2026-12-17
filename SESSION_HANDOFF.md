@@ -1,4 +1,10 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 17 — Old junk requests moved to Held as spam (approved by Shawn)
+
+- Reviewed every request the 4 paying clients got in the last 60 days, one by one. 109 sales pitches/junk moved to "Held as spam" (most were RC Bicycles: "reply YES" traffic pitches, site redesign offers, fake buyers/investors). Nothing deleted: each keeps its old status in `partial_answers.spam_cleanup` and can be restored with "Not spam".
+- Kept 11 that are real or could be (all RC Bicycles): trike pickup, Specialized bike sale, tubes, two e-bike rim repairs, used XL bike, flat tire, an empty message, a sock supplier, a cleaning bid, and a "Heineken e-bike purchase" (likely a scam, Ryan should decide).
+- Proposed next (not approved yet): a Claude message check that reads each new form message and holds sales pitches as spam (no alerts, no auto-reply, one-tap rescue; if the check fails the message goes through).
+
 ## December 17 — Customer replies go to the business, not Found (approved by Shawn)
 
 - Shawn got Khalid Zayed's reply to RC Bicycles' "We got your message" email in his own foundco.app inbox. Every email to a business's customers is sent from hello@foundco.app with no reply address, so a customer's Reply reached Found (Namecheap catch-all), never the owner.
