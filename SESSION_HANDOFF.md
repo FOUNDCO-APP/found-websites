@@ -1,4 +1,28 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 16 — Submission canceled; Apple payments setup; free trial for new signups (approved by Shawn)
+
+- Shawn canceled the FoundCo 1.0 review: it had no Apple in-app payments, and he wants both website (Stripe) and App Store (Apple) payments on launch day. My miss: Apple payments were approved in November and never built. Canceling has no penalty with Apple.
+- Prices: the same $29 / $49 / $79 on the website and in the app (decided earlier; don't ask again).
+- Shawn's Apple setup (all done Dec 16): Paid Apps Agreement signed (Processing until the bank clears), Novo business bank account added (Middlesex Federal Savings is Novo's partner bank, routing 211370150), W-9 Active (LLC, Disregarded Entity, EIN), Small Business Program submitted (15%), In-App Purchase key "FoundCo In-App Payments" (Key ID L9LC227Q5R).
+- Vercel: `APPLE_IAP_PRIVATE_KEY` (Shawn, secret), `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_BUNDLE_ID` (app.foundco), Production + Preview.
+- Free trial (approved): 30 days free for signups through Dec 31, 2026 (Arizona), then 14 days free from Jan 1, 2027. Card at signup, nothing charged until the trial ends. Same in the app (Apple intro offer: 1 month, then 2 weeks).
+- Built (website): `src/lib/freeTrial.ts`; activation (`activateActions.ts`) adds a Stripe trial for businesses that never had a subscription (subscription_status empty) and have no other headstart code or arranged deferral; the trial runs from the moment the card is saved. Activate screens (page and pop-up) say "30 days free", "$0 today", "Then $49/month from Jan 15. Cancel anytime before then…", button "Start my free trial". Plan cards show "30 days free · sign up by Dec 31" (after Jan 1: "14 days free"). New reminder email 3 days before the first charge (`customer.subscription.trial_will_end` → `sendTrialEndingEmailOnce`, one per trial).
+- Needs Shawn: in Stripe, add the event `customer.subscription.trial_will_end` to the Found platform webhook (my Stripe key can't read webhook settings). Upgrade Supabase to Pro ($25).
+- Next (approved, not built yet): Apple in-app purchase (StoreKit plugin in a new app build, server confirmation and Apple notifications, one shared plan per owner, Restore Purchases), then Shawn creates the 3 subscriptions in App Store Connect, then resubmit.
+- Not viewed on an iPhone. The 4 paying clients are untouched (they never go through activation).
+- Shawn's test: on a brand-new test business, open Activate: "30 days free", "$0 today" and the start date show; save a test card; in Stripe the subscription is "trialing" with the trial end 30 days out.
+
+## December 16 — FoundCo 1.0 submitted to Apple for review
+
+- Shawn submitted FoundCo 1.0 (build 127) in App Store Connect at 4:13 PM Arizona. Apple says up to 48 hours; it releases automatically in the US once approved. Free, United States only.
+- Builds 100–126 could not be picked for the App Store: Xcode Cloud's "Archive - iOS" step was set to "TestFlight (Internal Testing Only)". Shawn changed Distribution Preparation to "App Store Connect" (workflow Default) and started build 127 by hand. Every build from now on can be submitted. The TestFlight Internal Testing post-action stays, so builds still reach his iPhone.
+- Store page as submitted (also in `docs/app-store-submission.md`): subtitle "Your website, from your phone" (the old one was over 30 characters), new keywords, description now lists all the industry groups, category Business / Productivity, content rights Yes, privacy URL foundco.app/privacy.
+- Age rating 18+: the questionnaire (all No/None) gave 4+, but our Terms require owners to be 18+, and Apple asks the rating to match.
+- Privacy label: 13 data types (added Emails or Text Messages), none used for tracking; Crash and Performance data not linked to the user. A "Hands" box got ticked by mistake and was removed.
+- 6 screenshots (1320 × 2868) in the "iPhone with Dynamic Island (large display)" slot. Maria's estimate retaken after the solid Total background (PR #125) and after removing the MacBook photo from her job.
+- Until Apple approves: don't send test requests on demo-audio.foundco.app, change the reviewer password, or delete Maria's job/estimate.
+- Shawn's next step: watch for Apple's email. If they reply with questions or a rejection, send it to me.
+
 ## December 16 — Estimate running total like Mambo; Home greeting time fixed
 
 - Shawn (taking App Store screenshots): "Work · 6" on an estimate looked wrong, and he wanted a running total above the button on every estimate page, like Mambo Studio's booking flow ("Total ... $295" above "Book it").

@@ -193,3 +193,70 @@ export async function sendActivationReminderEmailOnce(admin: AdminClient, compan
 
   return { sent: true }
 }
+
+// Free-trial reminder: Stripe fires customer.subscription.trial_will_end
+// 3 days before the first charge. One email per company per trial.
+export function buildTrialEndingEmail(company: { id: string; name: string; slug: string }, chargeLabel: string, dateLabel: string) {
+  const businessName = displayBusinessName(company.name)
+  const billingUrl = `https://my.${ROOT_DOMAIN}/billing`
+  const siteUrl = `https://${company.slug}.${ROOT_DOMAIN}`
+  const body = `Your free trial ends ${dateLabel}. Your card will be charged ${chargeLabel} then, and ${businessName} stays live with nothing for you to do. Want to change plans or cancel? You can do it anytime before then from Plan & Billing.`
+  return {
+    subject: `Your Found free trial ends ${dateLabel}`,
+    html: shell({
+      eyebrow: "Free trial",
+      title: "3 days left in your free trial.",
+      body,
+      primary: { label: "Plan & Billing", href: billingUrl },
+      secondary: { label: "View your site", href: siteUrl },
+      footer: `${company.slug}.${ROOT_DOMAIN}`,
+    }),
+    text: `3 days left in your free trial.\n\n${body}\n\nPlan & Billing:\n${billingUrl}\n\nView your site:\n${siteUrl}\n\n- The Found Team`,
+  }
+}
+
+export async function sendTrialEndingEmailOnce(admin: AdminClient, subscription: {
+  customer: string | { id: string } | null
+  trial_end: number | null
+  metadata?: Record<string, string> | null
+  items?: { data: Array<{ price?: { unit_amount?: number | null; currency?: string | null } | null; quantity?: number | null }> }
+}) {
+  if (!process.env.RESEND_API_KEY) return { sent: false, reason: "missing_resend" }
+  if (!subscription.trial_end) return { sent: false, reason: "no_trial" }
+  const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id
+  const companyId = subscription.metadata?.company_id
+  let query = admin.from("companies").select("id, name, slug, email").is("retired_at", null)
+  query = companyId ? query.eq("id", companyId) : query.eq("stripe_customer_id", customerId ?? "")
+  const { data: company, error } = await query.maybeSingle()
+  if (error || !company?.email) return { sent: false, reason: error?.message ?? "missing_company_email" }
+
+  const since = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString()
+  const { data: prior } = await admin.from("email_log").select("id")
+    .eq("company_id", company.id).eq("email_type", "trial_ending").eq("success", true)
+    .gte("created_at", since).limit(1)
+  if (prior && prior.length > 0) return { sent: false, reason: "already_sent" }
+
+  const cents = (subscription.items?.data ?? []).reduce((sum, item) =>
+    sum + (item.price?.unit_amount ?? 0) * (item.quantity ?? 1), 0)
+  const currency = subscription.items?.data?.[0]?.price?.currency ?? "usd"
+  const chargeLabel = cents > 0
+    ? `${new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase(), maximumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100)}/month`
+    : "your monthly plan price"
+  const dateLabel = new Date(subscription.trial_end * 1000).toLocaleDateString("en-US", {
+    month: "long", day: "numeric", timeZone: "America/Phoenix",
+  })
+
+  const email = buildTrialEndingEmail(company, chargeLabel, dateLabel)
+  await sendTrackedEmail({
+    to: company.email,
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
+    companyId: company.id,
+    recipientType: "client_owner",
+    emailType: "trial_ending",
+    source: "activationEmails/sendTrialEndingEmailOnce",
+    admin,
+  })
+  return { sent: true }
+}

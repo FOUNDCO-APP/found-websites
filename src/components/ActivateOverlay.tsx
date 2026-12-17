@@ -9,7 +9,7 @@ import NativeWebCheckoutSheet from "@/components/NativeWebCheckoutSheet"
 import { isFoundNativeApp } from "@/lib/nativeApp"
 import FoundPlanSelector from "@/components/FoundPlanSelector"
 import { captureFoundFunnelEvent } from "@/lib/foundFunnelTracking"
-import { activationPriceDisplay, formatCurrency } from "@/lib/pricingDisplay"
+import { activationPriceDisplay, formatCurrency, freeTrialDisplay } from "@/lib/pricingDisplay"
 import {
   defaultActivationPlan,
   normalizeFoundPlan,
@@ -44,6 +44,7 @@ type ActivationSetupResult = {
   plan: string | null
   price: ActivationPriceSummary | null
   promoError?: string
+  freeTrial?: { days: number; endsLabel: string } | null
 }
 
 function planMonthlyValue(plan: string | null | undefined) {
@@ -100,6 +101,7 @@ function CardForm({
   addonPrice,
   returnTo = "site",
   onSetupUpdated,
+  freeTrial,
 }: {
   slug: string
   companyName: string
@@ -110,6 +112,7 @@ function CardForm({
   addonPrice?: number | null
   returnTo?: "site" | "dashboard"
   onSetupUpdated: (result: ActivationSetupResult) => void
+  freeTrial?: { days: number; endsLabel: string } | null
 }) {
   const stripe = useStripe()
   const elements = useElements()
@@ -121,7 +124,8 @@ function CardForm({
   const [expressCheckoutReady, setExpressCheckoutReady] = useState(false)
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "foundco.app"
   const hasAddon = !!addonLabel && typeof addonPrice === "number"
-  const pricing = activationPriceDisplay(plan, priceSummary)
+  const basePricing = activationPriceDisplay(plan, priceSummary)
+  const pricing = freeTrial && basePricing.headline ? freeTrialDisplay(basePricing, freeTrial) : basePricing
   const hasPromo = !!priceSummary?.promo
 
   async function handlePromoApply(e: React.FormEvent) {
@@ -295,7 +299,7 @@ function CardForm({
             boxShadow: "0 14px 34px rgba(0,0,0,0.36)",
           }}
         >
-          {loading ? "One moment..." : hasAddon ? `Activate ${addonLabel}` : "Activate my site"}
+          {loading ? "One moment..." : hasAddon ? `Activate ${addonLabel}` : freeTrial ? "Start my free trial" : "Activate my site"}
         </button>
         <p style={{ textAlign: "center", fontSize: 11, color: "rgba(255,255,255,0.22)", margin: 0 }}>
           {companyName} - Powered by Found
@@ -335,6 +339,7 @@ function ActivateOverlayWeb({
   const [cinPhase, setCinPhase] = useState<CinPhase>(skipIntro ? "done" : "text")
   const [clientSecret, setClientSecret] = useState<string | null>(null)
   const [priceSummary, setPriceSummary] = useState<ActivationPriceSummary | null>(null)
+  const [freeTrial, setFreeTrial] = useState<{ days: number; endsLabel: string } | null>(null)
   const [companyName, setCompanyName] = useState(initialName)
   const [plan, setPlan] = useState<string | null>(targetPlan ?? null)
   const [selectedPlan, setSelectedPlan] = useState<FoundPlanKey>(defaultActivationPlan(targetPlan))
@@ -362,6 +367,7 @@ function ActivateOverlayWeb({
       setPlan(fallbackPlan)
     }
     setPriceSummary(result.price)
+    setFreeTrial(result.freeTrial ?? null)
   }
 
   async function preparePayment(nextPlan: FoundPlanKey = selectedPlan) {
@@ -504,7 +510,7 @@ function ActivateOverlayWeb({
               ) : clientSecret ? (
                 <div style={{ maxWidth: 448, margin: "0 auto", padding: "8px 0 8px" }}>
                   <Elements key={clientSecret} stripe={stripePromise} options={{ clientSecret, appearance: stripeAppearance }}>
-                    <CardForm slug={slug} companyName={companyName} plan={plan} priceSummary={priceSummary} targetAddonSlug={targetAddonSlug} addonLabel={targetAddonLabel} addonPrice={targetAddonPrice} returnTo={returnTo} onSetupUpdated={applySetupResult} />
+                    <CardForm slug={slug} companyName={companyName} plan={plan} priceSummary={priceSummary} targetAddonSlug={targetAddonSlug} addonLabel={targetAddonLabel} addonPrice={targetAddonPrice} returnTo={returnTo} onSetupUpdated={applySetupResult} freeTrial={freeTrial} />
                   </Elements>
                 </div>
               ) : (
