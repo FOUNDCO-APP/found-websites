@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   if (!result.ok) {
     console.error("[apple notifications]", notice?.notificationType, result.reason)
     // Ask Apple to send it again only when the failure is on Found's side.
-    if (result.reason === "save_failed" || result.reason === "not_configured") {
+    if (result.reason === "save_failed" || result.reason === "not_configured" || result.reason === "apple_unavailable") {
       return NextResponse.json({ ok: false }, { status: 503 })
     }
   }

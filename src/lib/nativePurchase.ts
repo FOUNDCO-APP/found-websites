@@ -67,8 +67,8 @@ export async function confirmApplePurchase(purchase: { jws?: string; transaction
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jws: purchase.jws, transactionId: purchase.transactionId }),
     })
-    const data = await response.json().catch(() => ({})) as { ok?: boolean; error?: string }
-    if (response.ok && data.ok) return { ok: true }
+    const data = await response.json().catch(() => ({})) as { ok?: boolean; active?: boolean; error?: string }
+    if (response.ok && data.ok && data.active === true) return { ok: true }
     return { ok: false, error: data.error || "We couldn't turn your plan on. Tap Restore Purchases to try again." }
   } catch {
     return { ok: false, error: "No connection. Tap Restore Purchases when you're back online." }

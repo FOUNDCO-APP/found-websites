@@ -12,6 +12,7 @@ import { captureFoundActivationCompleted } from "@/lib/foundFunnelServer"
 // A business is paid by card (Stripe) or by Apple, never both.
 // Server settings (Vercel): APPLE_IAP_PRIVATE_KEY (.p8), APPLE_IAP_KEY_ID,
 // APPLE_IAP_ISSUER_ID, APPLE_IAP_BUNDLE_ID (defaults to app.foundco).
+// APPLE_IAP_SANDBOX_COMPANY_IDS: comma-separated UUIDs of approved test businesses.
 
 const BUNDLE_ID = process.env.APPLE_IAP_BUNDLE_ID || "app.foundco"
 const HOSTS = {
@@ -80,7 +81,7 @@ type AppleStatusResponse = {
   data?: { lastTransactions?: { originalTransactionId?: string; status?: number; signedTransactionInfo?: string; signedRenewalInfo?: string }[] }[]
 }
 
-async function fetchStatuses(transactionId: string, environment: AppleEnvironment): Promise<AppleStatusResponse | null> {
+async function fetchStatuses(transactionId: string, environment: AppleEnvironment): Promise<AppleStatusResponse | "unavailable" | null> {
   const token = apiToken()
   if (!token) return null
   try {
@@ -91,18 +92,18 @@ async function fetchStatuses(transactionId: string, environment: AppleEnvironmen
     })
     if (!response.ok) {
       if (response.status !== 404) console.error("[appleIap] status lookup failed", environment, response.status)
-      return null
+      return response.status === 404 || response.status === 400 ? null : "unavailable"
     }
     return await response.json() as AppleStatusResponse
   } catch (err) {
     console.error("[appleIap] status lookup error", environment, err)
-    return null
+    return "unavailable"
   }
 }
 
 export type AppleSyncResult =
   | { ok: true; active: boolean; plan: string | null; companyId: string }
-  | { ok: false; reason: "not_configured" | "not_found" | "wrong_app" | "no_business" | "other_business" | "has_card_plan" | "save_failed" }
+  | { ok: false; reason: "not_configured" | "not_found" | "wrong_app" | "no_business" | "other_business" | "has_card_plan" | "save_failed" | "sandbox_business" | "environment_conflict" | "apple_unavailable" }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
@@ -124,7 +125,9 @@ export async function syncAppleSubscription(
   let statuses: AppleStatusResponse | null = null
   let environment: AppleEnvironment = order[0]
   for (const env of order) {
-    statuses = await fetchStatuses(transactionId, env)
+    const result = await fetchStatuses(transactionId, env)
+    if (result === "unavailable") return { ok: false, reason: "apple_unavailable" }
+    statuses = result
     if (statuses) { environment = env; break }
   }
   if (!statuses) return { ok: false, reason: "not_found" }
@@ -150,13 +153,18 @@ export async function syncAppleSubscription(
   const boughtFor = typeof tx.appAccountToken === "string" ? tx.appAccountToken.toLowerCase() : null
 
   const admin = createAdminClient()
-  const fields = "id, slug, plan, subscription_status, billing_provider, is_comp, apple_original_transaction_id, retired_at"
-  type Row = { id: string; slug: string | null; plan: string | null; subscription_status: string | null; billing_provider: string | null; is_comp: boolean | null; apple_original_transaction_id: string | null; retired_at: string | null }
+  const fields = "id, slug, plan, subscription_status, billing_provider, is_comp, is_test, apple_environment, apple_original_transaction_id, retired_at"
+  type Row = { id: string; slug: string | null; plan: string | null; subscription_status: string | null; billing_provider: string | null; is_comp: boolean | null; is_test: boolean | null; apple_environment: string | null; apple_original_transaction_id: string | null; retired_at: string | null }
 
   const { data: owner } = await admin.from("companies").select(fields).eq("apple_original_transaction_id", originalId).maybeSingle()
   let company = owner as Row | null
 
+  if (company?.apple_environment && company.apple_environment !== environment) {
+    return { ok: false, reason: "environment_conflict" }
+  }
+
   if (company && options.companyId && company.id !== options.companyId) {
+    if (environment === "Sandbox") return { ok: false, reason: "other_business" }
     // The same Apple ID bought again, this time for another business. Allowed
     // only when the earlier business's plan has ended.
     const earlierLive = ["active", "trialing", "past_due"].includes(String(company.subscription_status ?? ""))
@@ -177,6 +185,18 @@ export async function syncAppleSubscription(
     const hasOtherPlan = company.billing_provider !== "apple"
       && (company.is_comp || ["active", "trialing", "past_due"].includes(String(company.subscription_status ?? "")))
     if (hasOtherPlan) return { ok: false, reason: "has_card_plan" }
+  }
+
+  if (company.retired_at) return { ok: false, reason: "no_business" }
+  if (company.apple_environment && company.apple_environment !== environment) {
+    return { ok: false, reason: "environment_conflict" }
+  }
+  if (environment === "Sandbox") {
+    const allowed = (process.env.APPLE_IAP_SANDBOX_COMPANY_IDS ?? "")
+      .split(",").map(id => id.trim().toLowerCase())
+    if (company.is_test !== true || company.is_comp || !allowed.includes(company.id.toLowerCase())) {
+      return { ok: false, reason: "sandbox_business" }
+    }
   }
 
   const live = (latest.status === 1 || latest.status === 4) && !tx.revocationDate
@@ -203,13 +223,24 @@ export async function syncAppleSubscription(
     update.subscription_status = latest.status === 3 ? "past_due" : "canceled"
   }
 
-  const { error } = await admin.from("companies").update(update).eq("id", company.id)
-  if (error) {
-    console.error("[appleIap] save failed", error.message)
+  let write = admin.from("companies").update(update).eq("id", company.id)
+  write = company.apple_environment
+    ? write.eq("apple_environment", company.apple_environment)
+    : write.is("apple_environment", null)
+  write = company.billing_provider
+    ? write.eq("billing_provider", company.billing_provider)
+    : write.is("billing_provider", null)
+  write = company.subscription_status
+    ? write.eq("subscription_status", company.subscription_status)
+    : write.is("subscription_status", null)
+  if (environment === "Sandbox") write = write.eq("is_test", true)
+  const { data: saved, error } = await write.select("id").maybeSingle()
+  if (error || !saved) {
+    console.error("[appleIap] save failed", error?.message ?? "Business state changed")
     return { ok: false, reason: "save_failed" }
   }
 
-  if (live && !wasActive) {
+  if (environment === "Production" && live && !wasActive) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await sendSiteLiveEmailOnce(admin as any, company.id).catch(err => console.error("[appleIap] site-live email failed", err))
     await captureFoundActivationCompleted({
