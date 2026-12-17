@@ -34,7 +34,7 @@ Demo business: "Audio Pro" at demo-audio.foundco.app. It is a separate test busi
 >
 > Account deletion: gear on Home > Account > "Delete my whole account" (or Business Info > Delete this business). Please don't complete deletion on the demo account.
 >
-> The app does not sell anything. Plans and add-ons are bought and managed on our website, foundco.app; in the app, Plan & Billing only shows the current plan, card and receipts. This app is offered on the United States storefront only.
+> In-app purchase: Found plans (Found Starter, Found Pro, Found Business; monthly auto-renewing subscriptions in the group "Found Plans") are sold in the app. The demo business "Audio Pro" already has a plan, so to see the purchase screen: tap the gear on Home > Account > Your businesses > "Audio Pro Plan Test" (a second demo business with no plan), then More > Plan & Billing > Choose your plan. Restore Purchases and the Terms and Privacy links are on the same screen. Business owners who signed up on our website (foundco.app) keep paying there; the app shows their plan without a purchase button. Customer payments for real-world work (estimates, deposits) are not digital goods and use Stripe. This app is offered on the United States storefront only.
 
 ## 3. Store page
 
@@ -46,7 +46,7 @@ Demo business: "Audio Pro" at demo-audio.foundco.app. It is a separate test busi
 - Support URL: https://foundco.app/support
 - Marketing URL: https://foundco.app
 - Copyright: 2026 Found Co Apps LLC
-- Price: Free (plans bought on the web)
+- Price: Free, with in-app subscriptions ($29 / $49 / $79 a month; also sold on foundco.app)
 - Availability: United States only for this version
 
 ### Promotional text (170 max)

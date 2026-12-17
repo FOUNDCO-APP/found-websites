@@ -29,6 +29,7 @@ final class FoundBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(FoundCameraPlugin())
         bridge?.registerPluginInstance(photoGrid)
         bridge?.registerPluginInstance(FoundPushPlugin())
+        bridge?.registerPluginInstance(FoundPurchasePlugin())
     }
 
 

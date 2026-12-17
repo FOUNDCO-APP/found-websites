@@ -7,6 +7,7 @@ import { Elements, ExpressCheckoutElement, PaymentElement, useStripe, useElement
 import { createActivationSetup } from "@/app/activate/activateActions"
 import NativeWebCheckoutSheet from "@/components/NativeWebCheckoutSheet"
 import { isFoundNativeApp } from "@/lib/nativeApp"
+import { applePurchaseAvailable } from "@/lib/nativePurchase"
 import FoundPlanSelector from "@/components/FoundPlanSelector"
 import { captureFoundFunnelEvent } from "@/lib/foundFunnelTracking"
 import { activationPriceDisplay, formatCurrency, freeTrialDisplay } from "@/lib/pricingDisplay"
@@ -546,6 +547,8 @@ const WEB_APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://foundco.app"
 // In the FoundCo phone app, plans are paid on the website (Safari), never in the app.
 export default function ActivateOverlay(props: React.ComponentProps<typeof ActivateOverlayWeb>) {
   if (isFoundNativeApp()) {
+    // App builds with Apple in-app purchase: plans are chosen on Plan & Billing.
+    if (!props.targetAddonSlug && applePurchaseAvailable()) return <GoToApplePlans onClose={props.onClose} />
     const url = props.targetAddonSlug
       ? "https://my.foundco.app/billing"
       : `${WEB_APP_URL}/activate?slug=${encodeURIComponent(props.slug)}`
@@ -558,4 +561,16 @@ export default function ActivateOverlay(props: React.ComponentProps<typeof Activ
     )
   }
   return <ActivateOverlayWeb {...props} />
+}
+
+function GoToApplePlans({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    if (window.location.pathname.replace(/\/$/, "").endsWith("/billing")) {
+      document.getElementById("plans")?.scrollIntoView({ behavior: "smooth", block: "start" })
+      onClose()
+    } else {
+      window.location.assign("/billing#plans")
+    }
+  }, [onClose])
+  return null
 }
