@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import type { FoundPlanKey } from "@/lib/foundPlans"
+import { isLaunchTrialPeriod, LAUNCH_TRIAL_DAYS, STANDARD_TRIAL_DAYS } from "@/lib/freeTrial"
 
 const FOUND_BLACK = "#080A09"
 const SIGNAL_GREEN = "#32D074"
@@ -116,6 +117,11 @@ export default function MarketingPlanCard({
             </span>
           )}
         </div>
+        <p className="mt-2 text-xs font-bold" style={{ color: SIGNAL_GREEN }}>
+          {isLaunchTrialPeriod()
+            ? `${LAUNCH_TRIAL_DAYS} days free · sign up by Dec 31`
+            : `${STANDARD_TRIAL_DAYS} days free, then cancel anytime`}
+        </p>
       </div>
 
       {inherits && (

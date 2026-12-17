@@ -77,3 +77,16 @@ export function activationPriceDisplay(plan: string | null | undefined, summary:
   }
   return { label: baseLabel, headline: monthly, detail: terms }
 }
+
+// Free-trial wording for the activation screen: "$0 today", then exactly
+// what starts and when, so nobody is surprised by the first charge.
+export function freeTrialDisplay(
+  pricing: { headline: string | null },
+  freeTrial: { days: number; endsLabel: string },
+) {
+  return {
+    label: `${freeTrial.days} days free`,
+    headline: "$0 today",
+    detail: `Then ${pricing.headline ?? "your plan"} from ${freeTrial.endsLabel}. Cancel anytime before then and you won't be charged.`,
+  }
+}

@@ -5,6 +5,7 @@ import { createClient as createAdminClient } from "@supabase/supabase-js"
 import { sendSiteLiveEmailOnce } from "@/lib/activationEmails"
 import { captureFoundActivationCompleted } from "@/lib/foundFunnelServer"
 import { INTRO_RATE_CUTOFF } from "@/lib/introRate"
+import { freeTrialDaysAt, isEligibleForFreeTrial } from "@/lib/freeTrial"
 import { assertActivationLease, claimActivation, finishActivation, releaseActivation,
   resolveActivationSubscription, type ActivationClaim } from "@/lib/stripe/activationGuard"
 
@@ -56,6 +57,9 @@ type ActivationSetupResult = {
   // start date (companies.trial_ends_at) still in the future - the activate
   // page shows "save your card" copy instead of implying an immediate charge.
   deferredUntilLabel?: string | null
+  // Standard free trial for brand-new signups (30 days through Dec 31, 2026,
+  // then 14 days). Set only when no other trial or deferral applies.
+  freeTrial?: { days: number; endsLabel: string } | null
 }
 
 function deferredUntilLabelFor(trialEndsAt: string | null | undefined): string | null {
@@ -64,6 +68,8 @@ function deferredUntilLabelFor(trialEndsAt: string | null | undefined): string |
   if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) return null
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
 }
+
+const FREE_TRIAL_CODE = "FREE_TRIAL"
 
 function normalizePromoCode(code?: string | null) {
   return code?.trim().toUpperCase() || ""
@@ -250,6 +256,12 @@ export async function createActivationSetup(slug: string, targetPlan?: string | 
     const headstartPromo = headstartPromoFor(normalizedPromoCode)
     const headstartDays = price?.promo?.headstartDays ?? null
     const headstartTrialEnd = headstartPromo ? trialEndIsoForHeadstart(headstartPromo) : null
+    const freeTrialDays = !headstartPromo && !deferredUntilLabel && isEligibleForFreeTrial(currentStatus)
+      ? freeTrialDaysAt() : null
+    const freeTrialEnd = freeTrialDays ? new Date(Date.now() + freeTrialDays * 24 * 60 * 60 * 1000).toISOString() : null
+    const freeTrial = freeTrialDays && freeTrialEnd
+      ? { days: freeTrialDays, endsLabel: deferredUntilLabelFor(freeTrialEnd) ?? "" } : null
+    const expectedHeadstartCode = headstartPromo ? normalizedPromoCode : freeTrialDays ? FREE_TRIAL_CODE : ""
 
     // Reuse a pre-created setup intent only if Stripe metadata still matches this exact base plan and promo state.
     if (company.pending_setup_intent_secret && !targetAddonSlug && (!targetPlan || company.plan === requestedPlan) && !promoError) {
@@ -260,7 +272,8 @@ export async function createActivationSetup(slug: string, targetPlan?: string | 
       const matchesIntroPrice = existingIntent?.metadata?.intro_rate === String(useIntroPrice)
       const matchesPrice = existingIntent?.metadata?.price_id === priceId
       const matchesPromo = (existingIntent?.metadata?.promotion_code_id ?? "") === promotionCodeId
-      const matchesHeadstart = (existingIntent?.metadata?.headstart_code ?? "") === (headstartPromo ? normalizedPromoCode : "")
+      const matchesHeadstart = (existingIntent?.metadata?.headstart_code ?? "") === expectedHeadstartCode &&
+        (!freeTrialDays || existingIntent?.metadata?.headstart_days === String(freeTrialDays))
       const hasNoAddon = !existingIntent?.metadata?.addon_slug
       // A SetupIntent's payment_method_types is locked in at creation and
       // can't be changed afterward - a company with an older cached intent
@@ -269,7 +282,7 @@ export async function createActivationSetup(slug: string, targetPlan?: string | 
       // keep showing up forever regardless of what the code now creates.
       const matchesPaymentMethods = JSON.stringify(existingIntent?.payment_method_types ?? []) === JSON.stringify(["card"])
       if (existingIntent?.status === "requires_payment_method" && matchesCompany && matchesPlan && matchesIntroPrice && matchesPrice && matchesPromo && matchesHeadstart && hasNoAddon && matchesPaymentMethods) {
-        return { clientSecret: company.pending_setup_intent_secret, companyName: company.name, plan: requestedPlan, price, promoError, deferredUntilLabel }
+        return { clientSecret: company.pending_setup_intent_secret, companyName: company.name, plan: requestedPlan, price, promoError, deferredUntilLabel, freeTrial }
       }
     }
 
@@ -296,6 +309,10 @@ export async function createActivationSetup(slug: string, targetPlan?: string | 
       headstart_code: normalizedPromoCode,
       headstart_days: headstartPromo?.kind === "month" ? "month" : String(headstartDays),
       headstart_trial_end: headstartTrialEnd ?? "",
+    } : freeTrialDays ? {
+      headstart_code: FREE_TRIAL_CODE,
+      headstart_days: String(freeTrialDays),
+      headstart_trial_end: freeTrialEnd ?? "",
     } : {
       headstart_code: "",
       headstart_days: "",
@@ -347,6 +364,7 @@ export async function createActivationSetup(slug: string, targetPlan?: string | 
       price,
       promoError,
       deferredUntilLabel: headstartTrialEnd ? deferredUntilLabelFor(headstartTrialEnd) : deferredUntilLabel,
+      freeTrial,
     }
   } catch (err) {
     console.error("[Activate] createActivationSetup failed:", err)
@@ -443,7 +461,14 @@ export async function confirmActivation(slug: string, setupIntentId: string): Pr
     // Passing trial_end also anchors every future renewal to this same date,
     // which is how a requested billing day of month (e.g. "the 25th") is
     // actually delivered - one mechanism covers both asks.
-    const metadataTrialEnd = setupIntent.metadata?.headstart_trial_end || null
+    // The free trial runs from the moment the card is saved, not from when the
+    // setup screen first opened, so recompute its end here.
+    const isFreeTrial = setupIntent.metadata?.headstart_code === FREE_TRIAL_CODE
+    const freeTrialDaysFromIntent = isFreeTrial ? Number(setupIntent.metadata?.headstart_days) : NaN
+    const metadataTrialEnd = isFreeTrial
+      ? (Number.isFinite(freeTrialDaysFromIntent) && freeTrialDaysFromIntent > 0
+          ? new Date(Date.now() + freeTrialDaysFromIntent * 24 * 60 * 60 * 1000).toISOString() : null)
+      : (setupIntent.metadata?.headstart_trial_end || null)
     const trialEndsAt = metadataTrialEnd || (company.trial_ends_at as string | null)
     const trialEndsAtMs = trialEndsAt ? new Date(trialEndsAt).getTime() : NaN
     const hasFutureDeferral = !Number.isNaN(trialEndsAtMs) && trialEndsAtMs > Date.now() + 5 * 60 * 1000
@@ -532,7 +557,13 @@ export async function confirmActivation(slug: string, setupIntentId: string): Pr
       companyUpdate.applied_coupon_id = setupIntent.metadata.coupon_id ?? null
       companyUpdate.applied_discount_label = setupIntent.metadata.discount_label ?? null
     }
-    if (metadataTrialEnd && setupIntent.metadata?.headstart_days) {
+    if (metadataTrialEnd && isFreeTrial) {
+      companyUpdate.trial_ends_at = subscription.trial_end
+        ? new Date(subscription.trial_end * 1000).toISOString() : metadataTrialEnd
+      if (!setupIntent.metadata?.promotion_code_id) {
+        companyUpdate.applied_discount_label = `${setupIntent.metadata?.headstart_days}-day free trial`
+      }
+    } else if (metadataTrialEnd && setupIntent.metadata?.headstart_days) {
       companyUpdate.trial_ends_at = metadataTrialEnd
       companyUpdate.applied_promotion_code_id = null
       companyUpdate.applied_promotion_code = setupIntent.metadata.promotion_code ?? null

@@ -1,6 +1,6 @@
 # FoundCo App Store submission kit
 
-**Submitted for review Dec 16, 2026, 4:13 PM Arizona: version 1.0, build 127, automatic release, US only, free.** The text below is what was submitted.
+**Dec 16, 2026: submitted (build 127) at 4:13 PM Arizona, then canceled by Shawn to add Apple in-app payments before launch. Resubmit with the new build; set Version Release to Manual first.** The text below is what was submitted.
 
 Drafted December 15, 2026. Paste each block into App Store Connect. Fix anything that isn't accurate before you submit.
 

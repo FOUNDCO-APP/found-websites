@@ -1,6 +1,7 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- Dec 16: App Store review canceled to add Apple in-app payments (top priority, promised to Shawn: both website and App Store payments at launch). Apple bank/tax/15% program/key done. Free trial live on the website (30 days through Dec 31, then 14). Next: build Apple in-app purchase, then resubmit.
 
 - Dec 16: FoundCo 1.0 (build 127) submitted to Apple; Xcode Cloud now prepares builds for the App Store. Waiting on review.
 - [x] Dec 16: estimate running total like Mambo (saved estimate, Add work), no item counts, Home greeting uses phone time; reviewer demo cleaned for screenshots.

@@ -6,7 +6,7 @@ import { Elements, ExpressCheckoutElement, PaymentElement, useStripe, useElement
 import { createActivationSetup } from "./activateActions"
 import { captureFoundFunnelEvent } from "@/lib/foundFunnelTracking"
 import FoundWordmark from "@/components/FoundWordmark"
-import { activationPriceDisplay } from "@/lib/pricingDisplay"
+import { activationPriceDisplay, freeTrialDisplay } from "@/lib/pricingDisplay"
 
 const SIGNAL_GREEN = "#32D074"
 const FOUND_BLACK = "#111111"
@@ -45,6 +45,7 @@ type ActivationSetupResult = {
   price: ActivationPriceSummary | null
   promoError?: string
   deferredUntilLabel?: string | null
+  freeTrial?: { days: number; endsLabel: string } | null
 }
 
 function planMonthlyValue(plan: string | null | undefined) {
@@ -101,6 +102,7 @@ function CardForm({
   plan,
   priceSummary,
   deferredUntilLabel,
+  freeTrial,
   onSetupUpdated,
 }: {
   slug: string
@@ -108,6 +110,7 @@ function CardForm({
   plan?: string | null
   priceSummary: ActivationPriceSummary | null
   deferredUntilLabel?: string | null
+  freeTrial?: { days: number; endsLabel: string } | null
   onSetupUpdated: (result: ActivationSetupResult) => void
 }) {
   const stripe = useStripe()
@@ -118,7 +121,8 @@ function CardForm({
   const [promoMessage, setPromoMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [expressCheckoutReady, setExpressCheckoutReady] = useState(false)
-  const pricing = activationPriceDisplay(plan, priceSummary)
+  const basePricing = activationPriceDisplay(plan, priceSummary)
+  const pricing = freeTrial && basePricing.headline ? freeTrialDisplay(basePricing, freeTrial) : basePricing
   const hasPromo = !!priceSummary?.promo
 
   async function handlePromoApply(e: React.FormEvent) {
@@ -283,7 +287,7 @@ function CardForm({
           <button type="submit" disabled={!stripe || loading}
             className="sticky bottom-0 z-10 w-full rounded-xl py-4 text-xs font-black uppercase tracking-[0.18em] shadow-[0_-14px_26px_rgba(22,22,22,0.92)] transition hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
             style={{ backgroundColor: SIGNAL_GREEN, color: FOUND_BLACK }}>
-            {loading ? "One moment..." : deferredUntilLabel ? "Save my card" : "Activate my site"}
+            {loading ? "One moment..." : deferredUntilLabel ? "Save my card" : freeTrial ? "Start my free trial" : "Activate my site"}
           </button>
           <p className="text-center text-[11px]" style={{ color: "rgba(255,255,255,0.22)" }}>
             {companyName} - Powered by Found
@@ -310,6 +314,7 @@ export default function ActivateFlow({
   const [plan, setPlan] = useState<string | null>(null)
   const [priceSummary, setPriceSummary] = useState<ActivationPriceSummary | null>(null)
   const [deferredUntilLabel, setDeferredUntilLabel] = useState<string | null>(null)
+  const [freeTrial, setFreeTrial] = useState<{ days: number; endsLabel: string } | null>(null)
   const [loadError, setLoadError] = useState<string | null>(error ?? null)
   const [stripeReady, setStripeReady] = useState(false)
   const [minTimeReady, setMinTimeReady] = useState(false)
@@ -330,6 +335,7 @@ export default function ActivateFlow({
     if (result.plan) setPlan(result.plan)
     setPriceSummary(result.price)
     setDeferredUntilLabel(result.deferredUntilLabel ?? null)
+    setFreeTrial(result.freeTrial ?? null)
   }
 
   useEffect(() => {
@@ -414,6 +420,7 @@ export default function ActivateFlow({
               plan={plan}
               priceSummary={priceSummary}
               deferredUntilLabel={deferredUntilLabel}
+              freeTrial={freeTrial}
               onSetupUpdated={applySetupResult}
             />
           </Elements>

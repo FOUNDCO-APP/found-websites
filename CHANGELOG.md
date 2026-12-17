@@ -2,6 +2,19 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 16 — Submission canceled; Apple payments setup; free trial for new signups (approved by Shawn)
+
+- Shawn canceled the FoundCo 1.0 review: it had no Apple in-app payments, and he wants both website (Stripe) and App Store (Apple) payments on launch day. My miss: Apple payments were approved in November and never built. Canceling has no penalty with Apple.
+- Prices: the same $29 / $49 / $79 on the website and in the app (decided earlier; don't ask again).
+- Shawn's Apple setup (all done Dec 16): Paid Apps Agreement signed (Processing until the bank clears), Novo business bank account added (Middlesex Federal Savings is Novo's partner bank, routing 211370150), W-9 Active (LLC, Disregarded Entity, EIN), Small Business Program submitted (15%), In-App Purchase key "FoundCo In-App Payments" (Key ID L9LC227Q5R).
+- Vercel: `APPLE_IAP_PRIVATE_KEY` (Shawn, secret), `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_BUNDLE_ID` (app.foundco), Production + Preview.
+- Free trial (approved): 30 days free for signups through Dec 31, 2026 (Arizona), then 14 days free from Jan 1, 2027. Card at signup, nothing charged until the trial ends. Same in the app (Apple intro offer: 1 month, then 2 weeks).
+- Built (website): `src/lib/freeTrial.ts`; activation (`activateActions.ts`) adds a Stripe trial for businesses that never had a subscription (subscription_status empty) and have no other headstart code or arranged deferral; the trial runs from the moment the card is saved. Activate screens (page and pop-up) say "30 days free", "$0 today", "Then $49/month from Jan 15. Cancel anytime before then…", button "Start my free trial". Plan cards show "30 days free · sign up by Dec 31" (after Jan 1: "14 days free"). New reminder email 3 days before the first charge (`customer.subscription.trial_will_end` → `sendTrialEndingEmailOnce`, one per trial).
+- Needs Shawn: in Stripe, add the event `customer.subscription.trial_will_end` to the Found platform webhook (my Stripe key can't read webhook settings). Upgrade Supabase to Pro ($25).
+- Next (approved, not built yet): Apple in-app purchase (StoreKit plugin in a new app build, server confirmation and Apple notifications, one shared plan per owner, Restore Purchases), then Shawn creates the 3 subscriptions in App Store Connect, then resubmit.
+- Not viewed on an iPhone. The 4 paying clients are untouched (they never go through activation).
+- Shawn's test: on a brand-new test business, open Activate: "30 days free", "$0 today" and the start date show; save a test card; in Stripe the subscription is "trialing" with the trial end 30 days out.
+
 ## December 16 — FoundCo 1.0 submitted to Apple for review
 
 - Shawn submitted FoundCo 1.0 (build 127) in App Store Connect at 4:13 PM Arizona. Apple says up to 48 hours; it releases automatically in the US once approved. Free, United States only.
