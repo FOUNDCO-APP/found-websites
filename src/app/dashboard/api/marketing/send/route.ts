@@ -87,6 +87,9 @@ export async function POST(req: NextRequest) {
       .single()
 
     const fromAddress = `${company.name} <hello@foundco.app>`
+    // Replies go to the business, not to Found (Dec 17).
+    const ownerEmail = (company.email ?? "").trim()
+    const replyTo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail) && !ownerEmail.toLowerCase().endsWith("@foundco.app") ? ownerEmail : null
     let sent = 0
     let failed = 0
 
@@ -103,7 +106,7 @@ export async function POST(req: NextRequest) {
         const res = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ from: fromAddress, to: [contact.email], subject, html, text: personalBody }),
+          body: JSON.stringify({ from: fromAddress, to: [contact.email], subject, html, text: personalBody, ...(replyTo ? { reply_to: replyTo } : {}) }),
         })
 
         if (res.ok) {
