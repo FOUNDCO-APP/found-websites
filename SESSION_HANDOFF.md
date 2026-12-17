@@ -1,4 +1,11 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 16 — Pricing redesign (Jony-led, approved by Shawn)
+
+- Mockup approved: https://claude.ai/artifact/Th82GzfDTPtzTu1f57WHem
+- Built `PricingShowcase.tsx`, used on /plans (replaces the old header and cards; the comparison table stays below at #compare) and the home page pricing section. Huge "$0 for 30 days." headline in Signal Green on a soft glow, "Any plan. Your site live today.", Pro lifted and edge-lit in the middle (first on phones), each card "$0 for 30 days, then $49/month" with "Start free" and "No charge today", and a drawn FoundCo iPhone with a new estimate request (sample data). After Jan 1 it says 14 days by itself.
+- Wording (Shawn): no tech talk, and never imply Found gives away a domain. Starter: "We keep it running. You never touch the tech."; Pro: "Pick one extra: booking, estimates or online orders"; domain everywhere: "Use your own web address, like yourbusiness.com", FAQ "Already have a name like yourbusiness.com? We'll help you set it up…". Rule added to DESIGN_DECISIONS.
+- Checked in phone-size and desktop browsers. Not viewed on an iPhone.
+
 ## December 16 — Pricing shows the free trial loudly (approved by Shawn)
 
 - Shawn asked how to promote the "$0 for now" better than a small green line. Team: keep the real price (a "$0/month" headline reads as free forever), make "free" the loudest thing around it.

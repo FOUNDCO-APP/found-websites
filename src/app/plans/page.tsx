@@ -8,7 +8,7 @@ import { FOUND_PLAN_OPTIONS } from "@/lib/foundPlans"
 
 export const metadata: Metadata = {
   title: "Compare Plans | Found",
-  description: "Compare Found Starter, Found Pro, and Found Business. Every plan includes a professional website, a free yourbusiness.foundco.app address (or connect a domain you own), and leads coming straight to you. Choose the level that fits your business.",
+  description: "Compare Found Starter, Found Pro, and Found Business. Every plan includes a professional website, a web address that works right away (or use your own, like yourbusiness.com), and leads coming straight to you. Choose the level that fits your business.",
   openGraph: {
     title: "Compare Found Plans",
     description: "Found Starter, Found Pro, Found Business. Side-by-side feature and price comparison.",
@@ -29,7 +29,7 @@ const PLAN_HREFS = {
 
 const ROWS: { label: string; values: (boolean | string)[] }[] = [
   { label: "Complete website, five pages",            values: [true, true, true] },
-  { label: "Connect a domain you own",                values: [true, true, true] },
+  { label: "Use your own web address, like yourbusiness.com", values: [true, true, true] },
   { label: "Professional copy, written for you",      values: [true, true, true] },
   { label: "Beautiful industry photos, built in",     values: [true, true, true] },
   { label: "Leads come straight to you",              values: [true, true, true] },

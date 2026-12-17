@@ -45,7 +45,7 @@ export const FOUND_PLAN_OPTIONS: FoundPlanOption[] = [
     ],
     homepageBullets: [
       "Complete website, five pages",
-      "Connect a domain you own",
+      "Use your own web address, like yourbusiness.com",
       "Professional copy, written for you",
       "Beautiful industry photos, built in",
       "Leads come straight to you",

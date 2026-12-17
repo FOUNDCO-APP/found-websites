@@ -17,14 +17,14 @@ const PLANS: Array<{ key: FoundPlanKey; name: string; line: string; price: numbe
     name: "Found Starter",
     line: "Your website, done for you.",
     price: 29,
-    features: ["Five-page website, written for you", "Connect a domain you own", "Photos and videos from your phone", "Leads straight to your phone"],
+    features: ["Five-page website, written for you", "We keep it running. You never touch the tech.", "Photos and videos from your phone", "Leads straight to your phone"],
   },
   {
     key: "found_pro",
     name: "Found Pro",
     line: "Follow up with every lead. Automatically.",
     price: 49,
-    features: ["Everything in Starter", "Automatic follow-up emails", "Client list and job history", "One business tool included"],
+    features: ["Everything in Starter", "Automatic follow-up emails", "Client list and job history", "Pick one extra: booking, estimates or online orders"],
     featured: true,
   },
   {

@@ -24,7 +24,7 @@ export default function ContractorsPage() {
         { label: "Your project photos, chosen by you", desc: "Take a photo. The heart saves a private Favorite; it does not publish. Turn on Gallery to publish, or choose Use on Page for a page background." },
         { label: "Leads come straight to your phone", desc: "Every estimate request from your website is forwarded to you the moment it arrives. Name, phone number, what they need. Nothing falls through the cracks." },
         { label: "Inquiries get an automatic reply right away", desc: "When someone submits a request, they automatically get a professional response from your business — not Found. You look responsive around the clock, even when you're on a job." },
-        { label: "Connect a domain you own", desc: "Connect yourbusiness.com to Found. Show up professionally in searches, text messages, and on business cards. Not a template URL — your actual domain." },
+        { label: "Use your own web address", desc: "Already have yourbusiness.com? We'll help you set it up. Show up professionally in searches, text messages, and on business cards. Not a template URL — your actual domain." },
         { label: "Built for how contractors win jobs", desc: "Your phone number is the primary call to action. Contact form for estimates. Gallery front and center. Built around how homeowners actually decide who to hire." },
       ]}
       faqs={[
