@@ -48,13 +48,13 @@ export const metadata: Metadata = {
   metadataBase: new URL(`https://${ROOT_DOMAIN}`),
   icons: {
     icon: [
-      { url: "/favicon.svg?v=7", type: "image/svg+xml" },
-      { url: "/icons/found-favicon-16.png?v=7", sizes: "16x16", type: "image/png" },
-      { url: "/icons/found-favicon-32.png?v=7", sizes: "32x32", type: "image/png" },
-      { url: "/icons/found-favicon-48.png?v=7", sizes: "48x48", type: "image/png" },
+      { url: "/favicon.svg?v=8", type: "image/svg+xml" },
+      { url: "/icons/found-favicon-16.png?v=8", sizes: "16x16", type: "image/png" },
+      { url: "/icons/found-favicon-32.png?v=8", sizes: "32x32", type: "image/png" },
+      { url: "/icons/found-favicon-48.png?v=8", sizes: "48x48", type: "image/png" },
     ],
-    shortcut: "/favicon.ico?v=7",
-    apple: "/apple-touch-icon.png?v=7",
+    shortcut: "/favicon.ico?v=8",
+    apple: "/apple-touch-icon.png?v=8",
   },
 }
 

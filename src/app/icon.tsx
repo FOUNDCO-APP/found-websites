@@ -5,9 +5,10 @@ import { getCompanyBySlug } from "@/lib/company"
 export const size = { width: 32, height: 32 }
 export const contentType = "image/png"
 
-// Found favicon: the Stacked F on a Signal Green tile (black blocks, white
-// middle block), drawn on the 32px pixel grid so edges stay sharp in tabs.
-const FOUND_FAVICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABUElEQVR42u2XvUoDURCFv7lu708T1DcQZHdNwOBzKJjGViQWhqgPoTEp1MomnXkSIRDNrmjeQEuJhYJC7lhIgoEYBZNdIXvKmeGew7kz3DvCF/g3hwsYW0Q1I4iLMM0ooDwrBIg2LLYSepWHbkp65GFxHeVCkBnGCEXbiOw03VKtJ8AP9zdFuSRCqJBruqWapFt78/bduReYjVQA+oSdWjb65mxHTf5pvcxhOlsG0SxxQSXrKHgypKa1dj4wvnSVH5r/rr7fBs0aQVJxGSBIyhAzEgGxC3D+esDA7p4oB67d44HxdHiQNGEiYEKm4LfdnlxBIuBfT0EdWB3Xa/cD6kYhiO1TDIHpCGcKLzGwv1o6p+bWLd2p2t2o+S02H3qVewMQ+OWqCjlF2xGsZG0V3Qj8crVvOwZwg8KiwRRQyQh4o13PNUSkgTUnzZWjx27qA7VjceB/cshNAAAAAElFTkSuQmCC"
+// Found favicon: the Stacked F with no background, all Signal Green (darker
+// middle block) so it shows in light and dark tabs. Drawn on the pixel grid.
+// favicon.svg switches to a black (light tabs) or white (dark tabs) F instead.
+const FOUND_FAVICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAWklEQVR42mNgGOmAEV3A6ELJf3wazhn0MBKjjpB+GGAa6BAYdcCoA0YdwEKuRvT8PBoFIy8NyM8LJ6oueJi0knE0CkYdMOqA4VkOEMrfo1Ew6oBRBwwZB4wCAFtWD7bFYtU8AAAAAElFTkSuQmCC"
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "foundco.app"
 
