@@ -1,6 +1,10 @@
 # Found Task Board
 
 ## December 15 — Trust: website forms protected
+- [ ] REMINDERS (Dec 17): after App Store approval: (1) Apple Ads keyword check (account FoundCo is set up at ads.apple.com; payment skipped; campaign needs the live app), (2) Supabase Pro upgrade ($25, daily backups), (3) trademark search on the Stacked F (include FoundersCard).
+- [x] Dec 17: 3 Apple plans created in App Store Connect (group Found Plans: Business $79 / Pro $49 / Starter $29, US only, free 1 month Dec 16–Jan 16 2027, then free 2 weeks from Jan 17). Submit with the next app version. Website trial switch date must move from Jan 1 to Jan 17 to match.
+- [ ] Tap to Pay on iPhone: entitlement requested Dec 16 (Case 24193904, launch Dec 2026 US). Build with Stripe Terminal for estimates, orders, quick charge.
+- [ ] Apple in-app payments build (StoreKit 2): waiting on credits reset.
 - Dec 17: new look (Stacked F, Signal icon, Night for dark mode/print, bold FOUND) built; needs merge + new app build. Shawn: trademark search before resubmitting; optional "Found has a new look" note to clients.
 - Dec 16: App Store review canceled to add Apple in-app payments (top priority, promised to Shawn: both website and App Store payments at launch). Apple bank/tax/15% program/key done. Free trial live on the website (30 days through Dec 31, then 14). Next: build Apple in-app purchase, then resubmit.
 
