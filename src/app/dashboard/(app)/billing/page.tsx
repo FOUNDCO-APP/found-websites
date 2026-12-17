@@ -22,7 +22,7 @@ const PLAN_META: Record<string, { label: string; intro: number; normal: number; 
 const PLAN_FEATURES: Record<string, string[]> = {
   found: [
     "Complete five-page website",
-    "Your own web address",
+    "Connect a domain you own",
     "Professional copy written for you",
     "Every inquiry saved and sent to you",
     "Automatic reply to every new lead",

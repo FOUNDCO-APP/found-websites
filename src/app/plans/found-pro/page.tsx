@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
   title: "Found Pro | Never Lose a Lead Again",
-  description: "Every inquiry followed up automatically. Your own domain, a contact list that builds itself, and your crew contributing photos from the field. See current Found Pro pricing.",
+  description: "Every inquiry followed up automatically. Connect a domain you own, a contact list that builds itself, and your crew contributing photos from the field. See current Found Pro pricing.",
   openGraph: {
     title: "Found Pro | Never Lose a Lead Again",
     description: "Automated follow-up, contact database, team photo uploads, and every lead handled — without lifting a finger.",
@@ -26,7 +26,7 @@ export default function FoundProPlanPage() {
       tagline="Stay focused on the job. Found helps you follow up."
       description="Most businesses lose clients not because of bad work, but because they forgot to follow up. Found Pro fixes that — every inquiry gets answered, followed up, and tracked automatically. You stay focused on the job. Found helps with the rest."
       features={[
-        { label: "Everything in Found Starter", desc: "Complete website, your own web address, starter photos, lead capture, and the photo system that keeps your site fresh." },
+        { label: "Everything in Found Starter", desc: "Complete website, a free foundco.app address or a domain you own, starter photos, lead capture, and the photo system that keeps your site fresh." },
         { label: "Every lead followed up — automatically", desc: "When someone contacts you, Found sends them a confirmation right away. Then checks in three days later. Then one final message a week after that. All sent on your behalf, all sounding like you. Every single time." },
         { label: "All your leads in one place", desc: "Reply to any inquiry directly from Found without switching to your email app. Your whole conversation history is right there." },
         { label: "Your entire contact list, organized", desc: "Every person who's ever reached out to you is saved as a contact — with what they asked about, when they reached out, and every message you've exchanged." },
