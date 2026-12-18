@@ -5,7 +5,7 @@
 - [x] Build 129 attached to iOS 1.0 (Stacked F icon). Not submitted.
 - [ ] Merge PR #137 ("Other plans") on Shawn's yes.
 - [ ] After Dec 19 ~12:36 PM AZ: re-check demo-plans; reset again if Apple's expiry notice re-attached it.
-- [ ] Shawn: review screenshot (Plan & Billing, "No plan yet" + Choose your plan).
+- [x] Shawn: review screenshot taken Dec 18 (Plan & Billing, "No plan yet" + Choose your plan).
 - [ ] Upload screenshot on all 3 subscriptions; add them to version 1.0; Review Notes point to Audio Pro Plan Test; Manual release; Submit.
 
 ## December 15 — Trust: website forms protected

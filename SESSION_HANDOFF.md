@@ -11,13 +11,20 @@ To-do, in order:
 1. [ ] Merge PR #137 when Shawn says yes (squash, then pull main into `claude/site-customers-billing-kt9xt0`, confirm the Vercel production deploy is READY).
 2. [ ] After Dec 19 ~12:36 PM Arizona: check `demo-plans` in Supabase. Apple's final expiry notice can re-attach the subscription to the business (the server also finds a company by appAccountToken = company id). If plan/billing_provider came back, run the same reset again:
    `update companies set plan='found', subscription_status=null, billing_provider=null, apple_original_transaction_id=null, apple_product_id=null, apple_expires_at=null, apple_auto_renew=null, apple_environment=null, trial_ends_at=null where slug='demo-plans';`
-3. [ ] Shawn takes the review screenshot in the app: Audio Pro Plan Test > More > Plan & Billing, showing "No plan yet" + "Choose your plan" with the 3 plans.
+3. [x] (Done Dec 18, 3:13 PM) Shawn takes the review screenshot in the app: Audio Pro Plan Test > More > Plan & Billing, showing "No plan yet" + "Choose your plan" with the 3 plans.
 4. [ ] App Store Connect (walk Shawn through it step by step, plain words): Monetization > Subscriptions > Found Plans > each of the 3 plans (Starter, Pro, Business) > Review Information > upload that screenshot > Save.
 5. [ ] On iOS version 1.0: in "In-App Purchases and Subscriptions", add all 3 subscriptions.
 6. [ ] Review Notes: tell the reviewer to sign in with the reviewer account, switch to the business "Audio Pro Plan Test" to see Choose your plan and buy a plan; the main reviewer business stays on its comped plan. (Reviewer login is in docs/app-store-submission.md; never put the password in public artifacts.)
 7. [ ] Version Release: Manual (Shawn's choice to release).
 8. [ ] Add for Review, then Submit for Review. Only after step 2 confirms the test business is still on no plan.
 9. [ ] After approval: website/app icon in Apple's screens updates to the Stacked F; then Apple Ads, Supabase Pro ($25), trademark search on the Stacked F (see TASKS.md reminders).
+
+Decisions made Dec 18 (Shawn):
+- "Other plans" list under the active plan approved (PR #137).
+- Build 129 replaces 127 on version 1.0 so Apple's screens show the new icon.
+- Test trial cancelled and test business reset so the review screenshot shows "No plan yet".
+- The review screenshot shows prices without the free-month line (Shawn's Sandbox account used its trial); fine for Apple, the reviewer sees the trial on a fresh account.
+- This handoff list is the shared source for Codex and other AIs; Claude is the lead AI.
 
 Also still open (not blocking the resubmission):
 - Shawn's test of the Claude message check (PR #132): normal request arrives; a sales pitch lands under Held as spam.
