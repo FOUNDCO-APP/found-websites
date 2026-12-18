@@ -1,4 +1,12 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 18 — Plan & Billing: "Other plans" under the active plan (approved by Shawn)
+
+- Shawn: on an Apple-billed business, the green "Your plan" card in the list repeated the top card and looked the same as it.
+- Fixed (`ApplePlans.tsx`, website only, no app build): the list is now "Other plans" and only shows plans you can switch to; the current plan appears only in the top card. Removed the repeated "Free until… Billed through your Apple ID" line. The "You're in" / "Your plan is updated" message fades after 4 seconds.
+- Test purchase on Audio Pro Plan Test (TestFlight build 129) worked: Apple sheet, password, "You're all set", business synced as Found Pro, trial, billed by Apple (Sandbox).
+- Old icon in Apple's subscription screen: comes from build 127 (attached to 1.0 on Dec 16). Attaching build 129 and submitting switches it.
+- Not viewed on an iPhone.
+
 ## December 18 — Plan & Billing: plain "No plan yet" line instead of a card (approved by Shawn)
 
 - Shawn: on a business with no plan, the top of Plan & Billing showed a card ("Status unknown", "Not active yet", "Current subscription not confirmed") that looked like one of the plans below it.
