@@ -318,6 +318,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     : billingSummary?.nextBillingDate
       ? `${isTrialing ? "First bill" : "Next bill"} ${billingSummary.nextBillingDate}${billingSummary.card ? ` on ${billingSummary.card}` : ""}`
       : subscriptionStatusDetail(displayedStatus, billingSummary?.nextBillingDate)
+  // A business that never picked a plan gets a plain status line, not a card,
+  // so it can't be mistaken for one of the plans below it.
+  const noPlanYet = !company.is_comp && !isApple && !hasStripe && !company.subscription_status
   const showUpsellBanner = upgrade && activeAddonSum > 0 && totalMonthly >= (upgradePrice - 15)
 
   return (
@@ -369,6 +372,17 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
       {/* One clear answer first: what plan, is it working, when is the next
           bill. Then the card, then receipts. Everything else sits below. */}
+      {noPlanYet ? (
+      <section style={{ marginBottom: 22, display: "flex", alignItems: "flex-start", gap: 12, padding: "2px 2px 18px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        <span aria-hidden="true" style={{ flexShrink: 0, marginTop: 2, width: 30, height: 30, borderRadius: 15, display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,179,64,0.16)" }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFB340" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="7.5" x2="12" y2="12.5"/><line x1="12" y1="16.3" x2="12" y2="16.4"/></svg>
+        </span>
+        <div style={{ minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: 17, fontWeight: 700, lineHeight: 1.3, color: "white" }}>No plan yet</p>
+          <p style={{ margin: "3px 0 0", fontSize: 15, lineHeight: 1.4, color: "rgba(255,255,255,0.7)" }}>Pick a plan below to put your site live.</p>
+        </div>
+      </section>
+      ) : (
       <section style={{ marginBottom: 26 }}>
         <div style={{
           borderRadius: 22, padding: 22,
@@ -409,6 +423,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           </details>
         </div>
       </section>
+      )}
 
       {hasStripe && company.id && (
         <section style={{ marginBottom: 26 }}>
