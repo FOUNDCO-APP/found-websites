@@ -1,6 +1,6 @@
 # FoundCo App Store submission kit
 
-**Dec 16, 2026: submitted (build 127) at 4:13 PM Arizona, then canceled by Shawn to add Apple in-app payments before launch. Resubmit with the new build; set Version Release to Manual first.** The text below is what was submitted.
+**Dec 16, 2026: submitted (build 127) at 4:13 PM Arizona, then canceled by Shawn to add Apple in-app payments before launch. Resubmit with the new build; set Version Release to Manual first.** The kit below includes updates for the next submission. Confirm the current settings in App Store Connect.
 
 Drafted December 15, 2026. Paste each block into App Store Connect. Fix anything that isn't accurate before you submit.
 
@@ -108,7 +108,7 @@ Data linked to the user, used for App Functionality (and Customer Support where 
 | Identifiers: Device ID | Yes | Push notification token |
 | Usage Data: Product Interaction | Yes | Which dashboard features an owner uses, for support and product improvement |
 | Diagnostics: Crash Data, Performance Data | Yes, not linked | Error reporting (Sentry) |
-| Purchases | No in-app; web only | — |
+| Purchases | Yes, linked to the user | App Functionality: Apple subscriptions and plan access |
 | Location | No (address is typed, not GPS) | — |
 
 Contact info of the business's own customers (requests) is stored for the business owner as "Other User Content".
@@ -132,7 +132,11 @@ Take on an iPhone 17 Pro Max signed in as the demo account, in this order:
 ## 6. Before you press Submit
 
 - [ ] Reviewer password set and tested (section 1)
-- [ ] Latest TestFlight build tested: sign in, Face ID, camera, a test request that buzzes, delete a throwaway test business
+- [ ] Apple Sandbox can update only explicitly approved test businesses. Use a dedicated inactive test business for the team’s purchases and keep Audio Pro Plan Test available for Apple.
+- [ ] Both Apple Server Notifications V2 URLs verified with a delivered Sandbox subscription event.
+- [ ] Latest submission-eligible TestFlight build tested on an iPhone: purchase, plan activation, restore, manage and cancel, sign-in, Face ID, camera, and a test request that buzzes. Test deletion on a throwaway test business.
+- [ ] Upload the Choose your plan review screenshot for each of the three subscriptions, then attach all three to version 1.0.
+- [ ] Set Version Release to Manual.
 - [ ] Export compliance answered (done Dec 11)
 - [ ] Storefront limited to United States
 - [ ] Screenshots uploaded
