@@ -14,6 +14,7 @@ Why: Apple rejected nothing; Shawn canceled the Dec 16 review himself because th
 Where: on the MacBook, go to appstoreconnect.apple.com and sign in. Everything below happens there unless it says otherwise.
 
 STEP A — Upload the purchase-screen picture to each plan (Shawn)
+In plain words: you do NOT take new screenshots. You take the ONE screenshot you already have and upload that same picture 3 times, once into each plan's page in App Store Connect.
 What it is for: Apple won't review a subscription without a screenshot of where people buy it.
 The picture: the iPhone screenshot from Dec 18, 3:13 PM (Plan & Billing showing "No plan yet" and "Choose your plan"). AirDrop it to the MacBook first.
 1. Click Apps, then FoundCo.
