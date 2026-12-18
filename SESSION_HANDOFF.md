@@ -1,4 +1,36 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 18 — HANDOFF FOR CODEX / ANY AI: App Store resubmission to-do list (read first)
+
+Where things stand (end of Dec 18):
+- Apple in-app payments are live in code (PRs #133, #135, #136). TestFlight build 129 works: Shawn bought Found Pro on the test business "Audio Pro Plan Test" (slug `demo-plans`, id 0a9f0c1e-7d1a-4f3b-9c2e-5a1b2c3d4e60) with a Sandbox account; it synced as Found Pro, trialing, billed by Apple.
+- Shawn cancelled that Sandbox trial (offer ends Dec 19). The business was reset in Supabase (live project mmctzloztgkbqvofmkou) to no plan: plan='found', subscription_status/billing_provider/apple_*/trial_ends_at = null.
+- App Store Connect: build 129 (Stacked F icon) is now attached to iOS version 1.0 instead of 127 (old black FOUND icon). Status "Prepare for Submission": NOT submitted yet.
+- PR #137 ("Other plans" list under the active plan, auto-fading success message): checks green, NOT merged. Merge only on Shawn's yes.
+
+To-do, in order:
+1. [ ] Merge PR #137 when Shawn says yes (squash, then pull main into `claude/site-customers-billing-kt9xt0`, confirm the Vercel production deploy is READY).
+2. [ ] After Dec 19 ~12:36 PM Arizona: check `demo-plans` in Supabase. Apple's final expiry notice can re-attach the subscription to the business (the server also finds a company by appAccountToken = company id). If plan/billing_provider came back, run the same reset again:
+   `update companies set plan='found', subscription_status=null, billing_provider=null, apple_original_transaction_id=null, apple_product_id=null, apple_expires_at=null, apple_auto_renew=null, apple_environment=null, trial_ends_at=null where slug='demo-plans';`
+3. [ ] Shawn takes the review screenshot in the app: Audio Pro Plan Test > More > Plan & Billing, showing "No plan yet" + "Choose your plan" with the 3 plans.
+4. [ ] App Store Connect (walk Shawn through it step by step, plain words): Monetization > Subscriptions > Found Plans > each of the 3 plans (Starter, Pro, Business) > Review Information > upload that screenshot > Save.
+5. [ ] On iOS version 1.0: in "In-App Purchases and Subscriptions", add all 3 subscriptions.
+6. [ ] Review Notes: tell the reviewer to sign in with the reviewer account, switch to the business "Audio Pro Plan Test" to see Choose your plan and buy a plan; the main reviewer business stays on its comped plan. (Reviewer login is in docs/app-store-submission.md; never put the password in public artifacts.)
+7. [ ] Version Release: Manual (Shawn's choice to release).
+8. [ ] Add for Review, then Submit for Review. Only after step 2 confirms the test business is still on no plan.
+9. [ ] After approval: website/app icon in Apple's screens updates to the Stacked F; then Apple Ads, Supabase Pro ($25), trademark search on the Stacked F (see TASKS.md reminders).
+
+Also still open (not blocking the resubmission):
+- Shawn's test of the Claude message check (PR #132): normal request arrives; a sales pitch lands under Held as spam.
+- Shawn's 3 screen recordings for the website mockups.
+- Tap to Pay: separate build later (rules in TASKS.md). Apple's Tap to Pay files never go in this public repo.
+
+Rules any AI must keep (from BRIEF/AGENTS and Shawn):
+- Never touch the 4 paying clients (MBJ, Divine Remodel, RC Bicycles, Hiram/intellsecurity) without Shawn's OK. Leave supershawn alone. Only Supabase project mmctzloztgkbqvofmkou.
+- Until Apple approves: don't change the reviewer password, don't delete Maria's job/estimate, don't send test requests on demo-audio.foundco.app.
+- Never ask for secrets in chat; Apple IAP key lives in Vercel only.
+- Branch `claude/site-customers-billing-kt9xt0`, no force-push, draft PRs, merge only on Shawn's yes with green checks.
+- Write for a busy owner, plain words. Every report says "Not viewed on an iPhone."
+
 ## December 18 — Plan & Billing: "Other plans" under the active plan (approved by Shawn)
 
 - Shawn: on an Apple-billed business, the green "Your plan" card in the list repeated the top card and looked the same as it.

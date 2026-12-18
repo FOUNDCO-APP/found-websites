@@ -2,6 +2,12 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 18 — Test business reset; handoff list written
+
+- Sandbox Found Pro trial on Audio Pro Plan Test cancelled by Shawn; business reset to no plan in Supabase for the review screenshot.
+- Build 129 attached to iOS 1.0 (fixes the old icon in Apple's screens). Not submitted.
+- Step-by-step resubmission to-do list for Codex/other AIs added to the top of SESSION_HANDOFF.md and TASKS.md.
+
 ## December 18 — Plan & Billing: "Other plans" under the active plan (approved by Shawn)
 
 - Shawn: on an Apple-billed business, the green "Your plan" card in the list repeated the top card and looked the same as it.

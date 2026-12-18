@@ -1,5 +1,13 @@
 # Found Task Board
 
+## December 18 — App Store resubmission (full steps in SESSION_HANDOFF.md, top entry)
+- [x] Test purchase on Audio Pro Plan Test worked (build 129); trial cancelled; business reset to no plan.
+- [x] Build 129 attached to iOS 1.0 (Stacked F icon). Not submitted.
+- [ ] Merge PR #137 ("Other plans") on Shawn's yes.
+- [ ] After Dec 19 ~12:36 PM AZ: re-check demo-plans; reset again if Apple's expiry notice re-attached it.
+- [ ] Shawn: review screenshot (Plan & Billing, "No plan yet" + Choose your plan).
+- [ ] Upload screenshot on all 3 subscriptions; add them to version 1.0; Review Notes point to Audio Pro Plan Test; Manual release; Submit.
+
 ## December 15 — Trust: website forms protected
 - [x] Dec 17: 109 old junk requests on the 4 paying clients moved to Held as spam (recoverable); 11 kept.
 - [x] Dec 17: Claude message check built (holds typed sales pitches). Shawn to test after merge.
