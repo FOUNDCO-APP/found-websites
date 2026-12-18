@@ -14,6 +14,9 @@ const MESSAGES: Record<string, string> = {
   no_business: "We couldn't match that purchase to this business. Text us and we'll fix it.",
   other_business: "Your Apple subscription is already used by another business. To add a plan for this one, use foundco.app.",
   has_card_plan: "This business already has a plan.",
+  sandbox_business: "Test purchases are available on designated FoundCo test businesses only.",
+  environment_conflict: "This business already has a subscription from a different Apple environment.",
+  apple_unavailable: "Apple is temporarily unavailable. Tap Restore Purchases to try again.",
   save_failed: "We couldn't save your plan. Tap Restore Purchases to try again.",
 }
 

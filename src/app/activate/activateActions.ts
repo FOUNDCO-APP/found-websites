@@ -226,12 +226,12 @@ export async function createActivationSetup(slug: string, targetPlan?: string | 
   const admin = getAdminClient()
   const { data: company } = await admin
     .from("companies")
-    .select("id, name, email, stripe_customer_id, pending_setup_intent_secret, plan, subscription_status, is_founding_member, trial_ends_at")
+    .select("id, name, email, stripe_customer_id, pending_setup_intent_secret, plan, subscription_status, billing_provider, is_founding_member, trial_ends_at")
     .eq("slug", slug)
     .is("retired_at", null)
     .single()
 
-  if (!company) return null
+  if (!company || company.billing_provider === "apple") return null
   const currentStatus = String((company as Record<string, unknown>).subscription_status ?? "")
   if (currentStatus === "active" || currentStatus === "trialing") return null
 
@@ -419,7 +419,7 @@ export async function confirmActivation(slug: string, setupIntentId: string): Pr
 
     const { data: company } = await admin
       .from("companies")
-      .select("id, slug, user_id, stripe_customer_id, pending_setup_intent_secret, subscription_status, trial_ends_at")
+      .select("id, slug, user_id, stripe_customer_id, pending_setup_intent_secret, subscription_status, billing_provider, trial_ends_at")
       .eq("id", companyId)
       .eq("slug", slug)
       .is("retired_at", null)
@@ -429,6 +429,8 @@ export async function confirmActivation(slug: string, setupIntentId: string): Pr
       console.error("[Activate] No company matches paid SetupIntent", { slug, companyId })
       return { ok: false }
     }
+
+    if (company.billing_provider === "apple") return { ok: false }
 
     const customerId = typeof setupIntent.customer === "string"
       ? setupIntent.customer

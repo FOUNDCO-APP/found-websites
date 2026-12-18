@@ -133,7 +133,11 @@ export default async function CompanyLayout({
   // dark - the owner's dashboard and the reactivate-with-card flow are
   // untouched, only visitors to the public site see the paused notice.
   const isActiveSubscription = company.subscription_status === "active" || company.subscription_status === "trialing"
-  const isPaused = !isActiveSubscription && !!company.trial_ends_at && new Date(company.trial_ends_at) < new Date()
+  // Apple status already includes any grace period Apple grants. Apple plans
+  // can expire even if the business never had a trial or deferred billing.
+  const isPaused = company.billing_provider === "apple"
+    ? !company.is_comp && ["canceled", "past_due"].includes(company.subscription_status ?? "")
+    : !isActiveSubscription && !!company.trial_ends_at && new Date(company.trial_ends_at) < new Date()
 
   const { primary_color, accent_color_1 } = company
   const vibe = getVibe(company.vibe)

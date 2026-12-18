@@ -690,10 +690,10 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           Your plan is billed through your Apple ID. Change or cancel it in the FoundCo iPhone app.
         </p>
       )}
-      {inNativeApp && company.id && (
+      {inNativeApp && company.id && !company.is_comp && (
         <ApplePlans
           companyId={company.id}
-          mode={isApple && isActive ? "apple" : company.is_comp || isActive ? "web" : "choose"}
+          mode={isApple ? "apple" : isActive || company.subscription_status === "past_due" ? "web" : "choose"}
           currentPlan={plan}
           renewsLabel={appleLine}
         />
