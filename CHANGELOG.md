@@ -2,6 +2,14 @@
 
 - New hub with site preview, Finish your site strip and plain update jobs; new Special or news and Your words screens; old tiles under Edit page by page.
 
+## December 18 — Plan & Billing: plain "No plan yet" line instead of a card (approved by Shawn)
+
+- Shawn: on a business with no plan, the top of Plan & Billing showed a card ("Status unknown", "Not active yet", "Current subscription not confirmed") that looked like one of the plans below it.
+- Fixed (`billing/page.tsx`, website only, no app build): a business that never had a plan (not comped, no card, no Apple plan) now gets a plain line with an amber mark, "No plan yet / Pick a plan below to put your site live.", above a hairline. No card, no border. Every other state keeps the plan card.
+- Also today: Codex's PR #135 (Apple test-purchase safety) merged; Vercel setting `APPLE_IAP_SANDBOX_COMPANY_IDS` added with Audio Pro Plan Test so TestFlight and Apple reviewer purchases count there only. Build 129 on TestFlight shows Apple's prices and the 30-day trial.
+- Not viewed on an iPhone.
+- Shawn's test: Audio Pro Plan Test > More > Plan & Billing: "No plan yet" line, then Choose your plan.
+
 ## December 17 — Apple in-app payments built (StoreKit 2); trial switch moved to Jan 17 (approved by Shawn)
 
 - Shawn: build Apple in-app payments now so nothing blocks resubmission. Same prices as the website ($29 / $49 / $79). A business is paid by card or by Apple, never both.
