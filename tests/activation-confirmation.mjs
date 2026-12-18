@@ -5,8 +5,12 @@ import ts from 'typescript'
 
 // Real action + guard, synthetic ledger/Stripe only. No process env, SDK,
 // network, keys, users, outgoing messages, or production data enter the VM.
-const sources = Object.fromEntries(['action', 'guard'].map((name, i) => [name,
-  ts.transpileModule(fs.readFileSync(new URL(i ? '../src/lib/stripe/activationGuard.ts' : '../src/app/activate/activateActions.ts', import.meta.url), 'utf8'), {
+const sources = Object.fromEntries(Object.entries({
+  action: '../src/app/activate/activateActions.ts',
+  guard: '../src/lib/stripe/activationGuard.ts',
+  freeTrial: '../src/lib/freeTrial.ts',
+}).map(([name, file]) => [name,
+  ts.transpileModule(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText]))
 const clone = value => value == null ? value : JSON.parse(JSON.stringify(value))
@@ -144,6 +148,7 @@ function fixture() {
       if (id === 'stripe') return StripeMock
       if (id === '@supabase/supabase-js') return { createClient: () => admin }
       if (id === '@/lib/stripe/activationGuard') return load('guard')
+      if (id === '@/lib/freeTrial') return load('freeTrial')
       if (id === '@/lib/introRate') return { INTRO_RATE_CUTOFF: new Clock('2027-01-01') }
       if (id === '@/lib/activationEmails') return { async sendSiteLiveEmailOnce() { f.events.push('mock:email') } }
       if (id === '@/lib/foundFunnelServer') return { async captureFoundActivationCompleted() { f.events.push('mock:analytics') } }
@@ -165,6 +170,12 @@ function noMutation(f) {
   assert.equal(f.events.filter(e => e.startsWith('rpc:') || e.startsWith('db:') || e.startsWith('mock:')).length, 0)
 }
 
+await test('Apple-billed business cannot activate a pending Stripe setup intent', async () => {
+  const f = fixture()
+  f.company.billing_provider = 'apple'
+  assert.equal((await f.confirm()).ok, false)
+  noMutation(f)
+})
 await test('Barrio Builders synthetic activation keeps its deferral and cannot duplicate a subscription', async () => {
   const f = fixture()
   f.company.slug = 'barriobuilders'

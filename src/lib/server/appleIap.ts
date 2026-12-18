@@ -217,7 +217,7 @@ export async function syncAppleSubscription(
     update.plan = plan
     update.subscription_status = trial ? "trialing" : "active"
     update.pending_setup_intent_secret = null
-    if (trial && expiresAt) update.trial_ends_at = expiresAt
+    update.trial_ends_at = trial ? expiresAt : null
   } else {
     // 3 = Apple is retrying the card; 2 = ended; 5 = refunded.
     update.subscription_status = latest.status === 3 ? "past_due" : "canceled"
