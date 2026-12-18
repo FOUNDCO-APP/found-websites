@@ -18,12 +18,11 @@ const ORDER: FoundPlanKey[] = ["found_pro", "found_business", "found"]
  * mode "web": the plan is billed by card on foundco.app, or comped. No buying here.
  */
 export default function ApplePlans({
-  companyId, mode, currentPlan, renewsLabel,
+  companyId, mode, currentPlan,
 }: {
   companyId: string
   mode: "choose" | "apple" | "web"
   currentPlan: string
-  renewsLabel?: string | null
 }) {
   const router = useRouter()
   const [available, setAvailable] = useState<boolean | null>(null)
@@ -53,6 +52,13 @@ export default function ApplePlans({
     }).then(off => { if (gone) off(); else stop = off })
     return () => { gone = true; stop() }
   }, [mode, loadPlans, router])
+
+  // A success message is a moment, not a fixture: it fades after a few seconds.
+  useEffect(() => {
+    if (notice?.kind !== "ok") return
+    const timer = setTimeout(() => setNotice(null), 4000)
+    return () => clearTimeout(timer)
+  }, [notice])
 
   if (available === null) return null
 
@@ -107,13 +113,14 @@ export default function ApplePlans({
   return (
     <section id="plans" style={{ marginBottom: 26, scrollMarginTop: 90 }}>
       <h2 style={{ margin: "0 0 4px", fontSize: 22, fontWeight: 800, letterSpacing: "-0.3px", color: "white" }}>
-        {mode === "apple" ? "Change your plan" : "Choose your plan"}
+        {mode === "apple" ? "Other plans" : "Choose your plan"}
       </h2>
-      <p style={{ margin: "0 0 14px", fontSize: 15, lineHeight: 1.45, color: "rgba(255,255,255,0.7)" }}>
-        {mode === "apple"
-          ? (renewsLabel ? `${renewsLabel} Billed through your Apple ID.` : "Billed through your Apple ID.")
-          : "Pick one to put your site live. Cancel anytime."}
-      </p>
+      {mode !== "apple" && (
+        <p style={{ margin: "0 0 14px", fontSize: 15, lineHeight: 1.45, color: "rgba(255,255,255,0.7)" }}>
+          Pick one to put your site live. Cancel anytime.
+        </p>
+      )}
+      {mode === "apple" && <div style={{ height: 10 }} />}
 
       {notice && (
         <p role="status" style={{ margin: "0 0 14px", padding: "12px 14px", borderRadius: 12, backgroundColor: "rgba(255,255,255,0.06)", fontSize: 15, lineHeight: 1.4, fontWeight: 600, color: noticeColor }}>
@@ -138,6 +145,7 @@ export default function ApplePlans({
             const option = FOUND_PLAN_OPTIONS.find(item => item.key === planKey)
             if (!product || !option) return null
             const isCurrent = mode === "apple" && currentPlan === planKey
+            if (isCurrent) return null
             const trial = mode === "choose" && product.trialEligible && product.trialDays > 0
             const featured = planKey === "found_pro" && mode === "choose"
             const working = busy === planKey
@@ -145,12 +153,11 @@ export default function ApplePlans({
               <div key={planKey} style={{
                 borderRadius: 20, padding: 18,
                 background: featured ? "linear-gradient(160deg, #15251C 0%, #0F1411 70%)" : "#121614",
-                border: `1px solid ${featured || isCurrent ? "rgba(50,208,116,0.45)" : "rgba(255,255,255,0.08)"}`,
+                border: `1px solid ${featured ? "rgba(50,208,116,0.45)" : "rgba(255,255,255,0.08)"}`,
               }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                   <span style={{ fontSize: 19, fontWeight: 800, color: "white" }}>{option.name}</span>
                   {featured && <span style={{ fontSize: 12, fontWeight: 700, color: GREEN }}>Most popular</span>}
-                  {isCurrent && <span style={{ fontSize: 12, fontWeight: 700, color: GREEN }}>Your plan</span>}
                 </div>
                 <p style={{ margin: "6px 0 12px", fontSize: 15, lineHeight: 1.45, color: "rgba(255,255,255,0.72)" }}>{option.shortLine}</p>
                 <p style={{ margin: "0 0 14px", fontSize: 15, lineHeight: 1.4, color: "white" }}>
@@ -158,7 +165,7 @@ export default function ApplePlans({
                     ? <><strong style={{ color: GREEN }}>{product.trialDays} days free</strong>, then {product.price} a month</>
                     : <><strong style={{ fontSize: 22 }}>{product.price}</strong> a month</>}
                 </p>
-                {!isCurrent && (
+                {(
                   <button
                     type="button"
                     disabled={!!busy}

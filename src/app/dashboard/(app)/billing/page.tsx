@@ -710,7 +710,6 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           companyId={company.id}
           mode={isApple ? "apple" : isActive || company.subscription_status === "past_due" ? "web" : "choose"}
           currentPlan={plan}
-          renewsLabel={appleLine}
         />
       )}
       {company.id && (

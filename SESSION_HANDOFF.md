@@ -1,4 +1,95 @@
 # SESSION_HANDOFF.md - Current Truth
+## December 18 — HANDOFF FOR CODEX / ANY AI: App Store resubmission to-do list (read first)
+
+Where things stand (end of Dec 18):
+- Apple in-app payments are live in code (PRs #133, #135, #136). TestFlight build 129 works: Shawn bought Found Pro on the test business "Audio Pro Plan Test" (slug `demo-plans`, id 0a9f0c1e-7d1a-4f3b-9c2e-5a1b2c3d4e60) with a Sandbox account; it synced as Found Pro, trialing, billed by Apple.
+- Shawn cancelled that Sandbox trial (offer ends Dec 19). The business was reset in Supabase (live project mmctzloztgkbqvofmkou) to no plan: plan='found', subscription_status/billing_provider/apple_*/trial_ends_at = null.
+- App Store Connect: build 129 (Stacked F icon) is now attached to iOS version 1.0 instead of 127 (old black FOUND icon). Status "Prepare for Submission": NOT submitted yet.
+- PR #137 ("Other plans" list under the active plan, auto-fading success message): checks green, NOT merged. Merge only on Shawn's yes.
+
+HOW TO FINISH THE APP STORE RESUBMISSION (written so Shawn can do it alone, or any AI can walk him through it)
+
+Why: Apple rejected nothing; Shawn canceled the Dec 16 review himself because the app had no Apple in-app payments. Payments are now built and tested. To resubmit, Apple needs (a) a picture of the purchase screen on each plan, (b) the 3 plans attached to the app version, (c) notes telling the reviewer where to find the purchase screen. Then Submit.
+
+Where: on the MacBook, go to appstoreconnect.apple.com and sign in. Everything below happens there unless it says otherwise.
+
+STEP A — Upload the purchase-screen picture to each plan (Shawn)
+In plain words: you do NOT take new screenshots. You take the ONE screenshot you already have and upload that same picture 3 times, once into each plan's page in App Store Connect.
+What it is for: Apple won't review a subscription without a screenshot of where people buy it.
+The picture: the iPhone screenshot from Dec 18, 3:13 PM (Plan & Billing showing "No plan yet" and "Choose your plan"). AirDrop it to the MacBook first.
+1. Click Apps, then FoundCo.
+2. In the left menu, under Monetization, click Subscriptions.
+3. Click the group name "Found Plans".
+4. Click "Found Pro".
+5. Scroll down to the section "Review Information".
+6. Under "Screenshot", click the upload box and choose the screenshot.
+7. Click Save (top right).
+8. Click "Found Plans" again (top of the page) and repeat steps 4–7 for "Found Business", then "Found Starter".
+Done when: all 3 plans show the screenshot under Review Information and their status still says "Prepare for Submission" or "Ready to Submit".
+
+STEP B — Attach the 3 plans to version 1.0 (Shawn)
+What it is for: plans only go to Apple for review together with an app version. If they aren't attached, Apple reviews the app without them and the buttons in the app won't work for the reviewer.
+1. Click Apps, then FoundCo.
+2. In the left menu, under "iOS App", click "1.0 Prepare for Submission".
+3. Scroll down to the section "In-App Purchases and Subscriptions".
+4. Click "Select In-App Purchases or Subscriptions" (or the + button).
+5. Check Found Starter, Found Pro and Found Business. Click Done.
+6. Click Save (top right).
+Also confirm on the same page: the "Build" section shows build 129 (new green icon). If it shows 127, click it, remove it, and add 129.
+
+STEP C — Paste the notes for the reviewer (Shawn)
+What it is for: tells Apple's reviewer how to sign in and where the purchase screen is. Without it they may reject the app for "can't find the in-app purchase".
+1. Same page (1.0 Prepare for Submission), scroll to "App Review Information".
+2. Sign-in required: checked. User name and password: the reviewer account in docs/app-store-submission.md, section 1 (already filled in from Dec 16; don't change the password).
+3. Notes: copy the whole text from docs/app-store-submission.md, section 2 "Review Notes" (it already includes the In-app purchase paragraph that points the reviewer to "Audio Pro Plan Test"). Replace what's in the Notes box with it.
+4. Click Save.
+
+STEP D — Check the test business is still on "No plan yet" (do this AFTER Dec 19, 12:36 PM Arizona)
+What it is for: the test purchase's free month ends Dec 19 ~12:36 PM. Apple then sends Found a final notice, which can put "Found Pro" back on "Audio Pro Plan Test". The reviewer needs to see "No plan yet" so they can buy.
+Shawn's check: in the FoundCo app, gear on Home > Account > Your businesses > Audio Pro Plan Test > More > Plan & Billing. If it says "No plan yet" with Choose your plan: good, go to Step E. If it shows a plan: stop and have an AI run the reset below.
+AI reset (Supabase, live project mmctzloztgkbqvofmkou ONLY):
+  update companies set plan='found', subscription_status=null, billing_provider=null, apple_original_transaction_id=null, apple_product_id=null, apple_expires_at=null, apple_auto_renew=null, apple_environment=null, trial_ends_at=null where slug='demo-plans';
+Then Shawn re-checks the app.
+
+STEP E — Release setting and Submit (Shawn, only after Step D is good)
+What it is for: sends the app plus the 3 plans to Apple. Manual release means that after Apple approves, it doesn't go live until Shawn clicks "Release".
+1. Same page, scroll to "App Store Version Release". Choose "Manually release this version". Save.
+2. Click "Add for Review" (top right). A "Draft Submission" panel opens listing version 1.0 and the 3 subscriptions.
+3. Click "Submit for Review".
+Done when: the status changes to "Waiting for Review". Apple usually answers within 48 hours by email. If Apple replies with questions or a rejection, give the email to an AI.
+
+AI-side to-dos (any AI)
+- Merge PR #137 ("Other plans" list on Plan & Billing) only when Shawn says yes and checks are green.
+- Step D reset if needed.
+- Until Apple approves: don't send test requests on demo-audio.foundco.app, don't change the reviewer password, don't delete Maria's job/estimate, don't buy anything on "Audio Pro Plan Test".
+
+Decisions made Dec 18 (Shawn):
+- "Other plans" list under the active plan approved (PR #137).
+- Build 129 replaces 127 on version 1.0 so Apple's screens show the new icon.
+- Test trial cancelled and test business reset so the review screenshot shows "No plan yet".
+- The review screenshot shows prices without the free-month line (Shawn's Sandbox account used its trial); fine for Apple, the reviewer sees the trial on a fresh account.
+- This handoff list is the shared source for Codex and other AIs; Claude is the lead AI.
+
+Also still open (not blocking the resubmission):
+- Shawn's test of the Claude message check (PR #132): normal request arrives; a sales pitch lands under Held as spam.
+- Shawn's 3 screen recordings for the website mockups.
+- Tap to Pay: separate build later (rules in TASKS.md). Apple's Tap to Pay files never go in this public repo.
+
+Rules any AI must keep (from BRIEF/AGENTS and Shawn):
+- Never touch the 4 paying clients (MBJ, Divine Remodel, RC Bicycles, Hiram/intellsecurity) without Shawn's OK. Leave supershawn alone. Only Supabase project mmctzloztgkbqvofmkou.
+- Until Apple approves: don't change the reviewer password, don't delete Maria's job/estimate, don't send test requests on demo-audio.foundco.app.
+- Never ask for secrets in chat; Apple IAP key lives in Vercel only.
+- Branch `claude/site-customers-billing-kt9xt0`, no force-push, draft PRs, merge only on Shawn's yes with green checks.
+- Write for a busy owner, plain words. Every report says "Not viewed on an iPhone."
+
+## December 18 — Plan & Billing: "Other plans" under the active plan (approved by Shawn)
+
+- Shawn: on an Apple-billed business, the green "Your plan" card in the list repeated the top card and looked the same as it.
+- Fixed (`ApplePlans.tsx`, website only, no app build): the list is now "Other plans" and only shows plans you can switch to; the current plan appears only in the top card. Removed the repeated "Free until… Billed through your Apple ID" line. The "You're in" / "Your plan is updated" message fades after 4 seconds.
+- Test purchase on Audio Pro Plan Test (TestFlight build 129) worked: Apple sheet, password, "You're all set", business synced as Found Pro, trial, billed by Apple (Sandbox).
+- Old icon in Apple's subscription screen: comes from build 127 (attached to 1.0 on Dec 16). Attaching build 129 and submitting switches it.
+- Not viewed on an iPhone.
+
 ## December 18 — Plan & Billing: plain "No plan yet" line instead of a card (approved by Shawn)
 
 - Shawn: on a business with no plan, the top of Plan & Billing showed a card ("Status unknown", "Not active yet", "Current subscription not confirmed") that looked like one of the plans below it.
