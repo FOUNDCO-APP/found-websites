@@ -27,9 +27,8 @@ export async function middleware(req: NextRequest) {
     hostname === "127.0.0.1"
   const isFoundOwnedHost = isRootHost || isDashboard || isAdmin
 
-  // Found headers use this public mask. Keep it outside app/admin rewrites;
-  // tenant paths continue through their existing routing below.
-  if (isFoundOwnedHost && pathname === "/brand/found-wordmark-bold.png") {
+  // Serve the standalone wordmarks on Found hosts without rewriting tenant paths.
+  if (isFoundOwnedHost && /^\/brand\/found-wordmark-on-(dark|light)\.svg$/.test(pathname)) {
     return NextResponse.next()
   }
 
