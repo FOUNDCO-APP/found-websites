@@ -7,17 +7,60 @@ Where things stand (end of Dec 18):
 - App Store Connect: build 129 (Stacked F icon) is now attached to iOS version 1.0 instead of 127 (old black FOUND icon). Status "Prepare for Submission": NOT submitted yet.
 - PR #137 ("Other plans" list under the active plan, auto-fading success message): checks green, NOT merged. Merge only on Shawn's yes.
 
-To-do, in order:
-1. [ ] Merge PR #137 when Shawn says yes (squash, then pull main into `claude/site-customers-billing-kt9xt0`, confirm the Vercel production deploy is READY).
-2. [ ] After Dec 19 ~12:36 PM Arizona: check `demo-plans` in Supabase. Apple's final expiry notice can re-attach the subscription to the business (the server also finds a company by appAccountToken = company id). If plan/billing_provider came back, run the same reset again:
-   `update companies set plan='found', subscription_status=null, billing_provider=null, apple_original_transaction_id=null, apple_product_id=null, apple_expires_at=null, apple_auto_renew=null, apple_environment=null, trial_ends_at=null where slug='demo-plans';`
-3. [x] (Done Dec 18, 3:13 PM) Shawn takes the review screenshot in the app: Audio Pro Plan Test > More > Plan & Billing, showing "No plan yet" + "Choose your plan" with the 3 plans.
-4. [ ] App Store Connect (walk Shawn through it step by step, plain words): Monetization > Subscriptions > Found Plans > each of the 3 plans (Starter, Pro, Business) > Review Information > upload that screenshot > Save.
-5. [ ] On iOS version 1.0: in "In-App Purchases and Subscriptions", add all 3 subscriptions.
-6. [ ] Review Notes: tell the reviewer to sign in with the reviewer account, switch to the business "Audio Pro Plan Test" to see Choose your plan and buy a plan; the main reviewer business stays on its comped plan. (Reviewer login is in docs/app-store-submission.md; never put the password in public artifacts.)
-7. [ ] Version Release: Manual (Shawn's choice to release).
-8. [ ] Add for Review, then Submit for Review. Only after step 2 confirms the test business is still on no plan.
-9. [ ] After approval: website/app icon in Apple's screens updates to the Stacked F; then Apple Ads, Supabase Pro ($25), trademark search on the Stacked F (see TASKS.md reminders).
+HOW TO FINISH THE APP STORE RESUBMISSION (written so Shawn can do it alone, or any AI can walk him through it)
+
+Why: Apple rejected nothing; Shawn canceled the Dec 16 review himself because the app had no Apple in-app payments. Payments are now built and tested. To resubmit, Apple needs (a) a picture of the purchase screen on each plan, (b) the 3 plans attached to the app version, (c) notes telling the reviewer where to find the purchase screen. Then Submit.
+
+Where: on the MacBook, go to appstoreconnect.apple.com and sign in. Everything below happens there unless it says otherwise.
+
+STEP A — Upload the purchase-screen picture to each plan (Shawn)
+What it is for: Apple won't review a subscription without a screenshot of where people buy it.
+The picture: the iPhone screenshot from Dec 18, 3:13 PM (Plan & Billing showing "No plan yet" and "Choose your plan"). AirDrop it to the MacBook first.
+1. Click Apps, then FoundCo.
+2. In the left menu, under Monetization, click Subscriptions.
+3. Click the group name "Found Plans".
+4. Click "Found Pro".
+5. Scroll down to the section "Review Information".
+6. Under "Screenshot", click the upload box and choose the screenshot.
+7. Click Save (top right).
+8. Click "Found Plans" again (top of the page) and repeat steps 4–7 for "Found Business", then "Found Starter".
+Done when: all 3 plans show the screenshot under Review Information and their status still says "Prepare for Submission" or "Ready to Submit".
+
+STEP B — Attach the 3 plans to version 1.0 (Shawn)
+What it is for: plans only go to Apple for review together with an app version. If they aren't attached, Apple reviews the app without them and the buttons in the app won't work for the reviewer.
+1. Click Apps, then FoundCo.
+2. In the left menu, under "iOS App", click "1.0 Prepare for Submission".
+3. Scroll down to the section "In-App Purchases and Subscriptions".
+4. Click "Select In-App Purchases or Subscriptions" (or the + button).
+5. Check Found Starter, Found Pro and Found Business. Click Done.
+6. Click Save (top right).
+Also confirm on the same page: the "Build" section shows build 129 (new green icon). If it shows 127, click it, remove it, and add 129.
+
+STEP C — Paste the notes for the reviewer (Shawn)
+What it is for: tells Apple's reviewer how to sign in and where the purchase screen is. Without it they may reject the app for "can't find the in-app purchase".
+1. Same page (1.0 Prepare for Submission), scroll to "App Review Information".
+2. Sign-in required: checked. User name and password: the reviewer account in docs/app-store-submission.md, section 1 (already filled in from Dec 16; don't change the password).
+3. Notes: copy the whole text from docs/app-store-submission.md, section 2 "Review Notes" (it already includes the In-app purchase paragraph that points the reviewer to "Audio Pro Plan Test"). Replace what's in the Notes box with it.
+4. Click Save.
+
+STEP D — Check the test business is still on "No plan yet" (do this AFTER Dec 19, 12:36 PM Arizona)
+What it is for: the test purchase's free month ends Dec 19 ~12:36 PM. Apple then sends Found a final notice, which can put "Found Pro" back on "Audio Pro Plan Test". The reviewer needs to see "No plan yet" so they can buy.
+Shawn's check: in the FoundCo app, gear on Home > Account > Your businesses > Audio Pro Plan Test > More > Plan & Billing. If it says "No plan yet" with Choose your plan: good, go to Step E. If it shows a plan: stop and have an AI run the reset below.
+AI reset (Supabase, live project mmctzloztgkbqvofmkou ONLY):
+  update companies set plan='found', subscription_status=null, billing_provider=null, apple_original_transaction_id=null, apple_product_id=null, apple_expires_at=null, apple_auto_renew=null, apple_environment=null, trial_ends_at=null where slug='demo-plans';
+Then Shawn re-checks the app.
+
+STEP E — Release setting and Submit (Shawn, only after Step D is good)
+What it is for: sends the app plus the 3 plans to Apple. Manual release means that after Apple approves, it doesn't go live until Shawn clicks "Release".
+1. Same page, scroll to "App Store Version Release". Choose "Manually release this version". Save.
+2. Click "Add for Review" (top right). A "Draft Submission" panel opens listing version 1.0 and the 3 subscriptions.
+3. Click "Submit for Review".
+Done when: the status changes to "Waiting for Review". Apple usually answers within 48 hours by email. If Apple replies with questions or a rejection, give the email to an AI.
+
+AI-side to-dos (any AI)
+- Merge PR #137 ("Other plans" list on Plan & Billing) only when Shawn says yes and checks are green.
+- Step D reset if needed.
+- Until Apple approves: don't send test requests on demo-audio.foundco.app, don't change the reviewer password, don't delete Maria's job/estimate, don't buy anything on "Audio Pro Plan Test".
 
 Decisions made Dec 18 (Shawn):
 - "Other plans" list under the active plan approved (PR #137).

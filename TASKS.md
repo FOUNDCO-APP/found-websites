@@ -4,9 +4,11 @@
 - [x] Test purchase on Audio Pro Plan Test worked (build 129); trial cancelled; business reset to no plan.
 - [x] Build 129 attached to iOS 1.0 (Stacked F icon). Not submitted.
 - [ ] Merge PR #137 ("Other plans") on Shawn's yes.
-- [ ] After Dec 19 ~12:36 PM AZ: re-check demo-plans; reset again if Apple's expiry notice re-attached it.
-- [x] Shawn: review screenshot taken Dec 18 (Plan & Billing, "No plan yet" + Choose your plan).
-- [ ] Upload screenshot on all 3 subscriptions; add them to version 1.0; Review Notes point to Audio Pro Plan Test; Manual release; Submit.
+- [ ] Step A: upload the screenshot to each of the 3 plans (exact clicks in SESSION_HANDOFF.md top entry).
+- [ ] Step B: attach the 3 plans to version 1.0; confirm build 129.
+- [ ] Step C: paste Review Notes (docs/app-store-submission.md section 2).
+- [ ] Step D: after Dec 19 ~12:36 PM AZ, check Audio Pro Plan Test still says "No plan yet"; AI resets it if not.
+- [ ] Step E: Manual release, Add for Review, Submit for Review.
 
 ## December 15 — Trust: website forms protected
 - [x] Dec 17: 109 old junk requests on the 4 paying clients moved to Held as spam (recoverable); 11 kept.
